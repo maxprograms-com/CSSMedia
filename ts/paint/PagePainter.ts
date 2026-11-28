@@ -289,7 +289,7 @@ export class PagePainter {
     }
 
     formula(fragment: BoxFragment, transform: Transform, pdf: PdfPage, drawing: BoxContent, area: Box, page: Rectangle | undefined): ImageMarks {
-        // MathML Core §2.2.2: the boxes inside a formula are painted in the order of CSS 2 Appendix E with their effects, into the formula's form,
+        // MathML Core §3.1.4: the boxes inside a formula are stacking contexts painted in the order of CSS 2 Appendix E, into the formula's form,
         // whose y goes down from its top; the math element's own box, with its background and effects, is the replaced box that shows the form.
         const saved: readonly [PdfPage | undefined, Rectangle, Homography | undefined, boolean, Matrix, Rectangle, BoxContent | undefined, Collected | undefined] =
             [this.annotated, this.reach, this.lens, this.moved, this.base, this.page, this.drawing, this.collected];
@@ -1570,11 +1570,8 @@ export class PagePainter {
     }
 
     private inlines(fragment: BoxFragment, transform: Transform, frame: number, pdf: PdfPage, decorators: ReadonlyArray<ComputedStyle>): void {
-        // CSS Text Decoration 4 §2: decorations go on to the in-flow block-level children. What a box draws of its own, as math layout does,
-        // is content of the box, painted with its inline content.
-        if (this.drawing !== undefined && !HIDDEN.has(this.keyword(fragment.box.style.values["visibility"]))) {
-            this.drawing.paint(fragment, transform, pdf);
-        }
+        // CSS Text Decoration 4 §2: decorations go on to the in-flow block-level children. MathML Core §3.1.4: what math layout draws for a box
+        // is "painted after text and background", right after step 7.2 of CSS 2 Appendix E.2, or after 7.2.4 for inline math.
         for (const child of fragment.children ?? []) {
             if (child.kind === "line") {
                 this.line(child, transform, frame, pdf, decorators);
@@ -1591,6 +1588,9 @@ export class PagePainter {
                     pdf.content.restore();
                 }
             }
+        }
+        if (this.drawing !== undefined && !HIDDEN.has(this.keyword(fragment.box.style.values["visibility"]))) {
+            this.drawing.paint(fragment, transform, pdf);
         }
     }
 
@@ -1963,10 +1963,11 @@ export class PagePainter {
     }
 
     private stacks(box: ElementBox): boolean {
-        // Compositing 1 §3.1 and CSS Transforms 1 §3: effects that group the box, or a transform of a transformable box; CSS Masking 1 §5.1, §7.1, §8.1:
-        // clip-path, mask-image, mask-border-source; CSS Containment 2 §3.2 and §3.4: layout and paint containment; CSS Will Change 1 §2: a property named.
+        // Compositing 1 §3.1, CSS Transforms 1 §3, CSS Masking 1 §5.1, §7.1, §8.1, CSS Containment 2 §3.2 and §3.4, CSS Will Change 1 §2, and MathML Core
+        // §3.1.4: "A MathML element with computed style display: block math or display: inline math generates a new stacking context."
         const values: Readonly<Record<string, CssValue>> = box.style.values;
-        return this.grouping(box.style) !== undefined || ["clip-path", "mask-image", "mask-border-source"].some((property: string) => !PagePainter.isNone(values[property]))
+        return (box.display.inner === "math" && box.display.internal === undefined) || this.grouping(box.style) !== undefined
+            || ["clip-path", "mask-image", "mask-border-source"].some((property: string) => !PagePainter.isNone(values[property]))
             || (this.displays.isTransformable(box.display, box.replaced) && this.displays.isTransforming(values))
             || (this.displays.containment(values, box.display, box.replaced) & (DisplayTypes.LAYOUT_CONTAINMENT | DisplayTypes.PAINT_CONTAINMENT)) !== 0
             || this.displays.changesStacking(values, box.display, box.replaced, this.isPositioned(box));

@@ -1977,7 +1977,7 @@ export class SvgPainter {
     private pathRegion(element: XMLElement, styles: SvgStyles, boxes: (kind: string) => Box | undefined, rtl: boolean): Array<Array<readonly [SvgPath, boolean]>> | null | undefined {
         // §6.1: the union of the silhouettes of the children, a shape with its clip-rule and a text with the cells of its glyphs, each cut by its
         // own clip-path, then cut by the clipPath's clip-path; a force-hidden clipPath has no visible child (CSS Display 4 §5).
-        if (this.active.has(element)) {
+        if (this.active.has(element) || this.indirect(element, styles)) {
             return undefined;
         }
         const [clipNode, clipStyle]: readonly [SvgNode, ComputedStyle] = styles.placed(element);
@@ -2068,6 +2068,26 @@ export class SvgPainter {
         }
     }
 
+    private indirect(element: XMLElement, styles: SvgStyles): boolean {
+        // CSS Masking 1 §6.1: a use child "must directly reference path, text or basic shapes elements. Indirect references are an error and the
+        // clipPath element must be ignored", which applies no clipping (§5.1); the references resolve in the clipPath's own document.
+        let found: boolean = false;
+        this.inDocument(styles, this.width, this.height, this.context, this.contextBox, () => {
+            for (const child of element.getChildren()) {
+                if (found || !styles.isSvg(child) || styles.localName(child) !== "use") {
+                    continue;
+                }
+                const target: readonly [XMLElement, SvgStyles] | undefined = this.target(child);
+                if (target === undefined) {
+                    continue;
+                }
+                const name: string = target[1].localName(target[0]);
+                found = !target[1].isSvg(target[0]) || (!SHAPES.has(name) && name !== "text");
+            }
+        });
+        return found;
+    }
+
     private shapeSilhouette(node: SvgNode, style: ComputedStyle): ReadonlyArray<readonly [SvgPath, boolean]> {
         const path: SvgPath | undefined = this.path(node, style);
         return path === undefined ? [] : [[path, this.keyword(style.values["clip-rule"]) === "evenodd"]];
@@ -2092,7 +2112,7 @@ export class SvgPainter {
     private clipPathMask(element: XMLElement, styles: SvgStyles, boxes: (kind: string) => Box | undefined, rtl: boolean): ImageResource | null | undefined {
         // CSS Masking 1 §6.1: the region is a mask of the clipPath's children painted white, in the units of clipPathUnits, intersected with
         // the clipPath's own clip-path; the object bounding box is that of the element the clipping path applies to.
-        if (this.active.has(element)) {
+        if (this.active.has(element) || this.indirect(element, styles)) {
             return undefined;
         }
         const [clipNode, clipStyle]: readonly [SvgNode, ComputedStyle] = styles.placed(element);
