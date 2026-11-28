@@ -365,6 +365,7 @@ export class BlockLayout {
     private rootBox?: ElementBox;
     private anchorNames?: Map<string, Array<ReadonlyArray<ElementBox>>>;
     private anchorOwners?: Map<ElementBox, ElementBox>;
+    private anchorOrder?: Map<ElementBox, number>;
     private elementOwners?: Map<SourceElement, Map<string, ElementBox>>;
     private readonly indexedTrees: Set<ElementBox> = new Set<ElementBox>();
     private readonly anchoring: Array<AnchorContext> = [];
@@ -5228,11 +5229,13 @@ export class BlockLayout {
 
     private anchorTarget(context: AnchorContext, name?: string): ElementBox | undefined {
         // §2.3: a named anchor is the target anchor element of that name, and an omitted name selects the default anchor element.
-        return name === undefined ? this.defaultTarget(context) : this.namedAnchor(this.contextPath(context), context.box, name, this.contextBounds(context));
+        return name === undefined ? this.defaultTarget(context)
+            : this.namedAnchor(this.contextPath(context), context.box, name, this.contextBounds(context), this.contextPath(context));
     }
 
     private defaultTarget(context: AnchorContext): ElementBox | undefined {
-        return this.defaultAnchor(this.contextPath(context), (): ReadonlyMap<ElementBox, [number, number, number, number]> => this.contextBounds(context), context.style);
+        return this.defaultAnchor(this.contextPath(context), (): ReadonlyMap<ElementBox, [number, number, number, number]> => this.contextBounds(context),
+            this.contextPath(context), context.style);
     }
 
     private defaultRect(context: AnchorContext): readonly [number, number, number, number] | undefined {
@@ -5250,8 +5253,8 @@ export class BlockLayout {
     }
 
     private contextBounds(context: AnchorContext): Map<ElementBox, [number, number, number, number]> {
-        // §2.3: an anchor is acceptable when it "is laid out strictly before" the positioned box, which here is to have a fragment inside the
-        // containing block when the positioned box is laid out; the rectangles are in the containing block, from its padding edge.
+        // The rectangles of the anchor boxes that have a fragment inside the containing block, from its padding edge; which of them §2.3 accepts
+        // is decided by acceptable().
         const found: AnchorFound = context.found;
         if (found.bounds !== undefined) {
             return found.bounds;
@@ -5259,6 +5262,7 @@ export class BlockLayout {
         if (this.anchorNames === undefined) {
             this.anchorNames = new Map<string, Array<ReadonlyArray<ElementBox>>>();
             this.anchorOwners = new Map<ElementBox, ElementBox>();
+            this.anchorOrder = new Map<ElementBox, number>();
             this.elementOwners = new Map<SourceElement, Map<string, ElementBox>>();
             this.indexedTrees.clear();
         }
@@ -5317,6 +5321,9 @@ export class BlockLayout {
         // each anchor is kept with its ancestors, in tree order, and every box of the element stands for that principal box.
         path.push(box);
         const owner: ElementBox = this.claimOwner(box, path[path.length - 2]);
+        if (this.anchorOrder !== undefined && !this.anchorOrder.has(owner)) {
+            this.anchorOrder.set(owner, this.anchorOrder.size);
+        }
         const names: CssValue | undefined = box.style.values["anchor-name"];
         if (names !== undefined && this.anchorNames !== undefined && this.isAnchorable(box)) {
             for (const item of names.kind === "list" ? names.items : [names]) {
@@ -5421,7 +5428,8 @@ export class BlockLayout {
         }
     }
 
-    private namedAnchor(path: ReadonlyArray<ElementBox>, box: ElementBox, name: string, bounds: ReadonlyMap<ElementBox, [number, number, number, number]>): ElementBox | undefined {
+    private namedAnchor(path: ReadonlyArray<ElementBox>, box: ElementBox, name: string, bounds: ReadonlyMap<ElementBox, [number, number, number, number]>,
+        query: ReadonlyArray<ElementBox>): ElementBox | undefined {
         // CSS Anchor Positioning 1 §2.3: "If an ancestor of query el satisfies the following conditions, return the nearest
         // such element to query el. Otherwise, return the last element el in tree order that satisfies the conditions."
         const anchors: ReadonlyArray<ReadonlyArray<ElementBox>> | undefined = this.anchorNames?.get(name);
@@ -5435,7 +5443,8 @@ export class BlockLayout {
             // "to only match these anchor names to anchor elements within this subtree."
             const scope: ElementBox | undefined = this.anchorScope(anchor, name, anchor.length - 1);
             const visible: boolean = scope === undefined || (this.anchorOwner(scope) !== self && this.depthOf(path, this.anchorOwner(scope)) >= 0);
-            if (candidate === self || !bounds.has(candidate) || !visible || (limit !== undefined && this.depthOf(anchor, this.anchorOwner(limit)) < 0)) {
+            if (candidate === self || !bounds.has(candidate) || !visible || (limit !== undefined && this.depthOf(anchor, this.anchorOwner(limit)) < 0)
+                || !this.acceptable(anchor, query)) {
                 continue;
             }
             const level: number = this.depthOf(path, candidate);
@@ -5464,7 +5473,8 @@ export class BlockLayout {
         return undefined;
     }
 
-    private defaultAnchor(path: ReadonlyArray<ElementBox>, bounds: () => ReadonlyMap<ElementBox, [number, number, number, number]>, style?: ComputedStyle): ElementBox | undefined {
+    private defaultAnchor(path: ReadonlyArray<ElementBox>, bounds: () => ReadonlyMap<ElementBox, [number, number, number, number]>, query: ReadonlyArray<ElementBox>,
+        style?: ComputedStyle): ElementBox | undefined {
         // CSS Anchor Positioning 1 §2.4: position-anchor gives the default anchor element; normal "behaves as none" when position-area is none
         // and as auto otherwise, and auto uses the implicit anchor element; a position option can change both properties of the box.
         const box: ElementBox | undefined = path[path.length - 1];
@@ -5474,7 +5484,7 @@ export class BlockLayout {
         const values: Readonly<Record<string, CssValue>> = (style ?? box.style).values;
         const value: CssValue | undefined = values["position-anchor"];
         if (value !== undefined && value.kind === "ident" && value.name.startsWith("--")) {
-            return this.namedAnchor(path, box, value.name, bounds());
+            return this.namedAnchor(path, box, value.name, bounds(), query);
         }
         let keyword: string = value !== undefined && value.kind === "ident" ? value.lower : "normal";
         const area: CssValue | undefined = values["position-area"];
@@ -5488,14 +5498,56 @@ export class BlockLayout {
         }
         let anchor: ElementBox | undefined;
         if (keyword === "auto" && box.pseudoElement !== undefined && parent >= 0) {
-            // §2.4.1: "The implicit anchor element of a pseudo-element is its originating element"; the boxes of the elements are indexed with the bounds.
+            // §2.4.1: "The implicit anchor element of a pseudo-element is its originating element", and §2.3 returns it only if it "is an
+            // acceptable anchor element"; the boxes of the elements are indexed with the bounds.
             bounds();
-            anchor = this.anchorOwner(path[parent]);
+            anchor = this.acceptable(path.slice(0, parent + 1), query) ? this.anchorOwner(path[parent]) : undefined;
         } else if (keyword === "match-parent" && parent >= 0) {
-            // match-parent "Uses the same default anchor element as the parent", or as the originating element of a pseudo-element.
-            anchor = this.defaultAnchor(path.slice(0, parent + 1), bounds);
+            // match-parent "Uses the same default anchor element as the parent", or as the originating element of a pseudo-element, "if that
+            // would be an acceptable anchor element".
+            anchor = this.defaultAnchor(path.slice(0, parent + 1), bounds, query);
         }
         return anchor !== undefined && bounds().has(anchor) ? anchor : undefined;
+    }
+
+    private acceptable(anchor: ReadonlyArray<ElementBox>, query: ReadonlyArray<ElementBox>): boolean {
+        // §2.3: laid out strictly before means the same original containing block and "either not absolutely positioned or occurs earlier in the
+        // flat tree order", or an acceptable element generating its containing block; -1 is the page area, CSS 2 §10.1's initial and fixed one.
+        const positioned: ElementBox | undefined = query[query.length - 1];
+        if (positioned === undefined) {
+            return false;
+        }
+        const holder: number = this.containerAt(query, query.length - 1);
+        const original: ElementBox | undefined = holder < 0 ? undefined : this.anchorOwner(query[holder]);
+        const order: number | undefined = this.anchorOrder?.get(this.anchorOwner(positioned));
+        for (let index: number = anchor.length - 1; index >= 0;) {
+            const container: number = this.containerAt(anchor, index);
+            const same: boolean = container < 0 ? original === undefined : original !== undefined && this.anchorOwner(anchor[container]) === original;
+            if (same) {
+                const box: ElementBox = anchor[index];
+                const earlier: number | undefined = this.anchorOrder?.get(this.anchorOwner(box));
+                if ((box.placement !== "absolute" && box.placement !== "fixed") || (earlier !== undefined && order !== undefined && earlier < order)) {
+                    return true;
+                }
+            }
+            index = container;
+        }
+        return false;
+    }
+
+    private containerAt(path: ReadonlyArray<ElementBox>, index: number): number {
+        // CSS Position 3 §2.1: an absolute or fixed box takes the nearest ancestor that establishes its kind of containing block, and another box the
+        // one its formatting context gives, CSS 2 §10.1's "nearest block container ancestor box" or the container of another layout mode.
+        const placement: string = path[index].placement;
+        for (let at: number = index - 1; at >= 0; at--) {
+            const box: ElementBox = path[at];
+            if (placement === "fixed" ? this.fixedContainer(box) : placement === "absolute" ? this.fixedContainer(box) || this.absoluteContainer(box)
+                : this.displays.isBlockContainer(box.display) || this.displays.isItemContainer(box.display) || this.displays.isTableRoot(box.display)
+                || box.display.inner === "math") {
+                return at;
+            }
+        }
+        return -1;
     }
 
     private resolved(box: ElementBox, sizes: UsedSizes, inlineStretch?: number, blockBasis?: number, through: number = 0): UsedSizes {
