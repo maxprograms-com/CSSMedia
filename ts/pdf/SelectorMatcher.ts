@@ -578,9 +578,9 @@ export class SelectorMatcher {
     }
 
     private sameType(element: SourceElement, sibling: SourceElement): boolean {
-        // Selectors 4 §13.4: elements of the same type share the expanded name; with one prefix map, the same qualified name
-        // means the same namespace.
-        return sibling.getName() === element.getName() || (this.prefixed && sibling.getLocalName() === element.getLocalName() && this.namespaceOf(sibling) === this.namespaceOf(element));
+        // Selectors 4 §13.4: elements of the same type share the expanded name, the local name and the namespace, which an unprefixed name takes
+        // from the default namespace in scope, so the same qualified name can be two types.
+        return this.localName(sibling) === this.localName(element) && this.namespaceOf(sibling) === this.namespaceOf(element);
     }
 
     private matchLanguage(element: SourceElement, ranges: ReadonlyArray<string>): boolean {
