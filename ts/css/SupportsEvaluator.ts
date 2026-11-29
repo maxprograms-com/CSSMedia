@@ -204,11 +204,6 @@ export class SupportsEvaluator {
     }
 
     private mediaList(text: string): MediaQueryList | null {
-        try {
-            const list: CssNode = parse(text, { context: "mediaQueryList" });
-            return list.type === "MediaQueryList" ? list : null;
-        } catch {
-            return null;
-        }
+        return this.media.parse(text);
     }
 }

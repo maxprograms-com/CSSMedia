@@ -18,6 +18,8 @@
  * or in the LICENSE file provided in the root of this repository.
  *******************************************************************************/
 
+import { tokenize, tokenTypes } from "css-tree";
+
 const NEWLINE_PREPROCESSING: RegExp = /\r\n|\r|\f/g;
 
 const TRAILING_ESCAPE_WHITESPACE: RegExp = /^(?:\r\n|[ \t\n\r\f])/;
@@ -87,6 +89,17 @@ export class CssIdentifierEscaping {
             index++;
         }
         return index === 1 && first === 0x2D ? "\\-" : result;
+    }
+
+    canonicalIdentifiers(text: string): string {
+        // CSS Syntax 3 §4.3.11: an identifier is the code points its escapes name, so each one is written in its serialized form, which a
+        // parser that matches keywords such as not, only and and on their source text then reads as those keywords.
+        let source: string = "";
+        tokenize(text, (type: number, start: number, end: number): void => {
+            const token: string = text.substring(start, end);
+            source += type === tokenTypes.Ident ? this.canonical(token) : token;
+        });
+        return source;
     }
 
     rawPipeIndex(raw: string): number {

@@ -18,12 +18,20 @@
  * or in the LICENSE file provided in the root of this repository.
  *******************************************************************************/
 
-import type { CssNode, MediaQuery, MediaQueryList } from "css-tree";
-import { walk } from "css-tree";
+import type { CssNode, FunctionNode, MediaQuery, MediaQueryList } from "css-tree";
+import { parse, walk } from "css-tree";
 import { STANDARD_FONTS } from "../fonts/generated/StandardFonts.js";
 import type { StandardFontData } from "../fonts/Typeface.js";
 import { FontMatcher } from "../pdf/FontMatcher.js";
+import { PdfSyntax } from "../writer/PdfSyntax.js";
 import { AsciiCase } from "./AsciiCase.js";
+import { CssIdentifierEscaping } from "./CssIdentifierEscaping.js";
+import { CalcParser } from "./values/CalcParser.js";
+import type { CalcContext } from "./values/CalcSimplifier.js";
+import { CalcSimplifier } from "./values/CalcSimplifier.js";
+import type { NumericType } from "./values/CalcTypes.js";
+import { CalcTypes } from "./values/CalcTypes.js";
+import type { CalcLeaf, CalcNode } from "./values/CssValue.js";
 import { CssUnits } from "./values/CssUnits.js";
 import { CssValueParser } from "./values/CssValueParser.js";
 
@@ -100,6 +108,10 @@ export class ConditionEvaluator {
 
     private readonly page: PageSize;
     private readonly asciiCase: AsciiCase = new AsciiCase();
+    private readonly escaping: CssIdentifierEscaping = new CssIdentifierEscaping();
+    private readonly calc: CalcParser = new CalcParser();
+    private readonly types: CalcTypes = new CalcTypes();
+    private readonly simplifier: CalcSimplifier = new CalcSimplifier();
     private readonly units: CssUnits = new CssUnits();
     private readonly customMedia: Map<string, MediaQueryList | boolean> = new Map<string, MediaQueryList | boolean>();
     private readonly evaluating: Set<string> = new Set<string>();
@@ -109,8 +121,18 @@ export class ConditionEvaluator {
     }
 
     define(name: string, value: MediaQueryList | boolean): void {
-        // Media Queries 5 §10: the last @custom-media rule for a name is the one that counts.
-        this.customMedia.set(name, value);
+        // Media Queries 5 §10: the last @custom-media rule for a name is the one that counts; the name is the <dashed-ident> its escapes give.
+        this.customMedia.set(this.escaping.unescape(name), value);
+    }
+
+    parse(text: string): MediaQueryList | null {
+        // css-tree matches not, only and and on their source text, so the identifiers are given their serialized form before it reads them.
+        try {
+            const list: CssNode = parse(this.escaping.canonicalIdentifiers(text), { context: "mediaQueryList" });
+            return list.type === "MediaQueryList" ? list : null;
+        } catch {
+            return null;
+        }
     }
 
     matchesList(list: MediaQueryList | null): boolean {
@@ -156,14 +178,15 @@ export class ConditionEvaluator {
     }
 
     private conditionMentionsSize(node: CssNode): boolean {
-        if (node.type === "Feature" && node.name.startsWith("--")) {
-            const definition: MediaQueryList | boolean | undefined = this.customMedia.get(node.name);
-            if (definition === undefined || typeof definition === "boolean" || this.evaluating.has(node.name)) {
+        const extension: string | undefined = node.type === "Feature" ? this.escaping.unescape(node.name) : undefined;
+        if (extension !== undefined && extension.startsWith("--")) {
+            const definition: MediaQueryList | boolean | undefined = this.customMedia.get(extension);
+            if (definition === undefined || typeof definition === "boolean" || this.evaluating.has(extension)) {
                 return false;
             }
-            this.evaluating.add(node.name);
+            this.evaluating.add(extension);
             const mentions: boolean = this.mentionsPageSize(definition);
-            this.evaluating.delete(node.name);
+            this.evaluating.delete(extension);
             return mentions;
         }
         if (node.type === "Feature") {
@@ -185,11 +208,11 @@ export class ConditionEvaluator {
             return "false";
         }
         // Media Queries 5 §2.3: a query without a type is for all media; only print and all describe a PDF.
-        const type: string = query.mediaType === null ? "all" : this.asciiCase.foldLower(query.mediaType);
+        const type: string = query.mediaType === null ? "all" : this.keyword(query.mediaType);
         const typeResult: TriState = type === "print" || type === "all" ? "true" : "false";
         const conditionResult: TriState = query.condition === null ? "true" : this.evaluateCondition(query.condition);
         const combined: TriState = this.and([typeResult, conditionResult]);
-        return query.modifier === "not" ? this.not(combined) : combined;
+        return query.modifier !== null && this.keyword(query.modifier) === "not" ? this.not(combined) : combined;
     }
 
     private evaluateCondition(node: CssNode): TriState {
@@ -207,14 +230,14 @@ export class ConditionEvaluator {
     }
 
     private evaluateChildren(children: ReadonlyArray<CssNode>): TriState {
-        if (children.length === 2 && children[0].type === "Identifier" && this.asciiCase.foldLower(children[0].name) === "not") {
+        if (children.length === 2 && children[0].type === "Identifier" && this.keyword(children[0].name) === "not") {
             return this.not(this.evaluateCondition(children[1]));
         }
         const operands: Array<TriState> = [];
         let operator: string = "and";
         for (const child of children) {
-            if (child.type === "Identifier" && ["and", "or"].includes(this.asciiCase.foldLower(child.name))) {
-                operator = this.asciiCase.foldLower(child.name);
+            if (child.type === "Identifier" && ["and", "or"].includes(this.keyword(child.name))) {
+                operator = this.keyword(child.name);
             } else {
                 operands.push(this.evaluateCondition(child));
             }
@@ -249,18 +272,20 @@ export class ConditionEvaluator {
         seen.add(name);
         let found: boolean = false;
         walk(definition, (node: CssNode) => {
-            if (!found && node.type === "Feature" && node.name.startsWith("--") && node.value === null) {
-                found = this.cyclic(node.name, new Set<string>(seen));
+            const extension: string = node.type === "Feature" ? this.escaping.unescape(node.name) : "";
+            if (!found && node.type === "Feature" && extension.startsWith("--") && node.value === null) {
+                found = this.cyclic(extension, new Set<string>(seen));
             }
         });
         return found;
     }
 
     private evaluateFeature(featureName: string, value: CssNode | null): TriState {
-        if (featureName.startsWith("--")) {
-            return value === null ? this.evaluateCustom(featureName) : "unknown";
+        const extension: string = this.escaping.unescape(featureName);
+        if (extension.startsWith("--")) {
+            return value === null ? this.evaluateCustom(extension) : "unknown";
         }
-        const rawName: string = this.asciiCase.foldLower(featureName);
+        const rawName: string = this.asciiCase.foldLower(extension);
         const discrete: DiscreteFeature | undefined = this.discrete(rawName);
         if (discrete !== undefined) {
             // Media Queries 5 §2.4.2: in a boolean context a feature is false for none, 0 and the values it defines as false.
@@ -301,9 +326,14 @@ export class ConditionEvaluator {
     }
 
     private keywordOf(value: CssNode): string | undefined {
-        // Media Queries 5 §5.3: an <mq-boolean> is the integer 0 or 1, and -0 is 0.
+        // Media Queries 5 §5.3: an <mq-boolean> is the integer 0 or 1, and -0 is 0; CSS Values 4 §10.12: a calculation there is rounded to an
+        // integer and clamped to the range [0,1].
         if (value.type === "Identifier") {
-            return this.asciiCase.foldLower(value.name);
+            return this.keyword(value.name);
+        }
+        if (this.isMath(value)) {
+            const result: number | undefined = this.calculated(value, "number", true);
+            return result === undefined ? undefined : (result >= 1 ? "1" : "0");
         }
         return value.type === "Number" && CssValueParser.INTEGER.test(value.value) ? String(Number(value.value)) : undefined;
     }
@@ -334,7 +364,7 @@ export class ConditionEvaluator {
 
     private rangeName(left: CssNode, middle: CssNode, right: CssNode | null): string | undefined {
         const candidate: CssNode = right === null ? (left.type === "Identifier" ? left : middle) : middle;
-        return candidate.type === "Identifier" ? this.asciiCase.foldLower(candidate.name) : undefined;
+        return candidate.type === "Identifier" ? this.keyword(candidate.name) : undefined;
     }
 
     private featureValue(name: string): number {
@@ -363,43 +393,82 @@ export class ConditionEvaluator {
     }
 
     private requestedValue(type: RangeType, node: CssNode): number | undefined {
+        // CSS Values 4 §10: a math function can be used wherever a value of its type is allowed.
         switch (type) {
             case "integer":
+                if (this.isMath(node)) {
+                    return this.calculated(node, "number", true);
+                }
                 return node.type === "Number" && CssValueParser.INTEGER.test(node.value) ? Number(node.value) : undefined;
             case "ratio":
                 return this.ratio(node);
             case "resolution":
-                if (node.type === "Identifier") {
-                    return this.asciiCase.foldLower(node.name) === "infinite" ? Infinity : undefined;
+                if (this.isMath(node)) {
+                    return this.calculated(node, "resolution", false);
                 }
-                return node.type === "Dimension" && this.units.baseTypeOf(this.asciiCase.foldLower(node.unit)) === "resolution"
-                    ? this.units.toCanonical(Number(node.value), this.asciiCase.foldLower(node.unit)) : undefined;
+                if (node.type === "Identifier") {
+                    return this.keyword(node.name) === "infinite" ? Infinity : undefined;
+                }
+                return node.type === "Dimension" && this.units.baseTypeOf(this.keyword(node.unit)) === "resolution"
+                    ? this.units.toCanonical(Number(node.value), this.keyword(node.unit)) : undefined;
             default:
-                return this.length(node);
+                return this.isMath(node) ? this.calculated(node, "length", false) : this.length(node);
         }
     }
 
-    private ratio(node: CssNode): number | undefined {
-        // CSS Values 4 §5.7: <number [0,∞]> [ / <number [0,∞]> ]?, the second defaulting to 1, compared as their quotient.
-        const left: CssNode = node.type === "Ratio" ? node.left : node;
-        const right: CssNode | null = node.type === "Ratio" ? node.right : null;
-        if (left.type !== "Number" || (right !== null && right.type !== "Number")) {
+    private isMath(node: CssNode): node is FunctionNode {
+        return node.type === "Function" && this.calc.isMathFunction(this.keyword(node.name));
+    }
+
+    private calculated(node: FunctionNode, category: "length" | "resolution" | "number", integer: boolean): number | undefined {
+        // CSS Values 4 §10.9: the calculation must have the type of the value; §10.9.1: NaN and signed zeros are censored into 0, and §10.12:
+        // a <number> where only <integer> is accepted is rounded to the nearest integer, "in the direction of +∞" at a half (§5.2).
+        const tree: CalcNode | undefined = this.calc.parse(node);
+        const type: NumericType | undefined = tree === undefined ? undefined : this.types.typeOf(tree);
+        if (tree === undefined || type === undefined || this.types.categoryOf(type) !== category) {
             return undefined;
         }
-        const first: number = Number(left.value);
-        const second: number = right === null ? 1 : Number(right.value);
-        return first < 0 || second < 0 ? undefined : first / second;
+        const context: CalcContext = {
+            toCanonical: (value: number, unit: string): number | undefined => this.lengthOf(value, unit) ?? this.units.toCanonical(value, unit),
+            resolvePercentage: (): CalcLeaf | undefined => undefined,
+            rawPercentages: false
+        };
+        const result: CalcNode = this.simplifier.simplify(tree, context);
+        if (result.kind !== "leaf") {
+            return undefined;
+        }
+        const value: number = Number.isNaN(result.value) || result.value === 0 ? 0 : result.value;
+        return integer && Number.isFinite(value) ? Math.floor(value + 0.5) : value;
+    }
+
+    private ratio(node: CssNode): number | undefined {
+        // CSS Values 4 §5.7: <number [0,∞]> [ / <number [0,∞]> ]?, the second defaulting to 1; ratios are compared by dividing "the first number
+        // by the second", which for a degenerate ratio is infinite, or not a number for 0/0.
+        const left: CssNode = node.type === "Ratio" ? node.left : node;
+        const right: CssNode | null = node.type === "Ratio" ? node.right : null;
+        const first: number | undefined = this.ratioPart(left);
+        const second: number | undefined = right === null ? 1 : this.ratioPart(right);
+        return first === undefined || second === undefined ? undefined : first / second;
+    }
+
+    private ratioPart(node: CssNode): number | undefined {
+        // CSS Values 4 §10.12: a calculation is "clamped to the range allowed", here [0,∞]; a negative number written as such is invalid.
+        if (this.isMath(node)) {
+            const value: number | undefined = this.calculated(node, "number", false);
+            return value === undefined ? undefined : Math.max(0, value);
+        }
+        const value: number | undefined = node.type === "Number" ? Number(node.value) : undefined;
+        return value === undefined || value < 0 ? undefined : value;
     }
 
     private length(node: CssNode): number | undefined {
         if (node.type === "Number") {
             return Number(node.value) === 0 ? 0 : undefined;
         }
-        if (node.type !== "Dimension") {
-            return undefined;
-        }
-        const value: number = Number(node.value);
-        const unit: string = this.asciiCase.foldLower(node.unit);
+        return node.type === "Dimension" ? this.lengthOf(Number(node.value), this.keyword(node.unit)) : undefined;
+    }
+
+    private lengthOf(value: number, unit: string): number | undefined {
         // CSS Contain 3 §6: with no eligible container a container unit "use[s] the small viewport size", and a page has one.
         const viewport: RegExpExecArray | null = VIEWPORT_UNIT.exec(unit);
         if (viewport !== null) {
@@ -452,27 +521,33 @@ export class ConditionEvaluator {
     }
 
     private compare(a: number, comparison: string, b: number): boolean {
+        // Media Queries 5 §2.4.3: the comparison "returns true if the relationship is true", at the precision of CSS Values 4 §5, which is that
+        // of the PDF writer: both values become whole counts of its smallest step. No relationship is true for the NaN of a 0/0 ratio.
+        const scale: number = 10 ** PdfSyntax.DECIMALS;
+        const first: number = Math.round(a * scale);
+        const second: number = Math.round(b * scale);
         switch (comparison) {
             case "<":
-                return a < b;
+                return first < second;
             case "<=":
-                return a <= b || this.equal(a, b);
+                return first <= second;
             case ">":
-                return a > b;
+                return first > second;
             case ">=":
-                return a >= b || this.equal(a, b);
+                return first >= second;
             default:
-                return this.equal(a, b);
+                return first === second;
         }
     }
 
-    private equal(a: number, b: number): boolean {
-        return a === b || Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
+    private baseName(name: string): string {
+        const lower: string = this.keyword(name);
+        return lower.startsWith("min-") || lower.startsWith("max-") ? lower.substring(4) : lower;
     }
 
-    private baseName(name: string): string {
-        const lower: string = this.asciiCase.foldLower(name);
-        return lower.startsWith("min-") || lower.startsWith("max-") ? lower.substring(4) : lower;
+    private keyword(raw: string): string {
+        // CSS Syntax 3 §4.3.7: an escape is the code point it names; Media Queries 5 matches names and keywords ASCII case-insensitively.
+        return this.asciiCase.foldLower(this.escaping.unescape(raw));
     }
 
     private and(results: ReadonlyArray<TriState>): TriState {

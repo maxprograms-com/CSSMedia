@@ -19,12 +19,13 @@
  *******************************************************************************/
 
 const DELIMITERS: string = "()<>[]{}/%#";
-const DECIMALS: number = 4;
 const SIGNIFICANT: number = 5;
 const MAX_DECIMALS: number = 10;
 const SAFE_INTEGER: number = 1e15;
 
 export class PdfSyntax {
+
+    static readonly DECIMALS: number = 4;
 
     number(value: number): string {
         // ISO 32000-2 §7.3.3: "A PDF writer shall not use the PostScript language syntax for numbers with non-decimal
@@ -35,8 +36,8 @@ export class PdfSyntax {
         // Four decimals place a point closely enough; a value below one, such as the scale of a matrix that maps a form to
         // the unit square, keeps five significant digits, since an error in it grows with what it scales.
         const magnitude: number = Math.abs(value);
-        const decimals: number = magnitude >= 1 || magnitude === 0 ? DECIMALS
-            : Math.min(MAX_DECIMALS, Math.max(DECIMALS, SIGNIFICANT - 1 - Math.floor(Math.log10(magnitude))));
+        const decimals: number = magnitude >= 1 || magnitude === 0 ? PdfSyntax.DECIMALS
+            : Math.min(MAX_DECIMALS, Math.max(PdfSyntax.DECIMALS, SIGNIFICANT - 1 - Math.floor(Math.log10(magnitude))));
         const factor: number = Math.pow(10, decimals);
         const rounded: number = Math.round(value * factor) / factor;
         if (Number.isInteger(rounded)) {

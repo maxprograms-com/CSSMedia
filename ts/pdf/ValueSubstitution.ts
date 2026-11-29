@@ -18,7 +18,7 @@
  * or in the LICENSE file provided in the root of this repository.
  *******************************************************************************/
 
-import type { CssNode, Declaration as CssTreeDeclaration, MediaQueryList } from "css-tree";
+import type { Declaration as CssTreeDeclaration, MediaQueryList } from "css-tree";
 import { string as cssString, url as cssUrl, parse, tokenTypes } from "css-tree";
 import type { XMLElement } from "typesxml";
 import { AsciiCase } from "../css/AsciiCase.js";
@@ -1055,11 +1055,6 @@ export class ValueSubstitution {
     }
 
     private mediaList(text: string): MediaQueryList | undefined {
-        try {
-            const list: CssNode = parse(text, { context: "mediaQueryList" });
-            return list.type === "MediaQueryList" ? list : undefined;
-        } catch {
-            return undefined;
-        }
+        return this.conditions.parse(text) ?? undefined;
     }
 }

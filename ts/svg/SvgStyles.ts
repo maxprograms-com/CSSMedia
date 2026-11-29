@@ -392,13 +392,9 @@ export class SvgStyles {
                 this.conditions.define(name, value);
                 continue;
             }
-            try {
-                const list: CssNode = parse(value, { context: "mediaQueryList" });
-                if (list.type === "MediaQueryList") {
-                    this.conditions.define(name, list);
-                }
-            } catch {
-                // do nothing: an invalid media query list defines nothing
+            const list: MediaQueryList | null = this.conditions.parse(value);
+            if (list !== null) {
+                this.conditions.define(name, list);
             }
         }
     }
@@ -574,17 +570,9 @@ export class SvgStyles {
         if (media === undefined || media.trim().length === 0) {
             return true;
         }
-        try {
-            const list: CssNode = parse(media, { context: "mediaQueryList" });
-            return list.type === "MediaQueryList" && this.media(list);
-        } catch {
-            return false;
-        }
-    }
-
-    private media(list: MediaQueryList): boolean {
         this.conditions = this.conditions ?? new ConditionEvaluator(DEFAULT_PAGE_SIZE);
-        return this.conditions.matchesList(list);
+        const list: MediaQueryList | null = this.conditions.parse(media);
+        return list !== null && this.conditions.matchesList(list);
     }
 
     private rank(key: string): number {

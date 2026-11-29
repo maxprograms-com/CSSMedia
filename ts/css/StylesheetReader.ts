@@ -18,7 +18,7 @@
  * or in the LICENSE file provided in the root of this repository.
  *******************************************************************************/
 
-import type { Atrule, Block, CssNode, Declaration as CssTreeDeclaration, ListItem, MediaQueryList, Rule, Selector, SelectorList, StyleSheet } from "css-tree";
+import type { Atrule, AtrulePrelude, Block, CssNode, Declaration as CssTreeDeclaration, ListItem, MediaQueryList, Rule, Selector, SelectorList, StyleSheet } from "css-tree";
 import { clone, generate, List, parse, tokenize, tokenTypes, walk } from "css-tree";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
@@ -48,9 +48,10 @@ import type {
 import { SupportsEvaluator } from "./SupportsEvaluator.js";
 import { ColorParser } from "./values/ColorParser.js";
 import type { CssValue } from "./values/CssValue.js";
+import { CssUnits } from "./values/CssUnits.js";
 import { CssValueParser } from "./values/CssValueParser.js";
 
-export const DEFAULT_PAGE_SIZE: PageSize = { width: 210 * 96 / 25.4, height: 297 * 96 / 25.4 };
+export const DEFAULT_PAGE_SIZE: PageSize = { width: new CssUnits().toCanonical(210, "mm") ?? 0, height: new CssUnits().toCanonical(297, "mm") ?? 0 };
 
 interface Context {
     baseUrl: string;
@@ -287,7 +288,7 @@ export class StylesheetReader {
         if (match === null) {
             return;
         }
-        const value: string = this.asciiCase.foldLower(match[2].trim());
+        const value: string = this.asciiCase.foldLower(this.escaping.unescape(match[2].trim()));
         if (value === "true" || value === "false") {
             this.conditions.define(match[1], value === "true");
             this.customMedia.push([match[1], value === "true"]);
@@ -526,11 +527,12 @@ export class StylesheetReader {
     private readImport(atrule: Atrule, context: Context): void {
         // CSS Cascade 5 §2: @import [ <url> | <string> ] [ layer | layer(<layer-name>) ]? [ supports( ... ) ]? <media-query-list>?;
         // the layer joins the layer order even when the sheet fails to load, but only when the import conditions hold.
-        if (atrule.prelude === null || atrule.prelude.type !== "AtrulePrelude") {
+        const prelude: AtrulePrelude | null = this.importPrelude(atrule);
+        if (prelude === null) {
             return;
         }
         let layerName: string | null | undefined;
-        for (const child of atrule.prelude.children) {
+        for (const child of prelude.children) {
             if (child.type === "Identifier" && this.asciiCase.foldLower(child.name) === "layer") {
                 layerName = null;
             } else if (child.type === "Function" && this.asciiCase.foldLower(child.name) === "layer") {
@@ -562,12 +564,13 @@ export class StylesheetReader {
     }
 
     private importApplies(atrule: Atrule, namespaces: ReadonlyMap<string, string>): boolean {
-        if (atrule.prelude === null || atrule.prelude.type !== "AtrulePrelude") {
+        const prelude: AtrulePrelude | null = this.importPrelude(atrule);
+        if (prelude === null) {
             return false;
         }
         let media: MediaQueryList | null = null;
         let supported: boolean = true;
-        for (const child of atrule.prelude.children) {
+        for (const child of prelude.children) {
             if (child.type === "Function" && this.asciiCase.foldLower(child.name) === "supports") {
                 const condition: CssNode | null = child.children.first;
                 supported = condition !== null && this.supports.supports(condition, namespaces);
@@ -578,11 +581,26 @@ export class StylesheetReader {
         return supported && this.conditions.matchesList(media);
     }
 
+    private importPrelude(atrule: Atrule): AtrulePrelude | null {
+        // css-tree leaves raw an @import prelude whose media query list has an escaped not, only or and, which it matches on their source text;
+        // with its identifiers serialized, the prelude reads as the same tokens.
+        if (atrule.prelude === null || atrule.prelude.type === "AtrulePrelude") {
+            return atrule.prelude;
+        }
+        try {
+            const prelude: CssNode = parse(this.escaping.canonicalIdentifiers(atrule.prelude.value), { context: "atrulePrelude", atrule: "import" });
+            return prelude.type === "AtrulePrelude" ? prelude : null;
+        } catch {
+            return null;
+        }
+    }
+
     private importLocation(atrule: Atrule): string | undefined {
-        if (atrule.prelude === null || atrule.prelude.type !== "AtrulePrelude") {
+        const prelude: AtrulePrelude | null = this.importPrelude(atrule);
+        if (prelude === null) {
             return undefined;
         }
-        for (const child of atrule.prelude.children) {
+        for (const child of prelude.children) {
             if (child.type === "String" || child.type === "Url") {
                 return child.value;
             }
@@ -1571,12 +1589,7 @@ export class StylesheetReader {
     }
 
     private mediaListOf(text: string): MediaQueryList | null {
-        try {
-            const list: CssNode = parse(text, { context: "mediaQueryList" });
-            return list.type === "MediaQueryList" ? list : null;
-        } catch {
-            return null;
-        }
+        return this.conditions.parse(text);
     }
 
     private preludeText(atrule: Atrule): string {
