@@ -114,7 +114,6 @@ export class ConditionEvaluator {
     private readonly simplifier: CalcSimplifier = new CalcSimplifier();
     private readonly units: CssUnits = new CssUnits();
     private readonly customMedia: Map<string, MediaQueryList | boolean> = new Map<string, MediaQueryList | boolean>();
-    private readonly evaluating: Set<string> = new Set<string>();
 
     constructor(page: PageSize) {
         this.page = page;
@@ -181,13 +180,7 @@ export class ConditionEvaluator {
         const extension: string | undefined = node.type === "Feature" ? this.escaping.unescape(node.name) : undefined;
         if (extension !== undefined && extension.startsWith("--")) {
             const definition: MediaQueryList | boolean | undefined = this.customMedia.get(extension);
-            if (definition === undefined || typeof definition === "boolean" || this.evaluating.has(extension)) {
-                return false;
-            }
-            this.evaluating.add(extension);
-            const mentions: boolean = this.mentionsPageSize(definition);
-            this.evaluating.delete(extension);
-            return mentions;
+            return definition !== undefined && typeof definition !== "boolean" && !this.inLoop(extension) && this.mentionsPageSize(definition);
         }
         if (node.type === "Feature") {
             return SIZE_FEATURES.has(this.baseName(node.name));
@@ -246,35 +239,44 @@ export class ConditionEvaluator {
     }
 
     private evaluateCustom(name: string): TriState {
-        // Media Queries 5 §10: a custom media query is evaluated logically; one in a definition loop is not defined.
+        // Media Queries 5 §10: a custom media query is evaluated logically, and "an undefined media feature" is unknown (§3.2), as is each one
+        // in a loop, which "fail[s] to be defined"; a query that only refers to a loop is defined.
         const definition: MediaQueryList | boolean | undefined = this.customMedia.get(name);
-        if (definition === undefined || this.evaluating.has(name)) {
+        if (definition === undefined || this.inLoop(name)) {
             return "unknown";
         }
-        if (typeof definition === "boolean") {
-            return definition ? "true" : "false";
-        }
-        this.evaluating.add(name);
-        const result: TriState = this.evaluate(definition);
-        const cyclic: boolean = this.cyclic(name, new Set<string>());
-        this.evaluating.delete(name);
-        return cyclic ? "unknown" : result;
+        return typeof definition === "boolean" ? (definition ? "true" : "false") : this.evaluate(definition);
     }
 
-    private cyclic(name: string, seen: Set<string>): boolean {
-        if (seen.has(name)) {
-            return true;
+    private inLoop(name: string): boolean {
+        // §10: a query is in a loop when it is "defined in terms of itself or of another custom media query that directly or indirectly refers
+        // to it", that is, when its references lead back to it.
+        const visited: Set<string> = new Set<string>();
+        const pending: Array<string> = this.references(name);
+        while (pending.length > 0) {
+            const next: string = pending.pop() as string;
+            if (next === name) {
+                return true;
+            }
+            if (!visited.has(next)) {
+                visited.add(next);
+                pending.push(...this.references(next));
+            }
         }
+        return false;
+    }
+
+    private references(name: string): Array<string> {
+        // §10: an <extension-name> "must be used in a boolean context", so only a feature without a value refers to a custom media query.
         const definition: MediaQueryList | boolean | undefined = this.customMedia.get(name);
+        const found: Array<string> = [];
         if (definition === undefined || typeof definition === "boolean") {
-            return false;
+            return found;
         }
-        seen.add(name);
-        let found: boolean = false;
         walk(definition, (node: CssNode) => {
             const extension: string = node.type === "Feature" ? this.escaping.unescape(node.name) : "";
-            if (!found && node.type === "Feature" && extension.startsWith("--") && node.value === null) {
-                found = this.cyclic(extension, new Set<string>(seen));
+            if (node.type === "Feature" && extension.startsWith("--") && node.value === null) {
+                found.push(extension);
             }
         });
         return found;
