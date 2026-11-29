@@ -270,7 +270,7 @@ opentopic|map > *[class~="bookmap/booktitle"] *[class~="bookmap/booktitlealt"] {
 *[class~="bookmap/toc"]::before {
     content: -cssmedia-toc();
     -cssmedia-toc-title: "Table of Contents";
-    -cssmedia-toc-depth: 2;
+    -cssmedia-toc-depth: 4;
     display: block;
 }
 
@@ -298,7 +298,11 @@ opentopic|map > *[class~="bookmap/booktitle"] *[class~="bookmap/booktitlealt"] {
 }
 
 @-cssmedia-toc-entry 3 {
-    margin-left: 2.5em;
+    margin-left: 3em;
+}
+
+@-cssmedia-toc-entry 4 {
+    margin-left: 4.5em;
 }
 
 /* Glossary heading */
@@ -377,6 +381,12 @@ bookmap > *[class~="topic/topic"] > *[class~="topic/topic"] > *[class~="topic/to
     font-size: 1.1em;
     margin-top: 1.1em;
     margin-bottom: 0.4em;
+}
+
+/* H4: topic nested three times inside a chapter */
+bookmap > *[class~="topic/topic"] > *[class~="topic/topic"] > *[class~="topic/topic"] > *[class~="topic/topic"] > *[class~="topic/title"] {
+    bookmark-level: 4;
+    bookmark-state: closed;
 }
 
 /* Glossary heading, in the chapter-title style */
