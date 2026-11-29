@@ -392,8 +392,9 @@ export class Cascade {
         let generations: number = 0;
         while (candidate !== undefined) {
             const current: SourceElement = candidate;
-            if (scope.start !== undefined && outerRoots.some((outer: ScopingRoot) => this.matchesAny(current, scope.start as ReadonlyArray<CompiledSelector>, outer))
-                && this.inScope(element, current, scope)) {
+            // §2.5.5 and §2.5.3: an inner scoping root is a subject of the outer scope, which "must still be in scope to match".
+            if (scope.start !== undefined && outerRoots.some((outer: ScopingRoot) => this.contains(outer, current, scope.parent)
+                && this.matchesAny(current, scope.start as ReadonlyArray<CompiledSelector>, outer)) && this.inScope(element, current, scope)) {
                 matches.push({ root: current, proximity: generations });
             }
             candidate = candidate.getParent();
@@ -404,6 +405,19 @@ export class Cascade {
             matches.push({ root: "document", proximity: generations });
         }
         return matches;
+    }
+
+    private contains(root: ScopingRoot, element: SourceElement, scope: Scope | undefined): boolean {
+        // §2.5.1: in scope is "an inclusive descendant of the scoping root" and "not an inclusive descendant of a scoping limit"; the document
+        // holds every element, and without an outer scope nothing limits.
+        if (root === undefined || scope === undefined) {
+            return true;
+        }
+        let ancestor: SourceElement | undefined = element;
+        while (root !== "document" && ancestor !== undefined && ancestor !== root) {
+            ancestor = ancestor.getParent();
+        }
+        return (root === "document" || ancestor !== undefined) && this.inScope(element, root, scope);
     }
 
     private inScope(element: SourceElement, root: ScopingRoot, scope: Scope): boolean {

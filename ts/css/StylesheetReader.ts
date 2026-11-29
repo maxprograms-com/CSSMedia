@@ -815,7 +815,12 @@ export class StylesheetReader {
         }
         const root: SelectorList | null = bounds.root;
         const limit: SelectorList | null = bounds.limit;
-        const startList: SelectorList | undefined = root === null ? undefined : (parent !== undefined ? this.nestedList(root, parent) : this.withNesting(root, context.scopeStart));
+        let startList: SelectorList | undefined;
+        if (root !== null) {
+            // §2.5.5: inside another @scope the start is "relative to the nesting context", the outer scoping root, as a scoped selector is.
+            startList = parent !== undefined ? this.nestedList(root, parent)
+                : (context.scope !== undefined ? this.scopedList(root, context.scopeStart) : this.withNesting(root, context.scopeStart));
+        }
         // CSS Cascade 6 §2.5.3: & stands for :is(<scope-start>); CSS Nesting 1 §3.3.1: in a nested @scope it behaves like :where(:scope).
         const ampersand: SelectorList | undefined = parent !== undefined ? this.selectorList(":where(:scope)") : startList;
         const start: Array<CompiledSelector> | undefined = startList === undefined ? undefined : this.compileList(startList, context);
