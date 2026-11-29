@@ -44,6 +44,7 @@ interface CounterStyle {
     prefix: CounterSymbol;
     suffix: CounterSymbol;
     ranges: ReadonlyArray<Range>;
+    autoRanges: ReadonlyArray<Range>;
     pad: readonly [number, CounterSymbol];
     fallback: string;
     chinese?: ChineseNumerals;
@@ -61,6 +62,8 @@ const NEGATIVE_SIGN_SYSTEMS: ReadonlySet<CounterSystem> = new Set<CounterSystem>
 const SYSTEMS: ReadonlySet<string> = new Set<string>(["cyclic", "fixed", "symbolic", "alphabetic", "numeric", "additive"]);
 const MAXIMUM_LENGTH: number = 60;
 const CJK_RANGE: Range = [-9999, 9999];
+const ALL_VALUES: Range = [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY];
+const COMPLEX_RULES: ReadonlySet<string> = new Set<string>(["japanese-informal", "japanese-formal", "korean-hangul-formal", "korean-hanja-informal", "korean-hanja-formal"]);
 const CJK_FALLBACK: string = "cjk-decimal";
 const CJK_SUFFIX: string = "、";
 const OPEN_DISCLOSURE: string = "▾";
@@ -163,6 +166,11 @@ export class CounterStyles {
         } else {
             style = this.complex(name);
         }
+        if (style !== undefined && source !== undefined && source.userAgent && COMPLEX_RULES.has(name)) {
+            // §3.5: auto in a style extending a complex predefined style is "the style's defined range"; §7.1 writes these with
+            // the additive system, whose own auto range is another.
+            style = { ...style, autoRanges: style.ranges };
+        }
         this.resolved.set(name, style ?? null);
         return style;
     }
@@ -206,13 +214,13 @@ export class CounterStyles {
         if (chinese !== undefined) {
             return {
                 system: "chinese", firstSymbol: 1, negative: [chinese[1], ""], prefix: "", suffix: CJK_SUFFIX,
-                ranges: [CJK_RANGE], pad: [0, ""], fallback: CJK_FALLBACK, chinese: chinese[0]
+                ranges: [CJK_RANGE], autoRanges: [CJK_RANGE], pad: [0, ""], fallback: CJK_FALLBACK, chinese: chinese[0]
             };
         }
         if (name === "ethiopic-numeric") {
             return {
                 system: "ethiopic", firstSymbol: 1, negative: ["-", ""], prefix: "", suffix: "/ ",
-                ranges: [[1, Number.POSITIVE_INFINITY]], pad: [0, ""], fallback: DECIMAL
+                ranges: [[1, Number.POSITIVE_INFINITY]], autoRanges: [[1, Number.POSITIVE_INFINITY]], pad: [0, ""], fallback: DECIMAL
             };
         }
         if (name === "disclosure-open" || name === "disclosure-closed") {
@@ -226,7 +234,7 @@ export class CounterStyles {
         const base: CounterStyle | undefined = this.sources.has(name) && this.sources.get(name)?.userAgent === false ? this.resolve(name) : undefined;
         return base ?? {
             system: "cyclic", firstSymbol: 1, symbols: [symbol], negative: ["-", ""], prefix: "", suffix: " ",
-            ranges: [[Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY]], pad: [0, ""], fallback: DECIMAL
+            ranges: [ALL_VALUES], autoRanges: [ALL_VALUES], pad: [0, ""], fallback: DECIMAL
         };
     }
 
@@ -254,10 +262,11 @@ export class CounterStyles {
             if (systemName === "additive" ? (additive === undefined || additive.length === 0) : (symbols === undefined || symbols.length < minimum)) {
                 return undefined;
             }
+            const auto: Array<Range> = this.autoRange(systemName as CounterSystem);
             style = {
                 system: systemName as CounterSystem,
                 firstSymbol: systemName === "fixed" && first !== undefined && first.kind === "number" ? first.value : 1,
-                negative: ["-", ""], prefix: "", suffix: ". ", ranges: this.autoRange(systemName as CounterSystem), pad: [0, ""], fallback: DECIMAL
+                negative: ["-", ""], prefix: "", suffix: ". ", ranges: auto, autoRanges: auto, pad: [0, ""], fallback: DECIMAL
             };
             if (symbols !== undefined) {
                 style.symbols = symbols;
@@ -283,7 +292,7 @@ export class CounterStyles {
         if (suffix !== undefined && suffix.length === 1) {
             result.suffix = suffix[0];
         }
-        const ranges: Array<Range> | undefined = this.ranges(descriptors["range"]);
+        const ranges: Array<Range> | undefined = this.ranges(descriptors["range"], result.autoRanges);
         if (ranges !== undefined) {
             result.ranges = ranges;
         }
@@ -312,7 +321,7 @@ export class CounterStyles {
             case "additive":
                 return [[0, Number.POSITIVE_INFINITY]];
             default:
-                return [[Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY]];
+                return [ALL_VALUES];
         }
     }
 
@@ -336,9 +345,10 @@ export class CounterStyles {
         if (symbols.length < ((system === "alphabetic" || system === "numeric") ? 2 : 1)) {
             return undefined;
         }
+        const auto: Array<Range> = this.autoRange(system as CounterSystem);
         return {
             system: system as CounterSystem, firstSymbol: 1, symbols, negative: ["-", ""], prefix: "", suffix: " ",
-            ranges: this.autoRange(system as CounterSystem), pad: [0, ""], fallback: DECIMAL
+            ranges: auto, autoRanges: auto, pad: [0, ""], fallback: DECIMAL
         };
     }
 
@@ -399,10 +409,14 @@ export class CounterStyles {
         return tuples;
     }
 
-    private ranges(value?: CssValue): Array<Range> | undefined {
-        // §3.5: auto, or pairs of an integer or infinite; a pair whose lower bound is above its upper one voids the descriptor.
-        if (value === undefined || (value.kind === "ident" && value.lower === "auto")) {
+    private ranges(value: CssValue | undefined, auto: ReadonlyArray<Range>): Array<Range> | undefined {
+        // §3.5: auto, which for an extends style is "whatever auto would produce for the extended system", or pairs of an integer
+        // or infinite; a pair whose lower bound is above its upper one voids the descriptor.
+        if (value === undefined) {
             return undefined;
+        }
+        if (value.kind === "ident" && value.lower === "auto") {
+            return [...auto];
         }
         const ranges: Array<Range> = [];
         const entries: ReadonlyArray<CssValue> = value.kind === "list" && value.separator === "comma" ? value.items : [value];
@@ -444,7 +458,9 @@ export class CounterStyles {
         if (initial === undefined) {
             return this.fallback(style, value, fallbacks, rightToLeft);
         }
-        let difference: number = style.pad[0] - this.graphemeCount(initial);
+        // §3.6 counts the clusters of the initial representation, so adjacent symbols are segmented together: a combining mark
+        // joins the letter of the symbol before it. The negative sign's two symbols never meet and are counted apart.
+        let difference: number = style.pad[0] - this.graphemeCount(this.joined(initial));
         if (negative) {
             difference -= this.graphemeCount(style.negative);
         }
@@ -477,7 +493,7 @@ export class CounterStyles {
     }
 
     private graphemeCount(symbols: ReadonlyArray<CounterSymbol>): number {
-        // §3.6 counts the grapheme clusters of the representation; an image stands for one.
+        // §3.6 counts grapheme clusters; an image stands for one.
         let count: number = 0;
         for (const symbol of symbols) {
             if (typeof symbol !== "string") {

@@ -170,8 +170,7 @@ export class TextPainter {
         if (runs.length === 0) {
             return;
         }
-        // §4: outer shadows are the bottommost layer, "between the element's border/background and the text and text decoration",
-        // and inner shadows are painted over the text and its decorations.
+        // §4: outer shadows are the bottommost layer, "between the element's border/background and the text and text decoration".
         for (const piece of runs) {
             this.shadows(line, texts, piece, transform, decorators, pdf, false);
         }
@@ -179,7 +178,12 @@ export class TextPainter {
         for (const piece of runs) {
             this.paint(line, piece, transform, pdf);
         }
-        for (const piece of runs) {
+    }
+
+    innerShadows(line: LineFragment, texts: ReadonlyArray<TextPiece>, shown: ReadonlyArray<TextPiece>, transform: Transform, decorators: ReadonlyArray<ComputedStyle>,
+        pdf: PdfPage): void {
+        // §4: "Inner text shadows must be painted over the text and its decorations", so after the line-throughs, which §5.1 paints over the text.
+        for (const piece of shown) {
             this.shadows(line, texts, piece, transform, decorators, pdf, true);
         }
     }
@@ -252,14 +256,13 @@ export class TextPainter {
         pdf: PdfPage): void {
         const color: CssValue | undefined = shadow.color === undefined || (shadow.color.kind === "ident" && shadow.color.lower === "currentcolor") ? style.values["color"] : shadow.color;
         if (glyphs === undefined) {
-            // A standard font has no outlines, so the viewer draws its glyphs: a shadow is the text moved, with its outline widened
-            // by the spread, and a blur or an inner shadow is made of the viewer's own glyphs too, in a soft mask.
+            // A standard font has no outlines, so the viewer draws its glyphs: the shadow is the viewer's glyphs and the shapes of the
+            // decorations drawn together, as one group for a sharp outer shadow and in one soft mask for a blur or an inner shadow.
             if (shadow.blur > 0 || shadow.inset) {
-                this.viewerShadow(shadow, color, style, placement, pdf);
+                this.viewerShadow(shadow, color, style, placement, decorations, pdf);
             } else {
-                this.shadowText(shadow, color, style, placement, pdf);
+                this.viewerFill(shadow, color, style, placement, decorations, pdf);
             }
-            this.rasterShadow(decorations, shadow, color, style, pdf);
             return;
         }
         this.rasterShadow([...glyphs, ...decorations], shadow, color, style, pdf);
@@ -283,54 +286,140 @@ export class TextPainter {
         this.maskedFill(mask, shadow.inset ? shapes : undefined, color, style, pdf);
     }
 
-    private viewerShadow(shadow: Shadow, color: CssValue | undefined, style: ComputedStyle, placement: Placement, pdf: PdfPage): void {
-        // The luminosity of the mask is the alpha of the shadow: copies of the viewer's glyphs, moved by the offsets and weighted as a
-        // Gaussian is. An inner shadow is the mask inverted, in the clip of the text, so that it is where the moved text is not.
-        if (placement.glyphs.length === 0) {
+    private viewerFill(shadow: Shadow, color: CssValue | undefined, style: ComputedStyle, placement: Placement, decorations: ReadonlyArray<PathData>, pdf: PdfPage): void {
+        // The glyphs and the decorations moved by the offsets, in the color of the shadow; ISO 32000-2 §11.6.4.3 NOTE 2: an alpha
+        // compounds where fills overlap, so a translucent shadow is one group that takes the alpha once.
+        if (placement.glyphs.length === 0 && decorations.length === 0) {
+            return;
+        }
+        const alpha: number = this.colors.color(color, style)?.[2] ?? 0;
+        if (alpha > 0 && alpha < 1) {
+            const area: Box = this.viewerArea(placement, decorations, shadow, 0);
+            const form: PdfPage = this.document.startForm(area[2], area[3], false);
+            if (this.colors.solid(color, style, form, false) && (shadow.spread <= 0 || this.colors.solid(color, style, form, true))) {
+                form.content.transform(1, 0, 0, 1, shadow.x, shadow.y);
+                this.viewerShape(placement, decorations, shadow.spread, form);
+            }
+            pdf.content.graphicsState(pdf.useState(alpha, 1, "Normal"));
+            pdf.content.paintXObject(pdf.useImage(this.document.finishForm(form, area, PathGeometry.IDENTITY)));
+            return;
+        }
+        if (this.colors.fill(color, style, pdf, 1) && (shadow.spread <= 0 || this.colors.stroke(color, style, pdf, 1))) {
+            pdf.content.transform(1, 0, 0, 1, shadow.x, shadow.y);
+            this.viewerShape(placement, decorations, shadow.spread, pdf);
+        }
+    }
+
+    private viewerShadow(shadow: Shadow, color: CssValue | undefined, style: ComputedStyle, placement: Placement, decorations: ReadonlyArray<PathData>, pdf: PdfPage): void {
+        // The luminosity of the mask is the alpha of the shadow: copies of the union of the glyphs and the decorations, moved by the offsets
+        // and weighted as a Gaussian is, screened so that their weights add up.
+        if (placement.glyphs.length === 0 && decorations.length === 0) {
             return;
         }
         const deviation: number = shadow.blur / 2;
-        const area: Box = this.viewerArea(placement, shadow, deviation);
-        const form: PdfPage = this.document.startForm(area[2], area[3], false);
-        form.content.fillSpace(form.useColorSpace(PdfColorSpaces.GRAY));
-        form.content.fillColor([1]);
-        if (shadow.spread > 0) {
-            form.content.strokeSpace(form.useColorSpace(PdfColorSpaces.GRAY));
-            form.content.strokeColor([1]);
-            form.content.lineWidth(2 * shadow.spread);
-            form.content.lineCap(1);
-            form.content.lineJoin(ROUND_JOIN);
+        const area: Box = this.viewerArea(placement, decorations, shadow, deviation);
+        const mask: PdfPage = this.document.startForm(area[2], area[3], false);
+        let copy: ImageResource;
+        if (shadow.inset) {
+            // §4: an inner shadow is cast by the canvas "as if the text were cut and dropped below": the union is white, and each copy
+            // of the union eroded by the spread takes its weight out of it, so that the shadow is where the moved text is not.
+            mask.content.fillSpace(mask.useColorSpace(PdfColorSpaces.GRAY));
+            mask.content.fillColor([1]);
+            this.viewerShape(placement, decorations, 0, mask);
+            copy = this.holeForm(placement, decorations, shadow.spread, area);
+        } else {
+            copy = this.unionForm(placement, decorations, shadow.spread, area, false);
         }
         for (const [x, y, weight] of this.copies(deviation)) {
-            form.content.save();
-            form.content.graphicsState(form.useState(weight, weight, "Screen"));
-            form.content.transform(1, 0, 0, 1, shadow.x + x, shadow.y + y);
-            if (placement.matrix !== undefined) {
-                this.concatenate(placement.matrix, form);
-            }
-            this.show(placement.glyphs, form, shadow.spread > 0 ? FILL_STROKE : FILL, true);
-            form.content.restore();
+            mask.content.save();
+            mask.content.graphicsState(mask.useState(weight, weight, shadow.inset ? "Normal" : "Screen"));
+            mask.content.transform(1, 0, 0, 1, shadow.x + x, shadow.y + y);
+            mask.content.paintXObject(mask.useImage(copy));
+            mask.content.restore();
         }
         pdf.content.save();
-        if (shadow.inset) {
-            // An inner shadow is drawn only where the text is, which the viewer's glyphs clip to in their own frame.
-            const matrix: Transform | undefined = placement.matrix;
-            if (matrix !== undefined) {
-                this.concatenate(matrix, pdf);
-            }
-            this.show(placement.glyphs, pdf, CLIP, true);
-            if (matrix !== undefined) {
-                const determinant: number = matrix[0] * matrix[3] - matrix[1] * matrix[2];
-                pdf.content.transform(matrix[3] / determinant, -matrix[1] / determinant, -matrix[2] / determinant, matrix[0] / determinant,
-                    (matrix[2] * matrix[5] - matrix[3] * matrix[4]) / determinant, (matrix[1] * matrix[4] - matrix[0] * matrix[5]) / determinant);
-            }
-        }
-        this.document.applyMask(pdf, form, area, true, PdfColorSpaces.GRAY, shadow.inset);
+        this.document.applyMask(pdf, mask, area, true, PdfColorSpaces.GRAY);
         if (this.colors.fill(color, style, pdf, 1)) {
             pdf.content.rectangle(area[0], area[1], area[2], area[3]);
             pdf.content.fill(false);
         }
         pdf.content.restore();
+    }
+
+    private viewerShape(placement: Placement, decorations: ReadonlyArray<PathData>, spread: number, target: PdfPage): void {
+        // §4: the spread is an outset "from any point of the glyph outline", which only the viewer's stroke of its own glyphs can draw.
+        if (spread > 0) {
+            target.content.lineWidth(2 * spread);
+            target.content.lineCap(1);
+            target.content.lineJoin(ROUND_JOIN);
+        }
+        if (placement.glyphs.length > 0) {
+            target.content.save();
+            if (placement.matrix !== undefined) {
+                this.concatenate(placement.matrix, target);
+            }
+            this.show(placement.glyphs, target, spread > 0 ? FILL_STROKE : FILL, true);
+            target.content.restore();
+        }
+        this.drawPaths(decorations, spread, target);
+    }
+
+    private unionForm(placement: Placement, decorations: ReadonlyArray<PathData>, spread: number, area: Box, dark: boolean): ImageResource {
+        // The glyphs and the decorations in white, in a group of their own so that where they overlap they are white once; on black, a
+        // copy of the group covers what it moves over.
+        const form: PdfPage = this.document.startForm(area[2], area[3], false);
+        form.content.fillSpace(form.useColorSpace(PdfColorSpaces.GRAY));
+        if (dark) {
+            form.content.fillColor([0]);
+            form.content.rectangle(area[0], area[1], area[2], area[3]);
+            form.content.fill(false);
+        }
+        form.content.fillColor([1]);
+        if (spread > 0) {
+            form.content.strokeSpace(form.useColorSpace(PdfColorSpaces.GRAY));
+            form.content.strokeColor([1]);
+        }
+        this.viewerShape(placement, decorations, spread, form);
+        return this.document.finishForm(form, area, PathGeometry.IDENTITY, PdfColorSpaces.GRAY);
+    }
+
+    private holeForm(placement: Placement, decorations: ReadonlyArray<PathData>, spread: number, area: Box): ImageResource {
+        // Black where the union eroded by the spread is. A point stays in it when the union holds the disc of the spread around it, so
+        // copies of the union on black, moved around that disc, multiply to the eroded union, the soft mask of the black.
+        const union: ImageResource = this.unionForm(placement, decorations, 0, area, true);
+        const eroded: PdfPage = this.document.startForm(area[2], area[3], false);
+        for (const [index, [x, y]] of this.erosion(spread).entries()) {
+            eroded.content.save();
+            if (index > 0) {
+                eroded.content.graphicsState(eroded.useState(1, 1, "Multiply"));
+            }
+            eroded.content.transform(1, 0, 0, 1, x, y);
+            eroded.content.paintXObject(eroded.useImage(union));
+            eroded.content.restore();
+        }
+        const hole: PdfPage = this.document.startForm(area[2], area[3], false);
+        this.document.applyMask(hole, eroded, area, true, PdfColorSpaces.GRAY);
+        hole.content.fillSpace(hole.useColorSpace(PdfColorSpaces.GRAY));
+        hole.content.fillColor([0]);
+        hole.content.rectangle(area[0], area[1], area[2], area[3]);
+        hole.content.fill(false);
+        return this.document.finishForm(hole, area, PathGeometry.IDENTITY, PdfColorSpaces.GRAY);
+    }
+
+    private erosion(spread: number): ReadonlyArray<readonly [number, number]> {
+        // The center first, which covers the whole area, then two circles of the disc: sixteen points on its edge keep the eroded outline
+        // within 2% of the spread, and eight at half the radius find the holes narrower than the disc.
+        const points: Array<readonly [number, number]> = [[0, 0]];
+        if (spread <= 0) {
+            return points;
+        }
+        for (const [radius, count] of [[spread, 16], [spread / 2, 8]]) {
+            for (let step: number = 0; step < count; step++) {
+                const angle: number = 2 * Math.PI * step / count;
+                points.push([radius * Math.cos(angle), radius * Math.sin(angle)]);
+            }
+        }
+        return points;
     }
 
     private copies(deviation: number): ReadonlyArray<readonly [number, number, number]> {
@@ -351,40 +440,17 @@ export class TextPainter {
         return points.map((point: [number, number, number]): readonly [number, number, number] => [point[0], point[1], Math.min(1, 2.2 * point[2] / total)]);
     }
 
-    private viewerArea(placement: Placement, shadow: Shadow, deviation: number): Box {
-        // Where the copies can reach on the page: the glyphs with room around them, through the matrix of their frame, widened by the
-        // blur, the spread and the offsets.
-        let left: number = Number.POSITIVE_INFINITY;
-        let top: number = Number.POSITIVE_INFINITY;
-        let right: number = Number.NEGATIVE_INFINITY;
-        let bottom: number = Number.NEGATIVE_INFINITY;
+    private viewerArea(placement: Placement, decorations: ReadonlyArray<PathData>, shadow: Shadow, deviation: number): Box {
+        // Where the copies can reach on the page: the glyphs with room around them, since the viewer chooses their shapes, through the
+        // matrix of their frame, and the decorations, widened by the blur, the spread and the offsets.
+        let glyphs: Box | undefined;
         for (const glyph of placement.glyphs) {
-            left = Math.min(left, glyph.x - glyph.size);
-            right = Math.max(right, glyph.x + 2 * glyph.size);
-            top = Math.min(top, glyph.y - 1.5 * glyph.size);
-            bottom = Math.max(bottom, glyph.y + glyph.size);
+            glyphs = this.union(glyphs, [glyph.x - glyph.size, glyph.y - 1.5 * glyph.size, 3 * glyph.size, 2.5 * glyph.size]);
         }
-        const matrix: Transform | undefined = placement.matrix;
-        let minX: number = left;
-        let minY: number = top;
-        let maxX: number = right;
-        let maxY: number = bottom;
-        if (matrix !== undefined) {
-            minX = Number.POSITIVE_INFINITY;
-            minY = Number.POSITIVE_INFINITY;
-            maxX = Number.NEGATIVE_INFINITY;
-            maxY = Number.NEGATIVE_INFINITY;
-            for (const corner of [[left, top], [right, top], [left, bottom], [right, bottom]]) {
-                const x: number = matrix[0] * corner[0] + matrix[2] * corner[1] + matrix[4];
-                const y: number = matrix[1] * corner[0] + matrix[3] * corner[1] + matrix[5];
-                minX = Math.min(minX, x);
-                maxX = Math.max(maxX, x);
-                minY = Math.min(minY, y);
-                maxY = Math.max(maxY, y);
-            }
-        }
+        const shapes: Box = this.union(this.mapped(glyphs, placement.matrix), this.pathsInk(decorations)) ?? [0, 0, 0, 0];
         const reach: number = 3 * deviation + shadow.spread;
-        return [minX - reach - Math.abs(shadow.x), minY - reach - Math.abs(shadow.y), maxX - minX + 2 * (reach + Math.abs(shadow.x)), maxY - minY + 2 * (reach + Math.abs(shadow.y))];
+        return [shapes[0] - reach - Math.abs(shadow.x), shapes[1] - reach - Math.abs(shadow.y), shapes[2] + 2 * (reach + Math.abs(shadow.x)),
+            shapes[3] + 2 * (reach + Math.abs(shadow.y))];
     }
 
     private pathsInk(paths: ReadonlyArray<PathData>): Box | undefined {
@@ -441,25 +507,6 @@ export class TextPainter {
         for (const path of paths) {
             this.geometry.trace(path, pdf.content);
             pdf.content.stroke();
-        }
-    }
-
-    private shadowText(shadow: Shadow, color: CssValue | undefined, style: ComputedStyle, placement: Placement, pdf: PdfPage): void {
-        // The glyphs of the text, moved by the offsets of the shadow, in its color; ActualText of nothing keeps them out of the text.
-        if (placement.glyphs.length === 0 || !this.colors.fill(color, style, pdf, 1)) {
-            return;
-        }
-        pdf.content.transform(1, 0, 0, 1, shadow.x, shadow.y);
-        if (placement.matrix !== undefined) {
-            this.concatenate(placement.matrix, pdf);
-        }
-        if (shadow.spread > 0 && this.colors.stroke(color, style, pdf, 1)) {
-            pdf.content.lineWidth(2 * shadow.spread);
-            pdf.content.lineCap(1);
-            pdf.content.lineJoin(ROUND_JOIN);
-            this.show(placement.glyphs, pdf, FILL_STROKE, true);
-        } else {
-            this.show(placement.glyphs, pdf, FILL, true);
         }
     }
 

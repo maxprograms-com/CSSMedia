@@ -198,10 +198,9 @@
                             <entry><codeph>spaces punctuation</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-text-decor-4/#propdef-text-emphasis-skip" scope="external" format="html">CSS Text Decoration 4 §3.5</xref></entry>
                         </row>
-                        <!-- TODO: the blur and inset of text-shadow have no effect on text in the 14 standard fonts of PDF, which have no outlines in CSSMedia; the row names embedded fonts for them -->
                         <row id="row-text-shadow">
                             <entry><codeph>text-shadow</codeph></entry>
-                            <entry>One or more shadows of the text and of its decorations. Each one has a horizontal and a vertical offset, a spread and a color. In a font that you embed with <codeph>@font-face</codeph>, it can also have a blur and be <codeph>inset</codeph>. The offsets are on the page whatever the writing mode: a positive horizontal offset is to the right. The first shadow is on top. It is inherited.</entry>
+                            <entry>One or more shadows of the text and of its decorations, which each shadow covers as one shape. Each one has a horizontal and a vertical offset, a blur, a spread and a color. An <codeph>inset</codeph> shadow is drawn inside the text and its decorations, over them. The offsets are on the page whatever the writing mode: a positive horizontal offset is to the right. The first shadow is on top. It is inherited.</entry>
                             <entry><codeph>none</codeph> or a comma separated list of shadows</entry>
                             <entry><codeph>none</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-text-decor-4/#propdef-text-shadow" scope="external" format="html">CSS Text Decoration 4 §4</xref></entry>

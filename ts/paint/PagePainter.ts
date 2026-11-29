@@ -1647,6 +1647,7 @@ export class PagePainter {
         }
         this.text.runs(line, texts, runs, transform, decorators, pdf);
         this.text.decorate(line, texts, shown, transform, decorators, pdf, true);
+        this.text.innerShadows(line, texts, shown, transform, decorators, pdf);
     }
 
     private lineTransform(transform: Transform, line: LineFragment): Transform {

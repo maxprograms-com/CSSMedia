@@ -59,7 +59,7 @@
             <step id="add-a-shadow">
                 <cmd>Add a shadow</cmd>
                 <info>
-                    <p><codeph>text-shadow</codeph> takes a list of shadows. Each one has a horizontal and a vertical offset, then an optional blur, an optional spread and a color. Use a font that you embed with <codeph>@font-face</codeph>, as <xref href="font-faces.dita"/> explains, when the shadow has a blur:</p>
+                    <p><codeph>text-shadow</codeph> takes a list of shadows. Each one has a horizontal and a vertical offset, then an optional blur, an optional spread and a color. This shadow is moved down and to the right, and softened by a blur:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">title {
@@ -84,7 +84,7 @@
             <step id="inset-shadows">
                 <cmd>Draw a shadow inside the letters</cmd>
                 <info>
-                    <p>In a font that you embed with <codeph>@font-face</codeph>, write <codeph>inset</codeph> before the lengths of a shadow to draw it inside the letters, as if they were cut into the page:</p>
+                    <p>Write <codeph>inset</codeph> before the lengths of a shadow to draw it inside the letters and their lines, as if they were cut into the page. An inner shadow is drawn over the text and over its lines, the lines through the text included. Its spread makes the shadow reach that much further into the letters:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">title {
@@ -95,7 +95,6 @@
                 </stepxmp>
             </step>
         </steps>
-        <!-- TODO: text-shadow blur and inset in the 14 standard fonts of PDF need their outlines, which CSSMedia does not have; document them when they are drawn -->
         <result>
             <p>The text of your document has marks and shadows in horizontal and vertical lines.</p>
         </result>
