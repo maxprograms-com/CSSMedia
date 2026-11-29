@@ -148,10 +148,10 @@ export class CounterStyles {
         if (key === "disclosure-closed" && rightToLeft) {
             return this.disclosure(key, CLOSED_DISCLOSURE_RIGHT_TO_LEFT);
         }
-        return this.resolve(key, new Set<string>());
+        return this.resolve(key);
     }
 
-    private resolve(name: string, extending: Set<string>): CounterStyle | undefined {
+    private resolve(name: string): CounterStyle | undefined {
         const cached: CounterStyle | null | undefined = this.resolved.get(name);
         if (cached !== undefined) {
             return cached ?? undefined;
@@ -159,14 +159,41 @@ export class CounterStyles {
         const source: StyleSource | undefined = this.sources.get(name);
         let style: CounterStyle | undefined;
         if (source !== undefined && (source.userAgent === false || !this.isComplex(name))) {
-            style = this.define(name, source.descriptors, extending);
+            style = this.define(name, source.descriptors);
         } else {
             style = this.complex(name);
         }
-        if (extending.size === 0) {
-            this.resolved.set(name, style ?? null);
-        }
+        this.resolved.set(name, style ?? null);
         return style;
+    }
+
+    private baseOf(name: string): string | undefined {
+        const source: StyleSource | undefined = this.sources.get(name);
+        return source === undefined || (source.userAgent && this.isComplex(name)) ? undefined : this.extendedName(source.descriptors);
+    }
+
+    private extendedName(descriptors: Readonly<Record<string, CssValue>>): string | undefined {
+        // §3.1.7: a rule of the extends system with a symbols or additive-symbols descriptor is invalid and extends nothing.
+        const system: Array<CssValue> = this.items(descriptors["system"]);
+        if (system.length === 0 || system[0].kind !== "ident" || system[0].lower !== "extends" || descriptors["symbols"] !== undefined || descriptors["additive-symbols"] !== undefined) {
+            return undefined;
+        }
+        return system[1] !== undefined && system[1].kind === "ident" ? this.canonicalName(system[1].name) : DECIMAL;
+    }
+
+    private inCycle(name: string): boolean {
+        // §3.1.7: only the styles "participating in the cycle" extend decimal; a chain that runs into a cycle of other styles
+        // takes the style it extends as the cycle leaves it.
+        const seen: Set<string> = new Set<string>();
+        let current: string | undefined = name;
+        while (current !== undefined && !seen.has(current)) {
+            seen.add(current);
+            current = this.baseOf(current);
+            if (current === name) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private isComplex(name: string): boolean {
@@ -196,27 +223,25 @@ export class CounterStyles {
 
     private disclosure(name: string, symbol: string): CounterStyle {
         // CSS Counter Styles 3 §6.3: a symbol suited to an open or closed disclosure widget; a directional one follows the writing mode.
-        const base: CounterStyle | undefined = this.sources.has(name) && this.sources.get(name)?.userAgent === false ? this.resolve(name, new Set<string>()) : undefined;
+        const base: CounterStyle | undefined = this.sources.has(name) && this.sources.get(name)?.userAgent === false ? this.resolve(name) : undefined;
         return base ?? {
             system: "cyclic", firstSymbol: 1, symbols: [symbol], negative: ["-", ""], prefix: "", suffix: " ",
             ranges: [[Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY]], pad: [0, ""], fallback: DECIMAL
         };
     }
 
-    private define(name: string, descriptors: Readonly<Record<string, CssValue>>, extending: Set<string>): CounterStyle | undefined {
+    private define(name: string, descriptors: Readonly<Record<string, CssValue>>): CounterStyle | undefined {
         const system: Array<CssValue> = this.items(descriptors["system"]);
         const systemName: string = system.length > 0 && system[0].kind === "ident" ? system[0].lower : "symbolic";
         let style: CounterStyle;
         if (systemName === "extends") {
             // §3.1.7: unspecified descriptors come from the extended style; an unknown style or a cycle extends decimal.
-            if (descriptors["symbols"] !== undefined || descriptors["additive-symbols"] !== undefined) {
+            const baseName: string | undefined = this.extendedName(descriptors);
+            if (baseName === undefined) {
                 return undefined;
             }
-            const baseName: string = system[1] !== undefined && system[1].kind === "ident" ? this.canonicalName(system[1].name) : DECIMAL;
-            extending.add(name);
-            const base: CounterStyle | undefined = extending.has(baseName) ? undefined : this.resolve(baseName, extending);
-            extending.delete(name);
-            style = { ...(base ?? this.resolve(DECIMAL, new Set<string>()) as CounterStyle) };
+            const base: CounterStyle | undefined = this.inCycle(name) ? undefined : this.resolve(baseName);
+            style = { ...(base ?? this.resolve(DECIMAL) as CounterStyle) };
         } else {
             if (!SYSTEMS.has(systemName)) {
                 return undefined;

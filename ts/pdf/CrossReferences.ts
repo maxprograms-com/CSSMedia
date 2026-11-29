@@ -30,6 +30,7 @@ import { SelectorMatcher } from "./SelectorMatcher.js";
 import { WhiteSpaceProcessor } from "./WhiteSpaceProcessor.js";
 
 interface Target {
+    found: boolean;
     counters?: CounterSet;
     texts?: Readonly<Record<string, string>>;
 }
@@ -197,12 +198,13 @@ export class CrossReferences {
         this.visit(root, pending, found);
         for (const id of pending) {
             this.report("No element of the document has the ID " + id + ", so the cross-references to it show nothing");
-            found.set(id, {});
+            found.set(id, { found: false });
         }
         let changed: boolean = false;
         for (const [id, target] of found) {
             const known: Target | undefined = this.targets.get(id);
-            if (known === undefined || JSON.stringify(known.counters) !== JSON.stringify(target.counters) || JSON.stringify(known.texts) !== JSON.stringify(target.texts)) {
+            if (known === undefined || known.found !== target.found || JSON.stringify(known.counters) !== JSON.stringify(target.counters)
+                || JSON.stringify(known.texts) !== JSON.stringify(target.texts)) {
                 changed = true;
             }
             this.targets.set(id, target);
@@ -215,10 +217,16 @@ export class CrossReferences {
         if (target === undefined && this.root !== undefined) {
             const found: Map<string, Target> = new Map<string, Target>();
             this.visit(this.root, new Set<string>([id]), found);
-            target = found.get(id) ?? {};
+            target = found.get(id) ?? { found: false };
             this.targets.set(id, target);
         }
         return target;
+    }
+
+    missing(id: string): boolean {
+        // CSS Content 3 §2.6.1: "if the ID referenced isn't there ... the user agent must treat that as an error", as for a reference
+        // that is no fragment of the document; before the box tree is collected, nothing is known yet.
+        return this.lookup(id)?.found === false;
     }
 
     startLayout(): void {
@@ -310,7 +318,7 @@ export class CrossReferences {
             return;
         }
         pending.delete(id);
-        const target: Target = { texts: this.texts(box) };
+        const target: Target = { found: true, texts: this.texts(box) };
         if (box.counterState !== undefined) {
             target.counters = box.counterState.map((counter: Counter): Counter => ({ ...counter }));
         }

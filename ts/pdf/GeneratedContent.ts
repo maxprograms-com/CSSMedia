@@ -475,7 +475,7 @@ export class GeneratedContent {
         // CSS Content 3 §2.6: target-counter( [ <string> | <url> ], <custom-ident>, <counter-style>? ), target-counters( [ <string> | <url> ],
         // <custom-ident>, <string>, <counter-style>? ) and target-text( [ <string> | <url> ], <keyword>? ), from the target of the link.
         const id: string | undefined = references.target(args[0]);
-        if (id === undefined) {
+        if (id === undefined || references.missing(id)) {
             return [];
         }
         const second: CssValue | undefined = args[1];
