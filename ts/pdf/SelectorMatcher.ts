@@ -268,7 +268,9 @@ export class SelectorMatcher {
     }
 
     private matchesFeatureless(compound: CompoundSelector): boolean {
-        if (compound.type.kind !== "any" || compound.ids !== undefined || compound.classes !== undefined || compound.attributes !== undefined || compound.never
+        // Selectors 4 §3.2: a compound matches a featureless element only "if all contained simple selectors are allowed to match it", which
+        // a type selector, the universal one included, is not.
+        if (compound.explicitType || compound.ids !== undefined || compound.classes !== undefined || compound.attributes !== undefined || compound.never
             || compound.negations !== undefined || compound.has !== undefined || compound.nth !== undefined || compound.lang !== undefined || compound.dir !== undefined
             || compound.localLinks !== undefined || (compound.structural !== undefined && !compound.structural.every((pseudo: string) => pseudo === "scope"))) {
             return false;

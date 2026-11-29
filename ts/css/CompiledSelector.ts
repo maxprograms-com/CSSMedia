@@ -66,6 +66,7 @@ export interface RelativeSelector {
 
 export interface CompoundSelector {
     type: TypeMatcher;
+    explicitType: boolean;
     ids?: ReadonlyArray<string>;
     classes?: ReadonlyArray<string>;
     attributes?: ReadonlyArray<AttributeMatcher>;
