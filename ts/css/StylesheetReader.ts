@@ -195,7 +195,7 @@ export class StylesheetReader {
 
     read(path: string): Stylesheet {
         const url: string = pathToFileURL(resolvePath(path)).href;
-        this.sheets.set(url, parse(this.decode(readFileSync(path))) as StyleSheet);
+        this.sheets.set(url, this.parseSheet(this.decode(readFileSync(path))));
         this.defineCustomMedia(url, new Set<string>());
         this.readSheet(url, UNLAYERED);
         return this.result();
@@ -204,7 +204,7 @@ export class StylesheetReader {
     readText(text: string, baseUrl: string): Stylesheet {
         let sheet: StyleSheet;
         try {
-            sheet = parse(text) as StyleSheet;
+            sheet = this.parseSheet(text);
         } catch {
             return this.result();
         }
@@ -582,17 +582,7 @@ export class StylesheetReader {
     }
 
     private importPrelude(atrule: Atrule): AtrulePrelude | null {
-        // css-tree leaves raw an @import prelude whose media query list has an escaped not, only or and, which it matches on their source text;
-        // with its identifiers serialized, the prelude reads as the same tokens.
-        if (atrule.prelude === null || atrule.prelude.type === "AtrulePrelude") {
-            return atrule.prelude;
-        }
-        try {
-            const prelude: CssNode = parse(this.escaping.canonicalIdentifiers(atrule.prelude.value), { context: "atrulePrelude", atrule: "import" });
-            return prelude.type === "AtrulePrelude" ? prelude : null;
-        } catch {
-            return null;
-        }
+        return atrule.prelude !== null && atrule.prelude.type === "AtrulePrelude" ? atrule.prelude : null;
     }
 
     private importLocation(atrule: Atrule): string | undefined {
@@ -1662,11 +1652,15 @@ export class StylesheetReader {
                 this.unread = this.unread ?? new Set<string>();
                 this.unread.add(url);
             } else {
-                sheet = parse(text) as StyleSheet;
+                sheet = this.parseSheet(text);
                 this.sheets.set(url, sheet);
             }
         }
         return sheet;
+    }
+
+    private parseSheet(text: string): StyleSheet {
+        return parse(this.escaping.canonicalIdentifiers(text)) as StyleSheet;
     }
 
     private fetch(url: string): string | undefined {

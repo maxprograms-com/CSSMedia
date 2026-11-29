@@ -169,7 +169,7 @@ export class DeclarationReader {
             if (node.type === "Identifier" || node.type === "Function") {
                 node.name = this.escaping.canonical(node.name);
             } else if (node.type === "Dimension") {
-                node.unit = this.escaping.canonical(node.unit);
+                node.unit = this.escaping.canonicalUnit(node.unit);
             }
         });
     }

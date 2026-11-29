@@ -163,7 +163,7 @@ export class SelectorCompiler {
                 case "TypeSelector":
                     compound.type = this.typeMatcher(component.name, namespaces);
                     compound.explicitType = true;
-                    if (!this.escaping.isUniversalType(component.name)) {
+                    if (compound.type.kind !== "any") {
                         specificity[2]++;
                     }
                     break;
@@ -342,7 +342,7 @@ export class SelectorCompiler {
             const qualified: string = name.substring(1, name.length - 1);
             const pipe: number = this.escaping.rawPipeIndex(qualified);
             const attribute: string = this.escaping.unescape(pipe === -1 ? qualified : qualified.slice(pipe + 1));
-            const namespace: NamespaceConstraint = pipe === -1 ? { kind: "none" } : this.namespaceConstraint(this.escaping.unescape(qualified.slice(0, pipe)), namespaces);
+            const namespace: NamespaceConstraint = pipe === -1 ? { kind: "none" } : this.namespaceConstraint(qualified.slice(0, pipe), namespaces);
             return { combinator: "reference", reference: { name: attribute, namespace } };
         }
         throw new InvalidSelector();
@@ -655,28 +655,29 @@ export class SelectorCompiler {
     }
 
     private typeMatcher(rawName: string, namespaces: ReadonlyMap<string, string>): TypeMatcher {
-        // An escaped "|" is identifier data, not the namespace separator (CSS Syntax 3 §4.3.12).
+        // An escaped "|" is identifier data, not the namespace separator (CSS Syntax 3 §4.3.12). Selectors 4 §5.2: the universal selector
+        // is the delim token "*", and "\*" is an identifier, the type selector of an element named "*".
         const pipe: number = this.escaping.rawPipeIndex(rawName);
         if (pipe === -1) {
-            const name: string = this.escaping.unescape(rawName);
             const defaultUri: string | undefined = namespaces.get(SelectorCompiler.DEFAULT_NAMESPACE);
             const namespace: NamespaceConstraint = defaultUri === undefined ? { kind: "any" } : this.uriConstraint(defaultUri);
-            return name === "*" ? { kind: "any", namespace } : { kind: "localName", name, namespace };
+            return rawName === "*" ? { kind: "any", namespace } : { kind: "localName", name: this.escaping.unescape(rawName), namespace };
         }
-        const namespace: NamespaceConstraint = this.namespaceConstraint(this.escaping.unescape(rawName.slice(0, pipe)), namespaces);
-        const localName: string = this.escaping.unescape(rawName.slice(pipe + 1));
-        return localName === "*" ? { kind: "any", namespace } : { kind: "localName", name: localName, namespace };
+        const namespace: NamespaceConstraint = this.namespaceConstraint(rawName.slice(0, pipe), namespaces);
+        const rawLocalName: string = rawName.slice(pipe + 1);
+        return rawLocalName === "*" ? { kind: "any", namespace } : { kind: "localName", name: this.escaping.unescape(rawLocalName), namespace };
     }
 
-    private namespaceConstraint(prefix: string, namespaces: ReadonlyMap<string, string>): NamespaceConstraint {
-        // Selectors 4 §3.9: a simple selector containing an undeclared namespace prefix is invalid.
-        if (prefix === "*") {
+    private namespaceConstraint(rawPrefix: string, namespaces: ReadonlyMap<string, string>): NamespaceConstraint {
+        // Selectors 4 §3.9: a simple selector containing an undeclared namespace prefix is invalid. §5.3: only the delim token "*" means
+        // any namespace; "\*" is the identifier of a prefix named "*".
+        if (rawPrefix === "*") {
             return { kind: "any" };
         }
-        if (prefix === "") {
+        if (rawPrefix === "") {
             return { kind: "none" };
         }
-        const uri: string | undefined = namespaces.get(prefix);
+        const uri: string | undefined = namespaces.get(this.escaping.unescape(rawPrefix));
         if (uri === undefined) {
             throw new InvalidSelector();
         }
@@ -699,7 +700,7 @@ export class SelectorCompiler {
         const pipe: number = this.escaping.rawPipeIndex(rawName);
         // Selectors 4 §6.4: an attribute selector without a prefix matches only attributes in no namespace.
         const name: string = this.escaping.unescape(pipe === -1 ? rawName : rawName.slice(pipe + 1));
-        const namespace: NamespaceConstraint = pipe === -1 ? { kind: "none" } : this.namespaceConstraint(this.escaping.unescape(rawName.slice(0, pipe)), namespaces);
+        const namespace: NamespaceConstraint = pipe === -1 ? { kind: "none" } : this.namespaceConstraint(rawName.slice(0, pipe), namespaces);
         const caseInsensitive: boolean = flags === "i";
         if (attribute.value === null) {
             return { name, namespace, caseInsensitive };
