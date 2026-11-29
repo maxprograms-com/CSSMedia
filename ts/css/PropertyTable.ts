@@ -81,6 +81,7 @@ export class PropertyTable {
     static readonly PREFIX: string = "-cssmedia-";
     static readonly LINK: string = PropertyTable.PREFIX + "link";
     static readonly LINK_COUNTER: string = PropertyTable.PREFIX + "link-counter";
+    static readonly ATTRIBUTE_URL: string = PropertyTable.PREFIX + "url";
     static readonly LANGUAGE: string = PropertyTable.PREFIX + "lang";
     static readonly TOC: string = PropertyTable.PREFIX + "toc";
     static readonly TOC_TITLE: string = PropertyTable.PREFIX + "toc-title";

@@ -21,6 +21,7 @@
 import { tokenize, tokenTypes } from "css-tree";
 import { AsciiCase } from "./AsciiCase.js";
 import { DeclarationReader } from "./DeclarationReader.js";
+import { PropertyTable } from "./PropertyTable.js";
 import { SyntaxDefinition } from "./SyntaxDefinition.js";
 
 export interface Token {
@@ -46,7 +47,7 @@ const CLOSERS: ReadonlyMap<number, number> = new Map<number, number>([
     [tokenTypes.LeftCurlyBracket, tokenTypes.RightCurlyBracket]
 ]);
 
-const NAMED_FUNCTIONS: ReadonlySet<string> = new Set<string>(["var", "env", "attr", "if", "inherit", "random-item"]);
+const NAMED_FUNCTIONS: ReadonlySet<string> = new Set<string>(["var", "env", "attr", "if", "inherit", "random-item", PropertyTable.ATTRIBUTE_URL]);
 
 const AFTER_WORD: ReadonlySet<string> = new Set<string>(["ident", "function", "url", "bad-url", "-", "number", "percentage", "dimension", "cdc"]);
 
@@ -158,6 +159,8 @@ export class SubstitutionSyntax {
                 return this.randomItemArguments(contents);
             case "if":
                 return this.ifArguments(contents);
+            case PropertyTable.ATTRIBUTE_URL:
+                return this.attributeUrlArguments(contents);
             default:
                 return undefined;
         }
@@ -247,8 +250,8 @@ export class SubstitutionSyntax {
     }
 
     private attrType(tokens: ReadonlyArray<Token>): AttributeType | undefined {
-        // CSS Values 5 §8.7: <attr-type> = type( <syntax> ) | raw-string | number | <attr-unit>, and <url> is invalid in type(); the
-        // keyword url, which the attribute type of CSS Values 3 had, stays for the URL of an attribute.
+        // CSS Values 5 §8.7: <attr-type> = type( <syntax> ) | raw-string | number | <attr-unit>, where <url> is invalid; the url type
+        // follows CSS Values 3 (Candidate Recommendation, 30 July 2013) §8.3, since the documents and their style sheets are trusted.
         if (tokens.length === 1 && tokens[0].type === tokenTypes.Delim && tokens[0].text === "%") {
             return { kind: "unit", text: "%" };
         }
@@ -346,6 +349,13 @@ export class SubstitutionSyntax {
         }
         const fallback: Array<Token> | undefined = this.commaContaining(contents.slice(parts[0].length + 1));
         return fallback === undefined ? undefined : [first, fallback];
+    }
+
+    private attributeUrlArguments(contents: ReadonlyArray<Token>): Array<Array<Token>> | undefined {
+        // -cssmedia-url( <attr-name> , <declaration-value>? ): the URL of an attribute for style sheets that follow CSS Values 5,
+        // whose attr() gives no URL; the name takes no <attr-type>.
+        const args: Array<Array<Token>> | undefined = this.attrArguments(contents);
+        return args === undefined || this.attrName(args[0])?.type !== undefined ? undefined : args;
     }
 
     private randomItemArguments(contents: ReadonlyArray<Token>): Array<Array<Token>> | undefined {

@@ -58,6 +58,20 @@
                 </stepxmp>
                 <info>
                     <p>A relative string, such as <codeph>"chapter-2.xml#installation"</codeph>, is resolved against the address of the XML document. A <codeph>url()</codeph> value is resolved against the address of the stylesheet. Use a string when the address is relative to the XML document.</p>
+                    <p>To take the address from an attribute as a URL, use <codeph>attr()</codeph> with the type <codeph>url</codeph>, or the CSSMedia function <codeph>-cssmedia-url()</codeph>. A relative address is then resolved against the address of the XML document, or against the <codeph>xml:base</codeph> of the element, if there is one. This links a document that sits next to the XML file:</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-xml">&lt;doclink href="specifications/pump.pdf"&gt;Pump specification&lt;/doclink&gt;
+</pre>
+                </stepxmp>
+                <stepxmp>
+                    <pre outputclass="language-css21">doclink {
+    -cssmedia-link: -cssmedia-url(href);
+}
+</pre>
+                </stepxmp>
+                <info>
+                    <p><codeph>-cssmedia-link: attr(href url)</codeph> gives the same link. <xref href="place-images.dita#place-images/read-the-file-name-from-your-xml">Read the file name from your XML</xref> explains why CSSMedia has both forms.</p>
                 </info>
             </step>
             <step id="select-links">

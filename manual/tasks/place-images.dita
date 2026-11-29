@@ -31,6 +31,36 @@
                 </stepxmp>
                 <info>
                     <p>This rule shows <codeph>&lt;figure src="images/pump.jpg"/&gt;</codeph> as the picture <codeph>images/pump.jpg</codeph>.</p>
+                    <p>The type <codeph>url</codeph> comes from <xref href="https://www.w3.org/TR/2013/CR-css3-values-20130730/#attr-notation" scope="external" format="html">CSS Values 3 §8.3</xref>, the 2013 Candidate Recommendation. <xref href="https://www.w3.org/TR/css-values-5/#attr-security" scope="external" format="html">CSS Values 5 §7.7.2</xref>, its successor, removed it for security reasons. A browser loads every URL that a page uses. If a URL could be made from an attribute, a stylesheet from another site could send the values of the attributes of a page, which can be private, to a server of its choice. CSSMedia makes PDF files from your own XML and your own stylesheets, so it keeps the type <codeph>url</codeph> of CSS Values 3.</p>
+                    <p>If you want your stylesheets to follow CSS Values 5, use the CSSMedia function <codeph>-cssmedia-url()</codeph> instead. It takes the name of the attribute and gives the same URL as <codeph>attr()</codeph> with the type <codeph>url</codeph>:</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">figure {
+    display: block;
+    content: -cssmedia-url(src);
+}
+</pre>
+                </stepxmp>
+                <info>
+                    <p>You can use either form wherever a URL is allowed, for example in <codeph>background-image</codeph>:</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">panel {
+    background-image: -cssmedia-url(texture);
+}
+</pre>
+                </stepxmp>
+                <info>
+                    <p>After the name you can write a fallback, which is used when the element does not have the attribute. Without a fallback, an element without the attribute shows no image:</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">figure {
+    content: -cssmedia-url(src, url("images/missing.png"));
+}
+</pre>
+                </stepxmp>
+                <info>
+                    <p><codeph>-cssmedia-url()</codeph> takes no type after the name, because its value is always a URL. A name with a namespace prefix, such as <codeph>-cssmedia-url(xlink|href)</codeph>, needs an <codeph>@namespace</codeph> rule for the prefix.</p>
                 </info>
             </step>
             <step id="say-where-the-file-is">
@@ -38,7 +68,8 @@
                 <info>
                     <p>A file name can be written in these ways:</p>
                     <ul>
-                        <li>A relative name in <codeph>attr()</codeph> is found from the location of the XML file, or from the <codeph>xml:base</codeph> of the element, if there is one.</li>
+                        <li>A relative name in <codeph>attr()</codeph> or <codeph>-cssmedia-url()</codeph> is found from the location of the XML file, or from the <codeph>xml:base</codeph> of the element, if there is one.</li>
+                        <li>A relative name in the fallback of <codeph>-cssmedia-url()</codeph> is found from the location of the stylesheet, as in any <codeph>url()</codeph> of the stylesheet.</li>
                         <li>A relative name in a <codeph>url()</codeph> of the stylesheet is found from the location of the stylesheet.</li>
                         <li>An absolute name can be a <codeph>file:</codeph> URL.</li>
                         <li>An <codeph>http:</codeph> or <codeph>https:</codeph> URL is downloaded when CSSMedia makes the PDF.</li>

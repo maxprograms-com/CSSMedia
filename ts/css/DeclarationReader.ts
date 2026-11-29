@@ -23,7 +23,7 @@ import { generate, List, parse, tokenize, tokenTypes, walk } from "css-tree";
 import { BaseUrls } from "../pdf/BaseUrls.js";
 import { AsciiCase } from "./AsciiCase.js";
 import { CssIdentifierEscaping } from "./CssIdentifierEscaping.js";
-import type { PropertyTable } from "./PropertyTable.js";
+import { PropertyTable } from "./PropertyTable.js";
 import type { Longhand, MatchNode } from "./ShorthandExpander.js";
 import { ShorthandExpander } from "./ShorthandExpander.js";
 import type { CssWideKeyword, Declaration, DeclaredValue, KeywordValue, ParsedValue, PendingSubstitution } from "./Stylesheet.js";
@@ -34,7 +34,7 @@ import { CalcTypes } from "./values/CalcTypes.js";
 import type { CssValue } from "./values/CssValue.js";
 import { CssValueParser } from "./values/CssValueParser.js";
 
-const SUBSTITUTION_FUNCTIONS: ReadonlySet<string> = new Set<string>(["var", "env", "attr", "if", "inherit", "random-item"]);
+const SUBSTITUTION_FUNCTIONS: ReadonlySet<string> = new Set<string>(["var", "env", "attr", "if", "inherit", "random-item", PropertyTable.ATTRIBUTE_URL]);
 const STRING_URL_FUNCTIONS: ReadonlySet<string> = new Set<string>(["src", "image", "image-set"]);
 const POSITION_TRY_GROUPS: ReadonlySet<string> = new Set<string>(["inset", "margin", "size", "min-size", "max-size"]);
 const POSITION_TRY_PROPERTIES: ReadonlySet<string> = new Set<string>(["justify-self", "align-self", "position-anchor", "position-area"]);

@@ -26,7 +26,7 @@ import type { TriState } from "../css/ConditionEvaluator.js";
 import { ConditionEvaluator } from "../css/ConditionEvaluator.js";
 import { CssIdentifierEscaping } from "../css/CssIdentifierEscaping.js";
 import { DeclarationReader } from "../css/DeclarationReader.js";
-import type { PropertyTable } from "../css/PropertyTable.js";
+import { PropertyTable } from "../css/PropertyTable.js";
 import { SelectorCompiler } from "../css/SelectorCompiler.js";
 import type {
     ContainerQuery, CssWideKeyword, CustomPropertyValue, Declaration, FunctionDescriptor, FunctionParameter, FunctionRule, PendingSubstitution, Stylesheet
@@ -388,8 +388,8 @@ export class ValueSubstitution {
     }
 
     private resolveDocumentUrls(tokens: Array<Token>, bases: ReadonlyMap<number, string>): void {
-        // CSS Values 5 §7.7.2 keeps attr() out of URLs so that a third-party stylesheet cannot send page data away; a PDF is made
-        // from the author's own files, so the URL is taken, relative to the base of the element that has the attribute.
+        // attr() follows CSS Values 3 (Candidate Recommendation, 30 July 2013) §8.3, which CSS Values 5 §8.7.2 replaces for web security;
+        // the documents and style sheets are trusted, so a URL made of an attribute is relative to the base of its element.
         const urlFunctions: Array<boolean> = [];
         for (let index: number = 0; index < tokens.length; index++) {
             const token: Token = tokens[index];
@@ -432,6 +432,8 @@ export class ValueSubstitution {
                 return this.resolveIf(args, scope);
             case "random-item":
                 return this.resolveRandomItem(args, scope);
+            case PropertyTable.ATTRIBUTE_URL:
+                return this.resolveAttributeUrl(args, scope);
             default:
                 return this.resolveDashed(name, args, scope);
         }
@@ -460,20 +462,14 @@ export class ValueSubstitution {
         // CSS Values 5 §8.7.1: a <string> for raw-string or no type, else parsed as the type says; with no type the fallback is the
         // empty string. The result carries the base of its element, for the URLs made of it.
         const parsed: AttributeName | undefined = this.syntax.attrName(args[0]);
-        if (parsed === undefined) {
-            return undefined;
-        }
-        const prefix: string | undefined = parsed.prefix === undefined ? undefined : this.escaping.unescape(parsed.prefix);
-        const namespace: string | undefined = prefix === undefined || prefix === "" ? undefined : scope.namespaces.get(prefix);
-        if (prefix !== undefined && prefix !== "" && namespace === undefined) {
+        const found: [string | undefined, string] | undefined = parsed === undefined ? undefined : this.attribute(parsed, scope);
+        if (parsed === undefined || found === undefined) {
             return undefined;
         }
         const type: AttributeType | undefined = parsed.type;
         const fallback: ReadonlyArray<Token> | undefined = args[1] ?? (type === undefined ? [{ type: tokenTypes.String, text: "\"\"" }] : undefined);
-        const element: XMLElement | undefined = scope.host.element;
-        const value: string | undefined = this.attributeValue(this.escaping.unescape(parsed.local), element, namespace);
-        // SVG 2 has no xml:base, so an element of an SVG file has the base of its file.
-        const base: string = this.bases.of(element instanceof SourceElement ? element : undefined);
+        const value: string | undefined = found[0];
+        const base: string = found[1];
         if (value === undefined) {
             return this.makeResolved(undefined, fallback, base);
         }
@@ -490,6 +486,28 @@ export class ValueSubstitution {
             default:
                 return this.makeResolved([{ type: tokenTypes.String, text: cssString.encode(value) }], fallback, base);
         }
+    }
+
+    private resolveAttributeUrl(args: ReadonlyArray<ReadonlyArray<Token>>, scope: Scope): Resolved | undefined {
+        const parsed: AttributeName | undefined = this.syntax.attrName(args[0]);
+        const found: [string | undefined, string] | undefined = parsed === undefined ? undefined : this.attribute(parsed, scope);
+        if (found === undefined) {
+            return undefined;
+        }
+        const value: string | undefined = found[0];
+        return this.makeResolved(value === undefined ? undefined : [{ type: tokenTypes.Url, text: cssUrl.encode(value) }], args[1], found[1]);
+    }
+
+    private attribute(parsed: AttributeName, scope: Scope): [string | undefined, string] | undefined {
+        // CSS Namespaces 3 §4: an undeclared prefix is invalid; CSS Values 5 §8.7: without one the attribute is in the null namespace.
+        // SVG 2 has no xml:base, so an element of an SVG file has the base of its file.
+        const prefix: string | undefined = parsed.prefix === undefined ? undefined : this.escaping.unescape(parsed.prefix);
+        const namespace: string | undefined = prefix === undefined || prefix === "" ? undefined : scope.namespaces.get(prefix);
+        if (prefix !== undefined && prefix !== "" && namespace === undefined) {
+            return undefined;
+        }
+        const element: XMLElement | undefined = scope.host.element;
+        return [this.attributeValue(this.escaping.unescape(parsed.local), element, namespace), this.bases.of(element instanceof SourceElement ? element : undefined)];
     }
 
     private measured(value: string, unit?: string): Token | undefined {

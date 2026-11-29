@@ -136,6 +136,15 @@
                             <entry />
                             <entry>CSSMedia extension</entry>
                         </row>
+                        <row id="row-cssmedia-url" valign="middle">
+                            <entry>
+                                <codeph>-cssmedia-url()</codeph>
+                            </entry>
+                            <entry>Gives the value of an attribute of the element as a URL, as <codeph>attr()</codeph> with the type <codeph>url</codeph> of CSS Values 3 does, for stylesheets that follow CSS Values 5. Use it wherever a URL is allowed. CSSMedia extension.</entry>
+                            <entry>The name of an attribute, and an optional fallback after a comma.</entry>
+                            <entry />
+                            <entry>CSSMedia extension</entry>
+                        </row>
                         <row id="row-cssmedia-link" valign="middle">
                             <entry>
                                 <codeph>-cssmedia-link</codeph>
@@ -178,7 +187,7 @@
                             </entry>
                             <entry>Gives the value of a counter at the destination of a link, such as the page number of a heading. Use it in <codeph>content</codeph>.</entry>
                             <entry>
-                                A link, as <codeph>attr()</codeph>, a string or <codeph>url()</codeph>; a counter name; and an optional counter style</entry>
+                                A link, as <codeph>attr()</codeph>, <codeph>-cssmedia-url()</codeph>, a string or <codeph>url()</codeph>; a counter name; and an optional counter style</entry>
                             <entry />
                             <entry>
                                 <xref href="https://www.w3.org/TR/css-content-3/#target-counter" scope="external" format="html">CSS Content 3 §2.6.1</xref>

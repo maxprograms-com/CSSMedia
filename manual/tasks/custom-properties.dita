@@ -79,7 +79,7 @@ figure {
 </pre>
                 </stepxmp>
                 <info>
-                    <p>A string without a fallback is empty when the attribute is missing, and a value with a type has no fallback unless you write one. <xref href="../tasks/place-images.dita#place-images">Place an image</xref> shows <codeph>attr()</codeph> with the type <codeph>url</codeph>.</p>
+                    <p>A string without a fallback is empty when the attribute is missing, and a value with a type has no fallback unless you write one. <xref href="../tasks/place-images.dita#place-images">Place an image</xref> shows <codeph>attr()</codeph> with the type <codeph>url</codeph>, and the function <codeph>-cssmedia-url()</codeph>.</p>
                 </info>
             </step>
             <step id="defining-functions">

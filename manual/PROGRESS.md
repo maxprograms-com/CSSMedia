@@ -1361,6 +1361,7 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 - [~] -cssmedia-toc-title
 - [x] -cssmedia-toc()
 - [x] -cssmedia-link-counter()
+- [x] -cssmedia-url()
 - [x] @-cssmedia-toc-title
 - [x] @-cssmedia-toc-entry
 - [x] @-cssmedia-toc-divider
