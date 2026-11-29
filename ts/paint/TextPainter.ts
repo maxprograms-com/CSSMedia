@@ -19,7 +19,6 @@
  *******************************************************************************/
 
 import type { CssValue } from "../css/values/CssValue.js";
-import { CharacterMapLookup } from "../fonts/CharacterMapLookup.js";
 import type { OutlineBounds } from "../fonts/CompactOutlines.js";
 import { GlyphOutlines } from "../fonts/GlyphOutlines.js";
 import type { ImageFormats } from "../images/ImageFormats.js";
@@ -145,7 +144,6 @@ export class TextPainter {
     private readonly images: ImageFormats;
     private collected?: Array<PathData>;
     private readonly graphemes: Intl.Segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-    private readonly characters: CharacterMapLookup = new CharacterMapLookup();
     private readonly compositions: WeakMap<Combination, Composition> = new WeakMap<Combination, Composition>();
     private readonly outlines: GlyphOutlines = new GlyphOutlines();
     private readonly geometry: PathGeometry = new PathGeometry();
@@ -897,11 +895,11 @@ export class TextPainter {
             pdf.content.restore();
         }
         if (placement.marks !== undefined && placement.marks.length > 0) {
-            this.drawMarks(placement.marks, piece.run, style, pdf);
+            this.drawMarks(placement.marks, piece.run, text.marks?.[index], style, pdf);
         }
     }
 
-    private drawMarks(marks: ReadonlyArray<readonly [number, number]>, run: TextRun, style: ComputedStyle, pdf: PdfPage): void {
+    private drawMarks(marks: ReadonlyArray<readonly [number, number]>, run: TextRun, shaped: Hyphen | undefined, style: ComputedStyle, pdf: PdfPage): void {
         // CSS Text Decoration 4 §3.1: the marks are the glyphs of the shape at 50% of the size of the text, or a synthesized shape;
         // §3.2: their color is text-emphasis-color, which is currentcolor unless it is given.
         const mark: EmphasisStyle = this.emphasis.style(style.values) as EmphasisStyle;
@@ -910,7 +908,7 @@ export class TextPainter {
         for (const spot of marks) {
             pdf.content.save();
             if (mark.shape === "string") {
-                this.markString(mark.text as string, spot, run, color, style, pdf);
+                this.markString(shaped, spot, color, style, pdf);
             } else {
                 this.markShape(mark, spot, run.size / 2, color, style, pdf);
             }
@@ -918,16 +916,22 @@ export class TextPainter {
         }
     }
 
-    private markString(characters: string, spot: readonly [number, number], run: TextRun, color: CssValue | undefined, style: ComputedStyle, pdf: PdfPage): void {
-        // The string is shown at half the size of the text, its middle on the spot; a font without a glyph for it shows no mark.
-        const glyph: number = this.characters.glyphOf(run.font.typeface.characters, characters.codePointAt(0) as number);
-        if (glyph === 0 || !this.colors.fill(color, style, pdf, 1)) {
+    private markString(shaped: Hyphen | undefined, spot: readonly [number, number], color: CssValue | undefined, style: ComputedStyle, pdf: PdfPage): void {
+        // The string was shaped at half the size of the text, each part in the font that font matching gave it; its middle goes on the
+        // spot, and each part is centered across the line on its own central baseline.
+        if (shaped === undefined || shaped.parts.length === 0 || !this.colors.fill(color, style, pdf, 1)) {
             return;
         }
-        const size: number = run.size / 2;
-        const advance: number = (run.font.advances[glyph] ?? 0) * size / run.font.metrics.unitsPerEm;
-        const baseline: number = spot[1] + this.metrics.fontBaseline(run.font, size, "central", false, false);
-        this.show([{ x: spot[0] - advance / 2, y: baseline, glyph, text: "", font: run.font, size }], pdf, FILL, true);
+        const glyphs: Array<PlacedGlyph> = [];
+        let pen: number = spot[0] - shaped.advance / 2;
+        for (const part of shaped.parts) {
+            const baseline: number = spot[1] + this.metrics.fontBaseline(part.font, part.size, "central", false, false);
+            for (let index: number = 0; index < part.glyphs.length; index++) {
+                glyphs.push({ x: pen + part.xOffsets[index], y: baseline - part.yOffsets[index], glyph: part.glyphs[index], text: "", font: part.font, size: part.size });
+                pen += part.advances[index];
+            }
+        }
+        this.show(glyphs, pdf, FILL, true);
     }
 
     private markShape(mark: EmphasisStyle, spot: readonly [number, number], size: number, color: CssValue | undefined, style: ComputedStyle, pdf: PdfPage): void {

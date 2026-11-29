@@ -506,6 +506,13 @@
                             <entry><codeph>currentcolor</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-borders-4/#propdef-border-inline-end-color" scope="external" format="html">CSS Borders 4 §2.1</xref></entry>
                         </row>
+                        <row>
+                            <entry><codeph>box-decoration-break</codeph></entry>
+                            <entry>Decides what a box shows where a page, column or line break splits it. With <codeph>slice</codeph>, a piece has no border and no padding at a broken edge. With <codeph>clone</codeph>, each piece has the border and the padding of the box on all its sides, an inline box its margins too, and each piece draws its own background. A block inside an inline box, and a right-to-left phrase that splits an inline box in two, make pieces too.</entry>
+                            <entry><codeph>slice</codeph> or <codeph>clone</codeph></entry>
+                            <entry><codeph>slice</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-break-4/#break-decoration" scope="external" format="html">CSS Fragmentation 4 §5.4</xref></entry>
+                        </row>
                     </tbody>
                 </tgroup>
             </table>

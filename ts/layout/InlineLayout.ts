@@ -22,7 +22,7 @@ import type { CssValue } from "../css/values/CssValue.js";
 import { ScriptTags } from "../fonts/layout/ScriptTags.js";
 import type { Matrix } from "../geometry/PathGeometry.js";
 import type { ImageAlpha } from "../images/ImageFormats.js";
-import type { ElementBox, InitialLetter, InlineItem, InlineSequence, InlineText, RubyColumn, RubyExtras, RubySegment, TextRun } from "../pdf/BoxTree.js";
+import type { ElementBox, InitialLetter, InlineItem, InlineSequence, InlineText, RubyColumn, RubyExtras, RubySegment, TextRun, TextSequence } from "../pdf/BoxTree.js";
 import type { ComputedStyle } from "../pdf/ComputedStyle.js";
 import type { DisplayType } from "../pdf/DisplayTypes.js";
 import { EmphasisMarks } from "../pdf/EmphasisMarks.js";
@@ -54,6 +54,8 @@ interface Measured {
     advances: Float64Array;
     opens: Float64Array;
     closes: Float64Array;
+    clonedStarts?: Float64Array;
+    clonedEnds?: Float64Array;
     flags: Uint8Array;
     bidi: boolean;
     tabs?: Map<number, readonly [number, number]>;
@@ -154,6 +156,18 @@ interface LineState {
     letterSpread?: readonly [number, number];
 }
 
+interface LineSource {
+    measured: Measured;
+    start: number;
+    offset: number;
+    wrap: number;
+    inlineSize: number;
+    values: Values;
+    fresh: boolean;
+    first: boolean;
+    sequence?: InlineSequence;
+}
+
 interface AnnotationLevel {
     line: LineFragment;
     top: number;
@@ -210,6 +224,11 @@ const BASIC_SHAPES: ReadonlySet<string> = new Set<string>(["inset", "xywh", "rec
 const IDENTITY_MATRIX: Matrix = [1, 0, 0, 1, 0, 0];
 const SHAPE_FLATNESS: number = 0.05;
 const SPACE_SEPARATOR: RegExp = /^\p{Zs}$/u;
+const ELLIPSIS: string = "…";
+const PLAINTEXT: CssValue = { kind: "ident", name: "plaintext", lower: "plaintext" };
+const START: CssValue = { kind: "ident", name: "start", lower: "start" };
+const AUTO: CssValue = { kind: "ident", name: "auto", lower: "auto" };
+const ZERO: CssValue = { kind: "length", px: 0 };
 const WORD_SEPARATORS: ReadonlySet<number> = new Set<number>([0x20, 0xA0, 0x1361, 0x10100, 0x10101, 0x1039F, 0x1091F]);
 const SPACED_SCRIPTS: ReadonlySet<number> = new Set<number>(
     ["Bopo", "Hani", "Hang", "Hira", "Kana", "Yiii", "Khmr", "Laoo", "Mymr", "Talu", "Tale", "Lana", "Tavt", "Thai"].map((code: string) => ScriptTags.indexOf(code))
@@ -231,6 +250,8 @@ export class InlineLayout {
     private readonly geometry: LetterGeometry = new LetterGeometry();
     private readonly shapes: SvgGeometry = new SvgGeometry();
     private readonly contentAlignment: ContentAlignment = new ContentAlignment();
+    private readonly sources: WeakMap<LineFragment, LineSource> = new WeakMap<LineFragment, LineSource>();
+    private readonly ellipses: WeakMap<ComputedStyle, Map<string, InlineSequence>> = new WeakMap<ComputedStyle, Map<string, InlineSequence>>();
 
     constructor(metrics: FontMetrics, sizes: BoxSizes, text: InlineTextBuilder, host: BlockLayout) {
         this.initials = new InitialLetters(metrics);
@@ -400,6 +421,10 @@ export class InlineLayout {
                     part.line.inline = part.offset;
                 }
                 lines.push(part.line);
+                const source: LineSource | undefined = this.sources.get(part.line);
+                if (source !== undefined) {
+                    source.sequence = sequence;
+                }
                 if (marks !== undefined && snapshot !== undefined) {
                     marks.push(snapshot);
                 }
@@ -568,7 +593,108 @@ export class InlineLayout {
             end = earlier;
             built = this.line(measured, start, end, offset, inlineSize, values, fresh, first);
         }
+        this.sources.set(built[0], { measured, start, offset, wrap, inlineSize, values, fresh, first });
         return [built[0], end, built[1]];
+    }
+
+    ellipsize(line: LineFragment): void {
+        // CSS Overflow 4 §4.2: the block overflow ellipsis of the block container that holds the line "is wrapped in an anonymous inline and
+        // placed at the end of the line box", "after the last soft wrap opportunity that would still allow the entire block overflow ellipsis to
+        // fit on the line", where "soft wrap opportunities added by overflow-wrap are ignored"; with line-height: 0 it leaves the line's height.
+        const source: LineSource | undefined = this.sources.get(line);
+        if (source === undefined) {
+            return;
+        }
+        const main: InlineSequence = source.sequence ?? line.sequence;
+        const value: CssValue | undefined = main.style.values["block-ellipsis"];
+        const text: string | undefined = value === undefined ? undefined : (value.kind === "string" ? value.value : (value.kind === "ident" && value.lower === "auto" ? ELLIPSIS : undefined));
+        const mark: BoxFragment | undefined = text === undefined ? undefined : this.ellipsisBox(main, text);
+        if (mark === undefined) {
+            return;
+        }
+        const measured: Measured = source.measured;
+        const available: number = source.wrap - source.offset;
+        let end: number = this.lineEnd(measured, source.start, source.offset, available - mark.inlineSize, line.end + 1, source.fresh, source.first, true, true);
+        let built: readonly [LineFragment, number] = this.line(measured, source.start, end, source.offset, source.inlineSize, source.values, source.fresh, source.first, mark);
+        while (built[1] > available + TOLERANCE && end > source.start) {
+            // What reordering leaves at the edges is known once the line is in visual order, as in broken().
+            const earlier: number = this.lineEnd(measured, source.start, source.offset, available - mark.inlineSize, end, source.fresh, source.first, true, true);
+            if (earlier >= end) {
+                break;
+            }
+            end = earlier;
+            built = this.line(measured, source.start, end, source.offset, source.inlineSize, source.values, source.fresh, source.first, mark);
+        }
+        // The line keeps its place and its baseline; "If this results in the entire contents of the line box being displaced, the line box is
+        // considered to contain a strut", which its root inline box always has.
+        const shift: number = line.baseline - built[0].baseline;
+        for (const piece of built[0].pieces) {
+            if (piece.kind === "text") {
+                piece.baseline += shift;
+            } else {
+                piece.block += shift;
+            }
+        }
+        line.pieces = built[0].pieces;
+        line.end = end;
+        delete line.plain;
+        if (built[0].ruby === undefined) {
+            delete line.ruby;
+        } else {
+            line.ruby = built[0].ruby;
+        }
+        this.annotate([line]);
+    }
+
+    private ellipsisBox(main: InlineSequence, text: string): BoxFragment | undefined {
+        // The ellipsis is laid out as a line of its own, which the box of its anonymous inline holds, measured from its left-most piece.
+        const sequence: InlineSequence = this.ellipsisSequence(main, text);
+        const laid: LineFragment | undefined = this.host.apart((): Array<LineFragment> | undefined => this.layout(sequence, ANNOTATION_LINE, 0, 0, 0, []))?.[0];
+        if (laid === undefined || laid.pieces.length === 0) {
+            return undefined;
+        }
+        let left: number = Number.POSITIVE_INFINITY;
+        let right: number = Number.NEGATIVE_INFINITY;
+        for (const piece of laid.pieces) {
+            left = Math.min(left, piece.inline);
+            right = Math.max(right, piece.inline + piece.inlineSize);
+        }
+        for (const piece of laid.pieces) {
+            piece.inline -= left;
+        }
+        const box: ElementBox = {
+            kind: "box", style: sequence.style, display: ANNOTATION_DISPLAY, placement: "in-flow", replaced: false, hasStartEdge: true, hasEndEdge: true, usedPage: "",
+            startPage: "", endPage: "", children: []
+        };
+        return { kind: "box", box, inline: 0, block: 0, inlineSize: right - left, blockSize: laid.blockSize, children: [laid] };
+    }
+
+    private ellipsisSequence(main: InlineSequence, text: string): InlineSequence {
+        // §4.2: "This inline is assigned unicode-bidi: plaintext and line-height: 0", and as an anonymous box it inherits from the block container,
+        // not from ::first-line, which "must not" include it; the properties of the block container's own lines do not apply to an inline.
+        let known: Map<string, InlineSequence> | undefined = this.ellipses.get(main.style);
+        if (known === undefined) {
+            known = new Map<string, InlineSequence>();
+            this.ellipses.set(main.style, known);
+        }
+        let sequence: InlineSequence | undefined = known.get(text);
+        if (sequence === undefined) {
+            // The inherited values are kept along a prototype chain, so the anonymous inline's values extend it.
+            const values: Record<string, CssValue> = Object.assign(Object.create(main.style.inherited) as Record<string, CssValue>, {
+                "unicode-bidi": PLAINTEXT, "line-height": ZERO, "text-align-all": START, "text-align-last": AUTO, "text-indent": ZERO
+            });
+            const style: ComputedStyle = { values, inherited: main.style.inherited, custom: main.style.custom };
+            const node: TextSequence = { kind: "text", text, style };
+            // §4.2: "UAs should use the conventions of the content language", which the text of the block container carries.
+            const languaged: InlineItem | undefined = main.items.find((item: InlineItem) => item.kind === "text" && (item.node as TextSequence).language !== undefined);
+            if (languaged !== undefined) {
+                node.language = (languaged.node as TextSequence).language as string;
+            }
+            sequence = { style, items: [{ kind: "text", node }] };
+            this.text.prepare([sequence]);
+            known.set(text, sequence);
+        }
+        return sequence;
     }
 
     private isHyphenated(measured: Measured, end: number): boolean {
@@ -640,22 +766,25 @@ export class InlineLayout {
             const kind: number = boundary === count ? LineBreaker.MANDATORY : text.breaks[boundary];
             const gap: number = boundary < count && measured.gaps !== undefined ? measured.gaps[boundary] : 0;
             const edges: number = boundary < count ? measured.opens[boundary] : 0;
+            // CSS Fragmentation 4 §5.4 clone: a piece or a line that a break ends or starts inside a box has that box's edges there.
+            const closing: number = boundary < count && measured.clonedEnds !== undefined ? measured.clonedEnds[boundary] : 0;
+            const opening: number = boundary < count && measured.clonedStarts !== undefined ? measured.clonedStarts[boundary] : 0;
             // CSS Text 4 §6.6: with overflow-wrap: anywhere the soft wrap opportunities it adds count for the min-content
             // size, and with break-word they do not.
             const loose: boolean = (measured.flags[boundary - 1] & MINIMUM_ANYWHERE) !== 0 && this.isUnitStart(measured, boundary);
             if (kind !== LineBreaker.NONE || loose) {
                 const hyphen: number = kind === LineBreaker.HYPHENATION || kind === LineBreaker.SPARE_HYPHENATION ? this.hyphenAdvance(measured, boundary) : 0;
                 const padded: number = measured.padding === undefined ? 0 : measured.padding[pieceStart] + measured.padding[boundary - 1];
-                minimum = Math.max(minimum, piece + hyphen + padded + measured.closes[boundary] - this.hang(measured, pieceStart, boundary));
-                piece = edges;
+                minimum = Math.max(minimum, piece + hyphen + padded + measured.closes[boundary] + closing - this.hang(measured, pieceStart, boundary));
+                piece = edges + opening;
                 pieceStart = boundary;
             } else {
                 piece += measured.closes[boundary] + edges + gap;
             }
             if (kind === LineBreaker.MANDATORY) {
                 const padded: number = measured.padding === undefined ? 0 : measured.padding[lineStart] + measured.padding[boundary - 1];
-                maximum = Math.max(maximum, line + padded + measured.closes[boundary] - this.hang(measured, lineStart, boundary));
-                line = edges + (indent[2] && !indent[1] ? indent[0] : 0);
+                maximum = Math.max(maximum, line + padded + measured.closes[boundary] + closing - this.hang(measured, lineStart, boundary));
+                line = edges + opening + (indent[2] && !indent[1] ? indent[0] : 0);
                 lineStart = boundary;
             } else {
                 line += measured.closes[boundary] + edges + gap;
@@ -700,29 +829,47 @@ export class InlineLayout {
         }
         const directions: Array<boolean> = [this.isRtl(sequence.style.values)];
         const open: Array<ElementBox> = [];
+        const opened: Array<number> = [];
         let shared: number = 0;
         let textEnd: number = -1;
         for (const [index, item] of sequence.items.entries()) {
             const position: number = text.starts[index];
             if (item.kind === "open") {
                 // CSS 2 §9.2.1.1 and §10.3.1: an inline box has its inline margin, border and padding at its two ends, and
-                // a part that an inner block split off has neither.
+                // a part that an inner block split off has neither, unless it clones them (CSS Fragmentation 4 §5.4).
                 const box: ElementBox = item.node as ElementBox;
                 const rtl: boolean = this.isRtl(box.style.values);
                 const sizes: UsedSizes = this.sizes.of(box.style, inlineSize);
                 measured.sizes = measured.sizes ?? new Map<ElementBox, UsedSizes>();
                 measured.sizes.set(box, sizes);
-                if (box.hasStartEdge) {
+                const cloned: boolean = this.clones(box);
+                if (box.hasStartEdge || cloned) {
                     measured.opens[position] += this.edge(sizes, this.leadSide(rtl, directions[directions.length - 1]));
+                }
+                if (cloned && position < count) {
+                    // §5.4 clone: "Each box fragment is independently wrapped with the border, padding, and margin", so a line that starts or ends
+                    // inside the box has its edges there; the sums run over the positions after the box opens, up to where it closes.
+                    measured.clonedStarts = measured.clonedStarts ?? new Float64Array(count + 1);
+                    measured.clonedEnds = measured.clonedEnds ?? new Float64Array(count + 1);
+                    measured.clonedStarts[position + 1] += this.edge(sizes, this.leadSide(rtl, directions[directions.length - 1]));
+                    measured.clonedEnds[position + 1] += this.edge(sizes, this.trailSide(rtl, directions[directions.length - 1]));
                 }
                 directions.push(rtl);
                 open.push(box);
+                opened.push(position);
             } else if (item.kind === "close") {
                 const box: ElementBox = item.node as ElementBox;
                 const rtl: boolean = directions.pop() as boolean;
                 const sizes: UsedSizes | undefined = measured.sizes?.get(box);
-                if (box.hasEndEdge && sizes !== undefined) {
+                const cloned: boolean = this.clones(box);
+                const from: number = opened.pop() as number;
+                if ((box.hasEndEdge || cloned) && sizes !== undefined) {
                     measured.closes[position] += this.edge(sizes, this.trailSide(rtl, directions[directions.length - 1]));
+                }
+                if (cloned && sizes !== undefined && measured.clonedStarts !== undefined && measured.clonedEnds !== undefined && from < count) {
+                    const until: number = Math.max(position, from + 1);
+                    measured.clonedStarts[until] -= this.edge(sizes, this.leadSide(rtl, directions[directions.length - 1]));
+                    measured.clonedEnds[until] -= this.edge(sizes, this.trailSide(rtl, directions[directions.length - 1]));
                 }
                 open.pop();
                 shared = Math.min(shared, open.length);
@@ -769,6 +916,12 @@ export class InlineLayout {
                 shared = open.length;
                 textEnd = end;
             }
+        }
+        const clonedStarts: Float64Array | undefined = measured.clonedStarts;
+        const clonedEnds: Float64Array | undefined = measured.clonedEnds;
+        for (let position: number = 1; clonedStarts !== undefined && clonedEnds !== undefined && position <= count; position++) {
+            clonedStarts[position] += clonedStarts[position - 1];
+            clonedEnds[position] += clonedEnds[position - 1];
         }
         this.measureLetter(measured, inlineSize);
         return measured;
@@ -1071,16 +1224,18 @@ export class InlineLayout {
         return false;
     }
 
-    private lineEnd(measured: Measured, start: number, offset: number, available: number, limit: number, fresh: boolean, first: boolean, hyphens: boolean): number {
+    private lineEnd(measured: Measured, start: number, offset: number, available: number, limit: number, fresh: boolean, first: boolean, hyphens: boolean,
+        strict: boolean = false): number {
         // CSS Text 4 §5: a line ends at a forced break, or at the last soft wrap opportunity before the content overflows;
-        // content with no opportunity overflows up to the first one. Only the breaks before the limit are looked at.
+        // content with no opportunity overflows up to the first one. Only the breaks before the limit are looked at. A strict
+        // end is the last opportunity that fits, those of overflow-wrap left out, and the start when none does.
         const text: InlineText = measured.text;
         const count: number = text.codepoints.length;
         const last: number = Math.min(count, limit - 1);
         const from: number = this.contentStart(measured, start, count);
         const marked: boolean = measured.punctuation !== undefined;
         let width: number = measured.opens[start] - (from < count ? text.spacingBefore[from] : 0) + (marked && from < count ? this.startAdjustment(measured, from, fresh, first) : 0)
-            + (measured.padding !== undefined && from < count ? measured.padding[from] : 0);
+            + (measured.padding !== undefined && from < count ? measured.padding[from] : 0) + (measured.clonedStarts === undefined ? 0 : measured.clonedStarts[start]);
         // §6.3.3: hyphenate-limit-zone is "the maximum amount of unfilled space (before justification) that may be left in
         // the line box before hyphenation is triggered"; its percentages refer to the length of the line box.
         const zoneValue: CssValue | undefined = measured.sequence.style.values["hyphenate-limit-zone"];
@@ -1095,16 +1250,17 @@ export class InlineLayout {
                 const kind: number = boundary === count ? LineBreaker.MANDATORY : text.breaks[boundary];
                 const closing: number = marked || measured.padding !== undefined ? this.contentEnd(measured, from, boundary) - 1 : -1;
                 const whole: number = width + measured.closes[boundary] - this.hang(measured, from, boundary)
-                    + (measured.padding !== undefined && closing >= from ? measured.padding[closing] : 0);
+                    + (measured.padding !== undefined && closing >= from ? measured.padding[closing] : 0)
+                    + (measured.clonedEnds !== undefined && boundary < count ? measured.clonedEnds[boundary] : 0);
                 let content: number = whole + (closing >= from ? this.endAdjustment(measured, closing, false, boundary === count) : 0);
                 if (closing >= from && content > available + TOLERANCE) {
                     content = whole + this.endAdjustment(measured, closing, true, boundary === count);
                 }
                 const fits: boolean = content <= available + TOLERANCE;
-                if (!fits && (best >= 0 || emergency >= 0)) {
-                    return best >= 0 ? best : emergency;
+                if (!fits && (best >= 0 || emergency >= 0 || strict)) {
+                    return best >= 0 ? best : (strict ? start : emergency);
                 }
-                const loose: boolean = boundary < count && (measured.flags[boundary - 1] & ANYWHERE) !== 0 && this.isUnitStart(measured, boundary);
+                const loose: boolean = !strict && boundary < count && (measured.flags[boundary - 1] & ANYWHERE) !== 0 && this.isUnitStart(measured, boundary);
                 if (kind !== LineBreaker.NONE) {
                     if (!fits || kind === LineBreaker.MANDATORY) {
                         return boundary;
@@ -1118,7 +1274,7 @@ export class InlineLayout {
                     // that a limit rules out is still used when the line has no other break.
                     const limited: boolean = hyphenates && (!hyphens || unfilled <= zone);
                     const tier: number = text.avoidance[boundary] + (spare ? SPARE_TIER : 0) + (limited ? 2 * SPARE_TIER : 0);
-                    if (content + hyphen <= available + TOLERANCE && tier <= bestTier) {
+                    if (content + hyphen <= available + TOLERANCE && (strict || tier <= bestTier)) {
                         best = boundary;
                         bestTier = tier;
                         unfilled = hyphenates ? unfilled : available - content;
@@ -1130,7 +1286,7 @@ export class InlineLayout {
             }
             width += measured.closes[boundary] + (boundary < count ? measured.opens[boundary] + (measured.gaps !== undefined && boundary > from ? measured.gaps[boundary] : 0) : 0);
         }
-        return limit > count ? count : (best >= 0 ? best : emergency);
+        return limit > count ? count : (best >= 0 ? best : (strict ? start : emergency));
     }
 
     private hyphenAdvance(measured: Measured, boundary: number): number {
@@ -1187,7 +1343,8 @@ export class InlineLayout {
         return stop - place < tab[1] ? stop + tab[0] - place : stop - place;
     }
 
-    private line(whole: Measured, start: number, end: number, offset: number, inlineSize: number, values: Values, fresh: boolean, first: boolean): readonly [LineFragment, number] {
+    private line(whole: Measured, start: number, end: number, offset: number, inlineSize: number, values: Values, fresh: boolean, first: boolean,
+        ellipsis?: BoxFragment): readonly [LineFragment, number] {
         const measured: Measured = this.refit(whole, start, end);
         const sequence: InlineSequence = measured.sequence;
         const text: InlineText = measured.text;
@@ -1221,6 +1378,16 @@ export class InlineLayout {
         this.fill(state, start, end);
         const hyphened: Unit | undefined = this.hyphenate(state, end);
         const closing: Unit | undefined = this.punctuate(state, fresh, first, end >= count);
+        if (ellipsis !== undefined) {
+            // CSS Overflow 4 §4.2: the anonymous inline of the block overflow ellipsis is "a direct child of the block container's root inline
+            // box" after the content of the line; with line-height: 0 it stands on the root baseline and adds nothing to the line's height.
+            const laid: LineFragment = (ellipsis.children as Array<BoxFragment | LineFragment>)[0] as LineFragment;
+            state.units.push({
+                kind: "atomic", from: state.to, to: state.to, level: state.level, group: state.root.group, block: -laid.baseline, width: ellipsis.inlineSize, origin: 0, left: 0,
+                expands: false, piece: ellipsis
+            });
+            state.place += ellipsis.inlineSize;
+        }
         const order: Array<Unit> = this.visualOrder(state.units);
         const marks: Array<Unit | Mark> = this.tokens(state, order);
         this.edges(state);
@@ -1491,6 +1658,7 @@ export class InlineLayout {
                 chain = chain === undefined || chain.length < 2 ? undefined : chain.slice(0, -1);
             }
         }
+        state.place += measured.clonedStarts === undefined || start >= count ? 0 : measured.clonedStarts[start];
         for (; index < items.length; index++) {
             const item: InlineItem = items[index];
             const position: number = starts[index];
@@ -1506,7 +1674,7 @@ export class InlineLayout {
                 const record: LineBox = this.lineBox(state, chain.length - 1, chain);
                 record.starts = true;
                 record.opened = state.units.length;
-                state.place += (item.node as ElementBox).hasStartEdge ? this.edge(record.sizes as UsedSizes, record.lead) : 0;
+                state.place += (item.node as ElementBox).hasStartEdge || this.clones(item.node as ElementBox) ? this.edge(record.sizes as UsedSizes, record.lead) : 0;
             } else if (item.kind === "close") {
                 const record: LineBox = this.lineBox(state, (chain?.length ?? 0) - 1, chain);
                 if (record.opened === state.units.length) {
@@ -1514,7 +1682,7 @@ export class InlineLayout {
                     state.units.push(this.chained({ kind: "space", from: position, to: position, level: state.level, group: record.group, block: 0, width: 0, origin: 0, left: 0, expands: false }, chain));
                 }
                 record.ends = true;
-                state.place += (item.node as ElementBox).hasEndEdge ? this.edge(record.sizes as UsedSizes, record.trail) : 0;
+                state.place += (item.node as ElementBox).hasEndEdge || this.clones(item.node as ElementBox) ? this.edge(record.sizes as UsedSizes, record.trail) : 0;
                 chain = chain === undefined || chain.length < 2 ? undefined : chain.slice(0, -1);
                 let pull: number = measured.letter !== undefined && measured.letter.initial.box === item.node ? this.letterPull(state) : 0;
                 const at: readonly [number, ReadonlyArray<ElementBox> | undefined] | undefined = state.letterAt;
@@ -2434,6 +2602,14 @@ export class InlineLayout {
             }
             const box: ElementBox = record.box as ElementBox;
             const sizes: UsedSizes = record.sizes as UsedSizes;
+            if (this.clones(box)) {
+                // CSS Fragmentation 4 §5.4 clone: every fragment has both edges, and "UAs should also apply box-decoration-break" where
+                // bidi reordering splits the box in a line, so each stretch of it in visual order is wrapped.
+                for (const mark of record.marks) {
+                    this.setEdge(mark, sizes, mark.kind === "open" ? (record.reversed ? record.trail : record.lead) : (record.reversed ? record.lead : record.trail));
+                }
+                continue;
+            }
             const first: boolean = record.starts && box.hasStartEdge;
             const last: boolean = record.ends && box.hasEndEdge;
             if (record.reversed ? last : first) {
@@ -2470,14 +2646,15 @@ export class InlineLayout {
     private trim(text: InlineText, order: ReadonlyArray<Unit>, hyphened?: Unit): void {
         // CSS Text 4 §8.2: letter-spacing "is not applied at the beginning or at the end of a line"; the piece keeps its
         // glyphs where its own spacing puts them, so the part left out at the left moves its origin.
+        // A unit of no characters, as the block overflow ellipsis is, has no letter-spacing of its own.
         const first: Unit | undefined = order[0];
-        if (first !== undefined && first.kind !== "space" && !(first === hyphened && (first.level & 1) === 1)) {
+        if (first !== undefined && first.kind !== "space" && first.to > first.from && !(first === hyphened && (first.level & 1) === 1)) {
             const space: number = (first.level & 1) === 0 ? text.spacingBefore[first.from] : text.spacingAfter[first.to - 1];
             first.width -= space;
             first.origin -= space;
         }
         const last: Unit | undefined = order[order.length - 1];
-        if (last !== undefined && last.kind !== "space" && !(last === hyphened && (last.level & 1) === 0)) {
+        if (last !== undefined && last.kind !== "space" && last.to > last.from && !(last === hyphened && (last.level & 1) === 0)) {
             last.width -= (last.level & 1) === 0 ? text.spacingAfter[last.to - 1] : text.spacingBefore[last.from];
         }
     }
@@ -2875,6 +3052,10 @@ export class InlineLayout {
 
     private edge(sizes: UsedSizes, side: number): number {
         return (this.sizes.margin(sizes, side) ?? 0) + this.sizes.edges(sizes, side);
+    }
+
+    private clones(box: ElementBox): boolean {
+        return this.keyword("slice", box.style.values["box-decoration-break"]) === "clone";
     }
 
     private leadSide(rtl: boolean, parentRtl: boolean): number {

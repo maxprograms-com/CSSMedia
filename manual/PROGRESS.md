@@ -620,7 +620,7 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 
 ### CSS Fragmentation 4 (css-break-4)
 
-- [ ] box-decoration-break
+- [x] box-decoration-break
 - [x] break-after
 - [x] break-before
 - [x] break-inside
@@ -1177,11 +1177,11 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 
 ### CSS Overflow 4 (css-overflow-4)
 
-- [ ] -webkit-line-clamp
-- [ ] block-ellipsis
-- [ ] continue
-- [ ] line-clamp
-- [ ] max-lines
+- [x] -webkit-line-clamp
+- [x] block-ellipsis
+- [~] continue
+- [x] line-clamp
+- [x] max-lines
 - [ ] overflow-clip-margin
 - [ ] overflow-clip-margin-block
 - [ ] overflow-clip-margin-block-end

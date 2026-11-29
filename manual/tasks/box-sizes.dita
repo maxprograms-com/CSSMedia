@@ -179,6 +179,37 @@
                     <p>This frame is 320pt wide and 180pt high.</p>
                 </info>
             </step>
+            <step id="limit-the-lines">
+                <cmd>Limit the lines of a block</cmd>
+                <info>
+                    <p>The <codeph>line-clamp</codeph> property keeps the first lines of a block and drops the rest. The last line that is kept ends with an ellipsis, and the block is only as tall as the lines it keeps. The words that leave no room for the ellipsis move out of that line. You can give your own string after the number.</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">summary {
+    display: block;
+    line-clamp: 3;
+}
+
+teaser {
+    display: block;
+    line-clamp: 5 "… (continued on page 12)";
+}
+</pre>
+                </stepxmp>
+                <info>
+                    <p>The lines of the blocks inside the clamped block count: when the first paragraph of a <codeph>summary</codeph> has two lines, <codeph>line-clamp: 3</codeph> keeps them and the first line of the second paragraph. The lines of a block that makes its own formatting context, such as one with <codeph>display: flow-root</codeph>, do not count, and neither do those of a multi-column element. A page break inside the block drops nothing: the count goes on on the next page.</p>
+                    <p><codeph>line-clamp</codeph> sets three properties that you can also set one by one. <codeph>continue: discard</codeph> makes the block drop what comes after its first break. <codeph>max-lines</codeph> forces that break after a number of lines. <codeph>block-ellipsis</codeph> gives the string at the end of the last line, <codeph>auto</codeph> for an ellipsis, or <codeph>none</codeph>. With <codeph>continue: discard</codeph> and a height, the block drops what does not fit in its height, and the break between lines follows <codeph>orphans</codeph> and <codeph>widows</codeph>.</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">card {
+    display: block;
+    height: 120pt;
+    continue: discard;
+    block-ellipsis: "»";
+}
+</pre>
+                </stepxmp>
+            </step>
             <step id="size-with-containment">
                 <cmd>Give a size to a box that ignores its content</cmd>
                 <info>

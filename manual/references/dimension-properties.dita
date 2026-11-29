@@ -245,5 +245,51 @@
                 </tgroup>
             </table>
         </section>
+        <section id="line-limits">
+            <title>Line limits</title>
+            <!-- TODO: the continue values paginate and fragments, and ::nth-fragment(), of CSS Overflow 4 Appendix A, which act as auto -->
+            <table id="line-limits__table">
+                <tgroup cols="5">
+                    <thead conkeyref="ref-headers/head-properties"><row><entry/><entry/><entry/><entry/><entry/></row></thead>
+                    <tbody>
+                        <row>
+                            <entry><codeph>line-clamp</codeph></entry>
+                            <entry>Keeps the first lines of a block and drops the rest. A number sets <codeph>max-lines</codeph> to it, <codeph>continue</codeph> to <codeph>discard</codeph> and <codeph>block-ellipsis</codeph> to the value after it, or to <codeph>auto</codeph>. <codeph>none</codeph> sets them to <codeph>none</codeph>, <codeph>auto</codeph> and <codeph>none</codeph>.</entry>
+                            <entry><codeph>none</codeph>, or a positive integer followed by a value of <codeph>block-ellipsis</codeph></entry>
+                            <entry><codeph>none</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-overflow-4/#line-clamp" scope="external" format="html">CSS Overflow 4 §5.1</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>max-lines</codeph></entry>
+                            <entry>In a block whose <codeph>continue</codeph> is <codeph>discard</codeph>, forces a break after that many lines. The lines of the blocks inside count, but not the lines of a multi-column element or of a block that makes its own formatting context, such as one with <codeph>display: flow-root</codeph>. Without <codeph>continue: discard</codeph> it does nothing.</entry>
+                            <entry><codeph>none</codeph> or a positive integer</entry>
+                            <entry><codeph>none</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-overflow-4/#max-lines" scope="external" format="html">CSS Overflow 4 §5.2</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>continue</codeph></entry>
+                            <entry>With <codeph>discard</codeph>, the content after the first break of the block is not shown. That break comes from <codeph>max-lines</codeph>, from <codeph>break-before</codeph> set to <codeph>region</codeph> or <codeph>always</codeph> on a block inside it, or from a height or a maximum height that the content does not fit in. A multi-column element shows only the columns its height holds. A page break does not discard anything. With <codeph>auto</codeph> and <codeph>overflow</codeph>, content that does not fit overflows the block.</entry>
+                            <entry><codeph>auto</codeph>, <codeph>discard</codeph>, <codeph>-webkit-discard</codeph>, <codeph>overflow</codeph>, <codeph>paginate</codeph> or <codeph>fragments</codeph></entry>
+                            <entry><codeph>auto</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-overflow-4/#continue" scope="external" format="html">CSS Overflow 4 §5.3</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>block-ellipsis</codeph></entry>
+                            <entry>Adds a string at the end of the last line before the break where <codeph>continue: discard</codeph> drops the rest of a block. The words that leave no room for the string move out of the line. The string has the color and the font of the block, never those of <codeph>::first-line</codeph>. It is inherited, and each line takes the value of the block that holds it.</entry>
+                            <entry><codeph>none</codeph>, <codeph>auto</codeph> (an ellipsis, U+2026) or a string</entry>
+                            <entry><codeph>none</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-overflow-4/#block-ellipsis" scope="external" format="html">CSS Overflow 4 §4.2</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>-webkit-line-clamp</codeph></entry>
+                            <entry>The older form of <codeph>line-clamp</codeph>, with an ellipsis always. It sets <codeph>continue</codeph> to <codeph>-webkit-discard</codeph>, which acts only when the parent is a <codeph>-webkit-box</codeph>, a display type that CSSMedia does not have, so it has no effect.</entry>
+                            <entry><codeph>none</codeph> or a positive integer</entry>
+                            <entry><codeph>none</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-overflow-4/#webkit-line-clamp" scope="external" format="html">CSS Overflow 4 §5.1.1</xref></entry>
+                        </row>
+                    </tbody>
+                </tgroup>
+            </table>
+        </section>
     </refbody>
 </reference>

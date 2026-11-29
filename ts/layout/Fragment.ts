@@ -54,6 +54,8 @@ export interface BreakToken {
     lead?: number;
     ended?: boolean;
     positioned?: Array<PositionedCarry>;
+    lines?: number;
+    discards?: ElementBox;
 }
 
 export interface PositionedCarry {

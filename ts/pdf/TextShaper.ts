@@ -28,11 +28,14 @@ import { LanguageSystems } from "../fonts/layout/LanguageSystems.js";
 import { ScriptTags } from "../fonts/layout/ScriptTags.js";
 import type { CatalogFace, FontInstance } from "../fonts/Typeface.js";
 import type { Combination, GlyphRun, Hyphen, InlineItem, ShapedRun, TextRun, TextSequence } from "./BoxTree.js";
+import type { EmphasisStyle } from "./EmphasisMarks.js";
+import { EmphasisMarks } from "./EmphasisMarks.js";
 import type { FeatureContext, FontFeatureSet, FontFeatures, GlyphOrientation } from "./FontFeatures.js";
 import type { FontMatcher, FontRequest } from "./FontMatcher.js";
 import type { FontMetrics } from "./FontMetrics.js";
 import { FontSynthesis } from "./FontSynthesis.js";
 import { LineBreaker } from "./LineBreaker.js";
+import { ScriptRuns } from "./ScriptRuns.js";
 import { TextTransformer } from "./TextTransformer.js";
 import type { UnicodeBidi } from "./UnicodeBidi.js";
 
@@ -68,6 +71,9 @@ export class TextShaper {
     private readonly metrics: FontMetrics;
     private readonly lookup: CharacterMapLookup = new CharacterMapLookup();
     private readonly hyphens: WeakMap<Values, Map<FontInstance, Map<string, Hyphen>>> = new WeakMap<Values, Map<FontInstance, Map<string, Hyphen>>>();
+    private readonly marks: WeakMap<Values, Map<string, Hyphen>> = new WeakMap<Values, Map<string, Hyphen>>();
+    private readonly emphasis: EmphasisMarks = new EmphasisMarks();
+    private readonly scriptRuns: ScriptRuns;
     private readonly features: FontFeatures;
     private readonly bidi: UnicodeBidi;
     private readonly synthesis: FontSynthesis;
@@ -86,6 +92,7 @@ export class TextShaper {
         this.features = features;
         this.bidi = bidi;
         this.synthesis = synthesis;
+        this.scriptRuns = new ScriptRuns(bidi);
     }
 
     shape(items: ReadonlyArray<InlineItem>, starts: ReadonlyArray<number>, codepoints: ReadonlyArray<number>, runs: Array<TextRun>,
@@ -160,6 +167,74 @@ export class TextShaper {
         }
     }
 
+    emphasize(items: ReadonlyArray<InlineItem>): Array<Hyphen | undefined> | undefined {
+        // CSS Text Decoration 4 §3.1: "The marks should be drawn using the element's font settings with the addition of the ruby feature
+        // and the size scaled down 50%", so a string is shaped as the text of its element is; each line piece is the text of one item.
+        let marks: Array<Hyphen | undefined> | undefined;
+        for (const [index, item] of items.entries()) {
+            const style: EmphasisStyle | undefined = item.kind === "text" ? this.emphasis.style(item.node.style.values) : undefined;
+            if (style?.text !== undefined) {
+                marks = marks ?? new Array<Hyphen | undefined>(items.length);
+                marks[index] = this.markOf(item.node as TextSequence, style.text);
+            }
+        }
+        return marks;
+    }
+
+    private markOf(node: TextSequence, text: string): Hyphen {
+        const values: Values = node.style.values;
+        let known: Map<string, Hyphen> | undefined = this.marks.get(values);
+        if (known === undefined) {
+            known = new Map<string, Hyphen>();
+            this.marks.set(values, known);
+        }
+        const language: string = node.language ?? "";
+        let mark: Hyphen | undefined = known.get(language);
+        if (mark === undefined) {
+            mark = this.shapedMark(node, text);
+            known.set(language, mark);
+        }
+        return mark;
+    }
+
+    private shapedMark(node: TextSequence, text: string): Hyphen {
+        // CSS Fonts 4 §5.3: each grapheme cluster takes the first font of the element's family list that has its characters, as any text does.
+        // CSS Text Decoration 4 §3.1: "Marks must remain upright in vertical typographic modes", so they are drawn unrotated.
+        const values: Values = node.style.values;
+        const request: FontRequest = this.metrics.request(values);
+        const orientation: GlyphOrientation = this.emphasis.isVertical(values) ? "upright" : "horizontal";
+        const parts: Array<GlyphRun> = [];
+        let advance: number = 0;
+        let font: FontInstance | undefined;
+        let codes: Array<number> = [];
+        const flush: () => void = (): void => {
+            if (font !== undefined && codes.length > 0) {
+                const set: FontFeatureSet = this.featureSet(values, font, orientation);
+                const shape: ShapeRequest = {
+                    rtl: false, scriptTags: this.scripts.openTypeTagsOf(this.scriptRuns.resolve(codes)[0]), features: new Map<string, number>(set.tags).set("ruby", 1),
+                    joining: false, vertical: false
+                };
+                const part: GlyphRun = this.glyphRun(codes, node, font, this.metrics.usedSize(values, font) / 2, shape, set);
+                parts.push(part);
+                for (const width of part.advances) {
+                    advance += width;
+                }
+            }
+            codes = [];
+        };
+        for (const cluster of this.graphemes.segment(text)) {
+            const unit: Array<number> = Array.from(cluster.segment, (character: string) => character.codePointAt(0) as number);
+            const chosen: FontInstance = this.matcher.clusterFonts(request, unit)[0];
+            if (chosen !== font) {
+                flush();
+                font = chosen;
+            }
+            codes.push(...unit);
+        }
+        flush();
+        return { parts, advance };
+    }
+
     private hyphenOf(run: TextRun, node: TextSequence): Hyphen {
         const values: Values = node.style.values;
         let fonts: Map<FontInstance, Map<string, Hyphen>> | undefined = this.hyphens.get(values);
@@ -195,7 +270,9 @@ export class TextShaper {
         let codes: Array<number> = [];
         const flush: () => void = (): void => {
             if (font !== undefined && codes.length > 0) {
-                const part: GlyphRun = this.glyphRun(codes, run, node, font);
+                const set: FontFeatureSet = this.featureSet(values, font, this.orientationOf(run, values));
+                const shape: ShapeRequest = { rtl: (run.level & 1) === 1, scriptTags: this.scripts.openTypeTagsOf(run.script), features: set.tags, joining: false, vertical: run.upright };
+                const part: GlyphRun = this.glyphRun(codes, node, font, run.size, shape, set);
                 parts.push(part);
                 for (const width of part.advances) {
                     advance += width;
@@ -221,19 +298,15 @@ export class TextShaper {
         return { parts, advance };
     }
 
-    private glyphRun(codes: ReadonlyArray<number>, run: TextRun, node: TextSequence, font: FontInstance): GlyphRun {
-        const set: FontFeatureSet = this.featureSet(node.style.values, font, this.orientationOf(run, node.style.values));
-        const request: ShapeRequest = {
-            rtl: (run.level & 1) === 1, scriptTags: this.scripts.openTypeTagsOf(run.script), features: set.tags, joining: false, vertical: run.upright
-        };
+    private glyphRun(codes: ReadonlyArray<number>, node: TextSequence, font: FontInstance, size: number, request: ShapeRequest, set: FontFeatureSet): GlyphRun {
         const languageTags: ReadonlyArray<string> | undefined = this.languageTags(set, node.language);
         if (languageTags !== undefined) {
             request.languageTags = languageTags;
         }
         const kept: Array<GlyphInfo> = this.shaper.shape(codes, request, font).filter((info: GlyphInfo) => !(info.ignorable && !info.substituted));
-        const scale: number = run.size / font.metrics.unitsPerEm;
+        const scale: number = size / font.metrics.unitsPerEm;
         const part: GlyphRun = {
-            font, size: run.size, glyphs: new Uint16Array(kept.length), advances: new Float64Array(kept.length), xOffsets: new Float64Array(kept.length),
+            font, size, glyphs: new Uint16Array(kept.length), advances: new Float64Array(kept.length), xOffsets: new Float64Array(kept.length),
             yOffsets: new Float64Array(kept.length)
         };
         for (const [index, info] of kept.entries()) {

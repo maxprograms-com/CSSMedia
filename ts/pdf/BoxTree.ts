@@ -163,6 +163,7 @@ export interface InlineText {
     punctuationTrim: Float64Array;
     breaks: Uint8Array;
     avoidance: Uint8Array;
+    marks?: Array<Hyphen | undefined>;
 }
 
 export interface RubyBase {

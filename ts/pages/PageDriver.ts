@@ -424,7 +424,7 @@ export class PageDriver {
                 if (piece.kind !== "box") {
                     continue;
                 }
-                // §5.4: a block that splits an inline box makes a break that "must be handled as slice", so the parts of the element are one box.
+                // §5.4: box-decoration-break applies where a block splits an inline box too, so with slice the parts of the element are one box.
                 const part: ElementBox = piece.box;
                 if (!part.replaced && part.display.internal === undefined && part.display.outer !== "block" && part.display.inner === "flow"
                     && (part.element !== undefined || part.pseudoElement !== undefined) && this.slices(part)) {

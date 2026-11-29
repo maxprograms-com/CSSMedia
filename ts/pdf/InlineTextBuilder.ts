@@ -19,7 +19,7 @@
  *******************************************************************************/
 
 import type { CssValue } from "../css/values/CssValue.js";
-import type { BidiRange, BoxNode, Combination, ElementBox, InitialLetter, InlineItem, InlineSequence, InlineText, ShapedRun, TextRun, TextSequence } from "./BoxTree.js";
+import type { BidiRange, BoxNode, Combination, ElementBox, Hyphen, InitialLetter, InlineItem, InlineSequence, InlineText, ShapedRun, TextRun, TextSequence } from "./BoxTree.js";
 import { BreakOpportunities } from "./BreakOpportunities.js";
 import type { ComputedStyle } from "./ComputedStyle.js";
 import { DisplayTypes } from "./DisplayTypes.js";
@@ -252,6 +252,7 @@ export class InlineTextBuilder {
         const breaks: Uint8Array = this.opportunities.resolve(sequence, starts, codepoints, combinations);
         const avoidance: Uint8Array = this.opportunities.avoidance(sequence, starts, breaks);
         this.shaper.hyphenate(items, starts, runs, breaks);
+        const marks: Array<Hyphen | undefined> | undefined = this.shaper.emphasize(items);
         const autospace: Uint8Array = this.autospace.classes(codepoints, runs);
         const punctuation: Uint8Array = new Uint8Array(codepoints.length);
         const punctuationTrim: Float64Array = new Float64Array(codepoints.length);
@@ -265,6 +266,9 @@ export class InlineTextBuilder {
             codepoints, starts, collapsedSpaces, combinations, scripts, levels, paragraphs, runs: [], glyphs: new Uint16Array(count), clusters: new Uint32Array(count),
             advances: new Float64Array(count), spacingBefore, spacingAfter, autospace, punctuation, punctuationTrim, breaks, avoidance
         };
+        if (marks !== undefined) {
+            text.marks = marks;
+        }
         let at: number = 0;
         for (const run of runs) {
             const end: number = at + run.glyphs.length;

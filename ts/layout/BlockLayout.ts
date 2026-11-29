@@ -311,6 +311,12 @@ interface Fragmentation {
     early?: Candidate;
     restart: boolean;
     worst?: number;
+    region?: ElementBox;
+}
+
+interface Clamp {
+    box: ElementBox;
+    left: number;
 }
 
 const APPEAL_OVERFLOW: number = 0;
@@ -321,7 +327,10 @@ const PAGE_BREAKS: ReadonlySet<string> = new Set<string>(["page", "left", "right
 const COLUMN_BREAKS: ReadonlySet<string> = new Set<string>(["column", "always", "avoid-column"]);
 const MINIMUM_FRAGMENTAINER: number = 1;
 const PAGE_CONTEXT: ReadonlyArray<string> = ["page"];
+const REGION: string = "region";
+const REGION_BREAKS: ReadonlySet<string> = new Set<string>([REGION, "always"]);
 const NO_CALLS: ReadonlySet<ElementBox> = new Set<ElementBox>();
+const NO_CLAMPS: ReadonlyArray<Clamp> = [];
 
 export class BlockLayout {
 
@@ -395,6 +404,10 @@ export class BlockLayout {
     private placements: number = 0;
     private readonly carriedContexts: WeakMap<PositionedCarry, AnchorContext> = new WeakMap<PositionedCarry, AnchorContext>();
     private pageArea: readonly [number, number] = UNLIMITED;
+    private clamps: ReadonlyArray<Clamp> = NO_CLAMPS;
+    private readonly counted: WeakMap<BoxFragment, number> = new WeakMap<BoxFragment, number>();
+    private readonly regionFills: Map<ElementBox, boolean> = new Map<ElementBox, boolean>();
+    private ownRegion?: ElementBox;
 
     constructor(metrics: FontMetrics, text: InlineTextBuilder, images: ImageFormats, contents?: ContainerContents) {
         this.images = images;
@@ -1997,6 +2010,14 @@ export class BlockLayout {
             // of the fragmentainer", which holds the positioned boxes that go on there.
             return { kind: "box", box, inline: inlineOffset, block: 0, inlineSize: 0, blockSize: 0, resumed: true };
         }
+        const handed: ReadonlyArray<Clamp> = this.clamps;
+        const discards: boolean = this.discards(box);
+        if (discards && this.ownRegion !== box) {
+            const own: BoxFragment | undefined = this.regionRun(box, given, inlineSize, inlineOffset, independent, originInline, originBlock, trim, space, incoming);
+            if (own !== undefined) {
+                return own;
+            }
+        }
         const fragmenting: Fragmentation | undefined = space === undefined ? undefined : this.fragmenting;
         const sizes: UsedSizes = this.remaining(this.blockSized(box, given, inlineSize, inlineOffset, independent, originInline, originBlock, trim), incoming);
         // The contents are laid out in the box's own writing mode; in a block formatting context that it shares, a box whose
@@ -2027,6 +2048,22 @@ export class BlockLayout {
         const clone: boolean = this.keyword(box.style.values["box-decoration-break"]) === "clone";
         // A token of another box only resumes the children, as in the footnote area of a new page, which starts there itself.
         const resumed: boolean = incoming !== undefined && incoming.box === box;
+        // CSS Overflow 4 §5.2: with max-lines "a region break is forced after its Nth descendant in-flow line box", and "Only lines boxes in
+        // the same Block Formatting Context are counted", toward every limit around them; the count goes on after a break of the pages.
+        const budget: Array<Clamp> = (independent ? NO_CLAMPS : handed).map((clamp: Clamp): Clamp => ({ box: clamp.box, left: clamp.left }));
+        const limit: number | undefined = discards ? this.maxLines(box) : undefined;
+        const earlier: number = resumed ? incoming?.lines ?? 0 : 0;
+        if (limit !== undefined) {
+            budget.push({ box, left: limit - earlier });
+        }
+        let counted: number = 0;
+        const outerRegion: ElementBox | undefined = fragmenting?.region;
+        if (discards) {
+            this.regionFills.set(box, sizes.blockSize !== undefined);
+            if (fragmenting !== undefined) {
+                fragmenting.region = box;
+            }
+        }
         // CSS Align 3 §5.1.1: a box that breaks has its content aligned as it is when unbroken, and the gap before the content goes on
         // across the breaks as progress (CSS Fragmentation 4 §5.3), so the offset comes from a layout without breaks and is kept in the token.
         const aligning: boolean = this.alignsContent(box);
@@ -2122,6 +2159,12 @@ export class BlockLayout {
                 break;
             }
             const node: BoxNode = nodes[index];
+            const spent: Clamp | undefined = incoming !== undefined && incoming.child === index ? undefined : this.spent(budget);
+            if (spent !== undefined && node.kind === "box" && (this.isBlockLevel(node) || this.isPlacedAlone(nodes, index))) {
+                // §5.2: the limit was reached at the end of the last line box, so the region break comes before the content that follows.
+                token = this.regionToken(box, index, sequence, undefined, spent.box);
+                break;
+            }
             if (this.isBlockLevel(node) && this.snapped.has(node) && this.snapApart(node) && (incoming === undefined || incoming.child !== index)) {
                 // CSS Page Floats 3 §3.2: a box that snaps to an edge floats there, and leaves its float anchor where it stood in the flow.
                 children.push(this.emptyPlace(this.snapMarker(node), offset + (empty && adjoinsStart ? 0 : pending[0] + pending[1])));
@@ -2139,8 +2182,9 @@ export class BlockLayout {
                         // CSS Fragmentation 4 §4.3: a forced break puts what follows into the next fragmentainer, and at the top of
                         // one it is already there; §4.4: an unforced break here is a class A break point.
                         const point: readonly [number, string | undefined] = this.betweenBoxes(previous, node, fragmenting);
-                        if ((point[1] !== undefined && filled) || this.reachesEarly(fragmenting, undefined)) {
-                            token = this.token(box, index, sequence, undefined, undefined, point[1]);
+                        // A region break ends the content of its region container, whatever the pages around it hold.
+                        if ((point[1] !== undefined && (filled || point[1] === REGION)) || this.reachesEarly(fragmenting, undefined)) {
+                            token = this.forcedToken(box, index, sequence, point[1], fragmenting);
                             break;
                         }
                         local = filled ? this.record(fragmenting, point[0], undefined) : undefined;
@@ -2156,6 +2200,7 @@ export class BlockLayout {
                 }
                 index++;
                 const mark: Snapshot = this.snapshot(children);
+                this.clamps = budget;
                 const child: BoxFragment = this.child(node, inlineSize, shiftInline, shiftBlock, offset, pending, empty && adjoinsStart, sizes.blockSize, startTrim, through,
                     fragmenting === undefined || this.isMonolithic(node) ? undefined : room, resuming, fragmenting !== undefined && !filled && this.truncates(node, fragmenting));
                 if (fragmenting !== undefined && fragmenting.restart) {
@@ -2179,6 +2224,11 @@ export class BlockLayout {
                     fragmenting.filled = true;
                 }
                 children.push(child);
+                const childLines: number = this.counted.get(child) ?? 0;
+                counted += childLines;
+                for (const clamp of budget) {
+                    clamp.left -= childLines;
+                }
                 const above: Margins = this.beforeBorder(node, child, pending);
                 pending = this.merged(pending, child.marginBefore ?? NO_MARGIN);
                 const collapsed: number = offset + (empty && adjoinsStart ? 0 : pending[0] + pending[1]);
@@ -2229,8 +2279,8 @@ export class BlockLayout {
                 if (fragmenting !== undefined && previous !== undefined) {
                     fragmenting.path[fragmenting.path.length - 1][1] = index;
                     const point: readonly [number, string | undefined] = this.betweenBoxes(previous, outside, fragmenting);
-                    if ((point[1] !== undefined && fragmenting.filled) || this.reachesEarly(fragmenting, undefined)) {
-                        token = this.token(box, index, sequence, undefined, undefined, point[1]);
+                    if ((point[1] !== undefined && (fragmenting.filled || point[1] === REGION)) || this.reachesEarly(fragmenting, undefined)) {
+                        token = this.forcedToken(box, index, sequence, point[1], fragmenting);
                         break;
                     }
                     if (fragmenting.filled) {
@@ -2278,7 +2328,9 @@ export class BlockLayout {
                 index++;
             }
             const run: InlineSequence | undefined = box.inline?.[sequence++];
-            const marks: Array<Snapshot> | undefined = fragmenting === undefined ? undefined : [];
+            const marks: Array<Snapshot> | undefined = fragmenting === undefined && budget.length === 0 ? undefined : [];
+            const exhausted: Clamp | undefined = resume === undefined ? this.spent(budget) : undefined;
+            const runStart: Snapshot | undefined = exhausted === undefined ? undefined : this.snapshot(children);
             const early: Candidate | undefined = fragmenting?.early;
             let cut: readonly [number, number] | undefined;
             if (fragmenting !== undefined && early?.line !== undefined) {
@@ -2290,6 +2342,13 @@ export class BlockLayout {
             const lines: Array<LineFragment> | undefined = run === undefined ? undefined
                 : this.inline.layout(run, inlineSize, shiftInline, shiftBlock, offset + (empty && adjoinsStart ? 0 : pending[0] + pending[1]), children, sizes.blockSize, resume, marks,
                     cut);
+            if (exhausted !== undefined && runStart !== undefined && (lines !== undefined || children.length > runStart[0])) {
+                // §5.2: the limit was reached at the end of the last line box, so the content of this run starts after the region break; a run
+                // of collapsed white space makes no line box and nothing to break before.
+                this.restore(children, runStart);
+                token = this.regionToken(box, start, sequence - 1, undefined, exhausted.box);
+                break;
+            }
             if (lines === undefined) {
                 continue;
             }
@@ -2301,6 +2360,14 @@ export class BlockLayout {
                 before = this.merged(before, pending);
             } else {
                 offset += pending[0] + pending[1];
+            }
+            const allowed: number = this.allowed(budget);
+            if (lines.length > allowed && marks !== undefined) {
+                // §5.2: the region break after the last line that the limit allows; "The widows, orphans, and break-inside properties do not
+                // affect the position of the forced region break", and the lines after it are not rendered (§5.3). The outermost limit owns it.
+                this.restore(children, marks[allowed]);
+                token = this.regionToken(box, start, sequence - 1, lines[allowed].start, (budget.find((clamp: Clamp) => clamp.left === allowed) as Clamp).box);
+                lines.length = allowed;
             }
             if (fragmenting !== undefined && marks !== undefined) {
                 fragmenting.path[fragmenting.path.length - 1][1] = start;
@@ -2338,9 +2405,19 @@ export class BlockLayout {
             offset = last.block + last.blockSize;
             pending = NO_MARGIN;
             empty = false;
+            counted += lines.length;
+            for (const clamp of budget) {
+                clamp.left -= lines.length;
+            }
             if (token !== undefined) {
                 break;
             }
+        }
+        if (this.ownsBreak(box, token, discards)) {
+            // §5.3: "Content after the first region break is not rendered", so the box ends with what comes before its own region break;
+            // §4.2: the block overflow ellipsis goes into the last line box before it.
+            this.overflowEllipsis(children);
+            token = undefined;
         }
         let markerSize: number = 0;
         for (let index: number = 0; !resumed && nodes !== undefined && index < nodes.length; index++) {
@@ -2392,15 +2469,25 @@ export class BlockLayout {
         if (independent && fragmenting !== undefined && !fragmenting.restart && this.floatTokens.length > 0) {
             token = token ?? this.token(box, nodes === undefined ? 0 : nodes.length, sequence, undefined, undefined, undefined);
             token.parallel = this.floatTokens;
+            if (this.ownsBreak(box, token, discards)) {
+                // The floats that go on past the end of the box's own fragmentation context are after its region break.
+                this.overflowEllipsis(children);
+                token = undefined;
+            }
         }
+        // §5.3: "its content box extends to fill any remaining fragmentainer extent"; a region container whose block size is not definite is
+        // as tall as the content before its region break, so a box that this break cuts ends there.
+        const fills: boolean = token === undefined || !this.regionBreak(token) || this.fillsRegion(token);
         if (token !== undefined) {
-            // §5.3: "its content box extends to fill any remaining fragmentainer extent", and §5.2: the margins adjoining an
-            // unforced break are truncated; with slice the block-end border and padding come on the last fragment only.
+            // §5.2: the margins adjoining an unforced break are truncated; with slice the block-end border and padding come on the last fragment only.
             token.consumed = (incoming?.consumed ?? 0) + room;
             if (aligned !== 0) {
                 token.lead = aligned;
             }
-            offset = room;
+            if (limit !== undefined) {
+                token.lines = earlier + counted;
+            }
+            offset = fills ? room : offset;
             pending = NO_MARGIN;
             after = NO_MARGIN;
             endEdge = clone ? endEdge : 0;
@@ -2438,7 +2525,7 @@ export class BlockLayout {
                 this.floats = outer;
             }
         }
-        const blockSize: number = token !== undefined ? Math.max(0, room)
+        const blockSize: number = token !== undefined ? Math.max(0, fills ? room : content)
             : containedBlock ?? this.clamped(sizes.blockSize ?? this.sizes.adjusted(sizes, BoxSizes.PREFERRED_BLOCK, content), sizes.minBlockSize, sizes.maxBlockSize);
         // CSS Align 3 §5.1.1 and §5.1.2: the content as a unit, or the lines of columns and the spanners, are aligned in the content box;
         // in a fragmentation context the content was laid out after the gap that the alignment leaves.
@@ -2535,7 +2622,21 @@ export class BlockLayout {
         if (fragmenting !== undefined) {
             fragmenting.path.pop();
             fragmenting.avoid -= avoiding ? 1 : 0;
+            if (discards) {
+                if (outerRegion === undefined) {
+                    delete fragmenting.region;
+                } else {
+                    fragmenting.region = outerRegion;
+                }
+            }
         }
+        if (discards) {
+            this.regionFills.delete(box);
+        }
+        if (!independent) {
+            this.counted.set(fragment, counted);
+        }
+        this.clamps = handed;
         this.end = outerEnd;
         this.floatTokens = outerTokens;
         this.pushedFloat = outerPushed;
@@ -2545,6 +2646,158 @@ export class BlockLayout {
         this.limit = outerLimit;
         this.port = outerPort;
         return fragment;
+    }
+
+    private regionRun(box: ElementBox, given: UsedSizes, inlineSize: number, inlineOffset: number, independent: boolean, originInline: number, originBlock: number,
+        trim: TextEdges | undefined, space: number | undefined, incoming: BreakToken | undefined): BoxFragment | undefined {
+        // CSS Overflow 4 §5.3: with discard "The box becomes a fragmentation container that captures region breaks", so the break that its size
+        // forces falls among the break points of its own content, laid out in a fragmentation context of the box. That context holds the box when
+        // what is left of it fits in the fragmentainer around, or when there is none; otherwise the box breaks there first and goes on in the next.
+        const outer: Fragmentation | undefined = space === undefined ? undefined : this.fragmenting;
+        const sizes: UsedSizes = this.remaining(this.blockSized(box, given, inlineSize, inlineOffset, independent, originInline, originBlock, trim), incoming);
+        const extent: number = sizes.blockSize !== undefined ? this.clamped(sizes.blockSize, sizes.minBlockSize, sizes.maxBlockSize)
+            : (sizes.maxBlockSize === undefined ? Number.POSITIVE_INFINITY : Math.max(sizes.maxBlockSize, sizes.minBlockSize ?? 0));
+        const resumed: boolean = incoming !== undefined && incoming.box === box;
+        const clone: boolean = this.keyword(box.style.values["box-decoration-break"]) === "clone";
+        const edges: number = (resumed && !clone ? 0 : this.sizes.edges(sizes, BoxSizes.BLOCK_START)) + (clone ? this.sizes.edges(sizes, BoxSizes.BLOCK_END) : 0);
+        if (outer !== undefined && space !== undefined && extent + edges > space + TOLERANCE) {
+            return undefined;
+        }
+        const outerOwn: ElementBox | undefined = this.ownRegion;
+        const appeal: number = this.flowAppeal;
+        const state: Fragmentation | undefined = this.pageState;
+        const floats: Floats | undefined = this.floats;
+        const starts: number = floats === undefined ? 0 : floats.starts.length;
+        const ends: number = floats === undefined ? 0 : floats.ends.length;
+        const tokens: number = this.floatTokens.length;
+        const held: number = this.pending === undefined ? 0 : this.pending.size;
+        this.ownRegion = box;
+        let laid: BoxFragment;
+        try {
+            laid = this.fragmented([...(outer?.kinds ?? []), REGION], extent, inlineSize, resumed ? incoming : undefined,
+                (): BoxFragment => this.blockFlow(box, given, inlineSize, inlineOffset, independent, originInline, originBlock, trim, extent + edges, incoming));
+        } finally {
+            if (outerOwn === undefined) {
+                delete this.ownRegion;
+            } else {
+                this.ownRegion = outerOwn;
+            }
+            this.flowAppeal = appeal;
+            if (state === undefined) {
+                delete this.pageState;
+            } else {
+                this.pageState = state;
+            }
+        }
+        if (outer === undefined || laid.token === undefined || this.regionBreak(laid.token)) {
+            return laid;
+        }
+        // A forced page or column break inside goes to the fragmentainer around, so the box is laid out in it, as a box without its own context is.
+        if (floats === undefined) {
+            delete this.floats;
+        } else {
+            this.truncate(floats, starts, ends);
+        }
+        this.floatTokens.length = Math.min(this.floatTokens.length, tokens);
+        this.pushedFloat = this.floatTokens.some((token: BreakToken) => token.pushed === true);
+        this.dropPlaceholders(held);
+        return undefined;
+    }
+
+    private discards(box: ElementBox): boolean {
+        // CSS Overflow 4 §5.3: continue applies to "block containers and multicol containers"; -webkit-discard "only takes effect if the computed
+        // value of the display property on the parent is -webkit-box or -webkit-inline-box", and the display grammar has neither.
+        return !box.replaced && this.displays.isBlockContainer(box.display) && this.keyword(box.style.values["continue"]) === "discard";
+    }
+
+    private maxLines(box: ElementBox): number | undefined {
+        // §5.2: max-lines applies to "block containers which are also fragmentation containers that capture region breaks".
+        const value: CssValue | undefined = box.style.values["max-lines"];
+        return value !== undefined && value.kind === "number" ? value.value : undefined;
+    }
+
+    private spent(budget: ReadonlyArray<Clamp>): Clamp | undefined {
+        return budget.find((clamp: Clamp) => clamp.left <= 0);
+    }
+
+    private allowed(budget: ReadonlyArray<Clamp>): number {
+        let least: number = Number.POSITIVE_INFINITY;
+        for (const clamp of budget) {
+            least = Math.min(least, clamp.left);
+        }
+        return least;
+    }
+
+    private regionToken(box: ElementBox, child: number, sequence: number, line: number | undefined, owner: ElementBox): BreakToken {
+        const token: BreakToken = this.token(box, child, sequence, line, undefined, REGION);
+        token.discards = owner;
+        return token;
+    }
+
+    private forcedToken(box: ElementBox, child: number, sequence: number, forced: string | undefined, fragmenting: Fragmentation): BreakToken {
+        // CSS Fragmentation 4 §3.1: a region break is a break of the nearest region container, whose content it ends.
+        const owner: ElementBox | undefined = forced === REGION ? fragmenting.region ?? this.ownRegion : undefined;
+        return owner === undefined ? this.token(box, child, sequence, undefined, undefined, forced) : this.regionToken(box, child, sequence, undefined, owner);
+    }
+
+    private ownsBreak(box: ElementBox, token: BreakToken | undefined, discards: boolean): boolean {
+        // A break that a limit of lines forces belongs to the region container of that limit; another forced region break belongs to the nearest
+        // one, and in the box's own fragmentation context an unforced break is a region break too.
+        if (!discards || token === undefined) {
+            return false;
+        }
+        let forced: string | undefined;
+        for (let level: BreakToken | undefined = token; level !== undefined; level = level.inner) {
+            if (level.discards !== undefined) {
+                return level.discards === box;
+            }
+            forced = level.forced ?? forced;
+        }
+        return forced === REGION || (forced === undefined && this.ownRegion === box);
+    }
+
+    private regionBreak(token: BreakToken | undefined): boolean {
+        // CSS Overflow 4 §5.3: a box that a region break cuts has no fragment after it, since the content after the break is not rendered.
+        if (token === undefined) {
+            return false;
+        }
+        let forced: string | undefined;
+        for (let level: BreakToken | undefined = token; level !== undefined; level = level.inner) {
+            if (level.discards !== undefined) {
+                return true;
+            }
+            forced = level.forced ?? forced;
+        }
+        const kinds: ReadonlyArray<string> | undefined = this.fragmenting?.kinds;
+        return forced === REGION || (forced === undefined && kinds !== undefined && kinds[kinds.length - 1] === REGION);
+    }
+
+    private fillsRegion(token: BreakToken): boolean {
+        for (let level: BreakToken | undefined = token; level !== undefined; level = level.inner) {
+            if (level.discards !== undefined) {
+                return this.regionFills.get(level.discards) === true;
+            }
+        }
+        return true;
+    }
+
+    private overflowEllipsis(children: ReadonlyArray<BoxFragment | LineFragment>): void {
+        // CSS Overflow 4 §4.2: the ellipsis goes into "the last line box before a (forced or unforced) region break", and "If the box contains no line
+        // box immediately preceding a region break, then this property has no effect"; the lines of an independent formatting context are not its own.
+        for (let index: number = children.length - 1; index >= 0; index--) {
+            const child: BoxFragment | LineFragment = children[index];
+            if (child.kind === "line") {
+                this.inline.ellipsize(child);
+                return;
+            }
+            if (child.box.placement !== "in-flow") {
+                continue;
+            }
+            if (!this.isIndependent(child.box)) {
+                this.overflowEllipsis(child.children ?? []);
+            }
+            return;
+        }
     }
 
     private columnsOf(box: ElementBox, inlineSize: number): Columns | undefined {
@@ -2754,7 +3007,8 @@ export class BlockLayout {
         incoming?: BreakToken): ColumnSet {
         // CSS Multicol 1 §7: the columns have the definite height, or with an automatic one the least in which the content fits them
         // (balance, found by trying), or what the fragmentainer around has left (column-fill: auto).
-        const kinds: ReadonlyArray<string> = [...(this.fragmenting?.kinds ?? []), "column"];
+        const region: ReadonlyArray<string> = this.fragmenting?.region === undefined || this.fragmenting.kinds.includes(REGION) ? [] : [REGION];
+        const kinds: ReadonlyArray<string> = [...(this.fragmenting?.kinds ?? []), ...region, "column"];
         const lay: (height: number, endless: boolean) => ColumnSet = (height: number, endless: boolean): ColumnSet => {
             // A column float whose float-defer puts it in an earlier column than its anchor is found as the columns are laid out, so they are
             // laid out again with it placed first.
@@ -3283,8 +3537,10 @@ export class BlockLayout {
         // of the later one forces the break, with all its types honored and the latest page side winning.
         let forced: string | undefined;
         let avoided: boolean = false;
+        // CSS Overflow 4 §5.3: a box with continue: discard is a fragmentation container inside the pages, the immediately-containing one of its content.
+        const kinds: ReadonlyArray<string> = fragmenting.region === undefined || fragmenting.kinds.includes(REGION) ? fragmenting.kinds : [...fragmenting.kinds, REGION];
         for (const value of values) {
-            const type: string | undefined = this.forcedType(value, fragmenting.kinds);
+            const type: string | undefined = this.forcedType(value, kinds);
             if (type !== undefined && PAGE_BREAKS.has(type)) {
                 forced = forced !== undefined && PAGE_BREAKS.has(forced) && type === "page" ? forced : type;
             } else if (type !== undefined && forced === undefined) {
@@ -3302,14 +3558,17 @@ export class BlockLayout {
         const values: Array<string> = [];
         let current: ElementBox | undefined = box;
         let columns: boolean = false;
+        let regions: boolean = false;
         while (current !== undefined) {
             // "This propagation stops before it breaks through the nearest matching fragmentation context": a column break stays in the
-            // multi-column container it is in, and always is a break of that container's columns (§3.1); a page break goes on.
+            // multi-column container it is in, and always is a break of that container's columns (§3.1), as a region break stays in the
+            // region container; a page break goes on.
             const keyword: string = this.keyword(current.style.values[property]);
-            if (keyword !== "none" && keyword !== "auto" && !(columns && COLUMN_BREAKS.has(keyword))) {
+            if (keyword !== "none" && keyword !== "auto" && !(columns && COLUMN_BREAKS.has(keyword)) && !(regions && REGION_BREAKS.has(keyword))) {
                 values.push(keyword);
             }
             columns = columns || this.isMulticol(current);
+            regions = regions || this.discards(current);
             current = this.propagates(current) ? this.edgeChild(current, first) : undefined;
         }
         return first ? values : values.reverse();
@@ -3357,6 +3616,8 @@ export class BlockLayout {
                 return kinds[0];
             case "column":
                 return kinds.includes("column") ? value : undefined;
+            case REGION:
+                return kinds.includes(REGION) ? value : undefined;
             default:
                 return PAGE_BREAKS.has(value) && kinds.includes("page") ? value : undefined;
         }
@@ -3997,7 +4258,7 @@ export class BlockLayout {
                 this.gatherWaiting(fragment.children, base, frame, this.fixedContainer(holder.box), holder.chain, part, [this.originOf(box)], element);
             }
         }
-        if (fragment.token !== undefined && breaks) {
+        if (fragment.token !== undefined && breaks && !this.regionBreak(fragment.token)) {
             this.inlineChains.set(box, inline);
             return;
         }
@@ -4230,7 +4491,7 @@ export class BlockLayout {
         if (fragment.children !== undefined) {
             this.gatherWaiting(fragment.children, base, this.sizes.frame(box.style), all, chain, part, [this.originOf(box)]);
         }
-        if (fragment.token !== undefined) {
+        if (fragment.token !== undefined && !this.regionBreak(fragment.token)) {
             this.chains.set(box, chain);
             return;
         }
