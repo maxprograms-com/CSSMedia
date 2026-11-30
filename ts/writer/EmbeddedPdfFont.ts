@@ -90,9 +90,8 @@ export class EmbeddedPdfFont extends PdfFont {
     }
 
     private codeOf(glyph: number, text: string): number {
-        // A glyph that more than one character uses, such as the space for the no-break space, has a code for each text, since a
-        // ToUnicode CMap gives one text to a code. The codes are given in the order of use, because a font such as Noto Sans CJK
-        // has a glyph for every CID, so the CIDs themselves leave no code free for another text.
+        // A glyph several characters use, such as the space for the no-break space, has a code per text, as a ToUnicode CMap maps a code to one
+        // text; codes go in order of use, since a font such as Noto Sans CJK has a glyph for every CID and leaves no CID free.
         const first: number | undefined = this.firsts.get(glyph);
         if (first === undefined) {
             const created: number = this.allocate(glyph, text);

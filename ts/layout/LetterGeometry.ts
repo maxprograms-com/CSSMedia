@@ -78,9 +78,8 @@ export class LetterGeometry extends PathGeometry {
     }
 
     private lineRelative(run: TextRun, pen: number, offsetX: number, offsetY: number, x: number, y: number, central: (run: TextRun) => number): Point {
-        // A point of a glyph in font units, as its place along the line and its distance under the alphabetic baseline. CSS Writing
-        // Modes 4 §4.2 and §5.1: an upright glyph goes down the line from the pen by offsets that hold its vertical origin, on the
-        // central baseline, which lies over the alphabetic one; a sideways or horizontal glyph runs along the line from its origin.
+        // CSS Writing Modes 4 §4.2 and §5.1: an upright glyph goes down the line from the pen by offsets that hold its vertical origin, on the
+        // central baseline over the alphabetic one; a sideways or horizontal glyph runs along the line from its origin.
         const scale: number = run.size / run.font.metrics.unitsPerEm;
         if (!run.upright) {
             return [pen + offsetX + x * scale, -(y * scale + offsetY)];
@@ -89,9 +88,8 @@ export class LetterGeometry extends PathGeometry {
     }
 
     reach(edges: ReadonlyArray<number>, margin: number, top: number, bottom: number): number {
-        // The right-most point of the outline grown by shape-margin, all points within that distance of it, beside the band from top to
-        // bottom: inside the band an edge reaches farthest at an end of its part there; above or below it, where the margin's circle
-        // reaches into the band, the sum of the edge and the circle is largest at a known point or at an end.
+        // Inside the band an edge of the outline grown by shape-margin reaches farthest at an end of its part there; above or below it, where the
+        // margin's circle reaches into the band, the edge plus the circle is largest at a known point or at an end.
         let right: number = Number.NEGATIVE_INFINITY;
         for (let index: number = 0; index < edges.length; index += 4) {
             const x0: number = edges[index];

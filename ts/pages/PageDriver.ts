@@ -768,9 +768,8 @@ export class PageDriver {
         this.whole = [inline, extent];
         // CSS Fragmentation 4 §3.1: recto is the second page of a spread, so a spread break follows it.
         layout.endsSpread = canvas.context.side === this.setup.recto;
-        // CSS Page Floats 3 §8: the page floats are placed one at a time in document order, those that wait for this page first; each
-        // takes its float reference, the page area, from the content, and goes to the next page if it does not fit, or if its own
-        // anchor or that of a float before it would leave the page.
+        // CSS Page Floats 3 §8: page floats are placed one at a time in document order, waiting ones first, each against the page area; one goes
+        // to the next page if it does not fit, or if its anchor or that of a float before it would leave the page.
         let placed: Array<StackedFloat> = this.dueFloats(position, inline, extent, frame);
         let laid: Laid = this.inArea(root, canvas, ended, placed, token, end);
         const own: Array<ElementBox> = [];

@@ -63,9 +63,8 @@ export class RubyLayout {
     private readonly glyphed: WeakMap<InlineText, Uint8Array> = new WeakMap<InlineText, Uint8Array>();
 
     fit(text: InlineText, segment: RubySegment, first: number, last: number, edge: readonly [number, number]): RubyFit {
-        // CSS Ruby 1 §3.1.1: each ruby column is as wide as its widest content, and the content of the narrower boxes is spread over
-        // it. §3.4: "After line-breaking, each fragment is laid out independently", so this is made for the bases that are on one
-        // line, with the annotations that are paired with them only.
+        // CSS Ruby 1 §3.1.1: a column is as wide as its widest content, the narrower spread over it; §3.4: "After line-breaking, each fragment
+        // is laid out independently", so only the bases on one line and their own annotations take part.
         const widths: Float64Array = this.widthsOf(text);
         const columns: Array<number> = [];
         for (let index: number = first; index <= last; index++) {
@@ -190,9 +189,8 @@ export class RubyLayout {
 
     private overhang(text: InlineText, widths: Float64Array, segment: RubySegment, columns: ReadonlyArray<number>, first: number, entry: Entry,
         edge: readonly [number, number]): void {
-        // §5.1: with ruby-overhang: auto an annotation longer than its bases "may partially overlap adjacent boxes", as far as the UA
-        // decides: here over the kana beside the ruby on the line that are no base of another one, by at most half the annotation's
-        // font size.
+        // §5.1: with ruby-overhang: auto a longer annotation "may partially overlap adjacent boxes" as far as the UA decides: here kana beside
+        // the ruby on the line that are no base of another one, by at most half the annotation's font size.
         if (this.keyword(entry.container.style.values["ruby-overhang"]) === "none") {
             return;
         }

@@ -35,6 +35,7 @@ import type { PageCanvas, Rectangle } from "../pdf/PageCanvas.js";
 import { SvgGeometry } from "../svg/SvgGeometry.js";
 import type { Matrix4, SvgPath } from "../svg/SvgGeometry.js";
 import type { PdfDocument } from "../writer/PdfDocument.js";
+import { PdfSyntax } from "../writer/PdfSyntax.js";
 import type { ImageResource, PageRectangle, PdfPage } from "../writer/PdfPage.js";
 import type { BackgroundPlace } from "./BackgroundPainter.js";
 import { BackgroundPainter } from "./BackgroundPainter.js";
@@ -132,6 +133,7 @@ const HIDDEN: ReadonlySet<string> = new Set<string>(["hidden", "collapse", "forc
 const UNPAINTED: ReadonlyArray<string> = ["filter", "backdrop-filter", "mask-image", "mask-border-source", "box-shadow-offset", "outline-style", "border-image-source"];
 const REGION_FLATNESS: number = 0.05;
 const PIECE_TOLERANCE: number = 0.001;
+const AREA_TOLERANCE: number = Math.pow(10, -PdfSyntax.DECIMALS);
 const CELL_FLOOR: number = 0.25;
 const CELL_ERROR: number = 0.05;
 const CELL_OVERLAP: number = 0.5;
@@ -661,7 +663,7 @@ export class PagePainter {
             // §6.1: "An empty clipping path will completely clip away the element", which a PDF clip cannot do, as a path of no area still holds
             // pixels (ISO 32000-2 §10.7.4); the box's own transform is in force, so its destinations are placed without it.
             const bounds: Box | undefined = shape === null ? undefined : this.geometry.bounds(shape[0], PathGeometry.IDENTITY);
-            if (shape === null || bounds === undefined || bounds[2] <= 0 || bounds[3] <= 0) {
+            if (shape === null || bounds === undefined || bounds[2] <= 0 || bounds[3] <= 0 || !this.inRegion(bounds, [[shape]], true)) {
                 this.veiledMarks(fragment, entry.transform, entry.frame, undefined, false);
                 return;
             }
@@ -1391,8 +1393,8 @@ export class PagePainter {
     }
 
     private inRegion(ink: Box, region: ReadonlyArray<ReadonlyArray<readonly [SvgPath, boolean]>>, solid: boolean): boolean {
-        // The meeting of the ink and a part, the intersection of its outlines by their fill rules (CSS Masking 1 §6.2), is a union of faces of the
-        // arrangement of their edges, each bordered by a piece of an edge between two crossings, so it has area when a face beside a piece is in all.
+        // CSS Masking 1 §6.2: the meeting of the ink and a part is a union of faces of the arrangement of their edges, so it has area when a face beside
+        // a piece of an edge is in all; a face is sampled one step of the PDF writer's precision away, since a thinner sliver is written with no area.
         const [x, y, width, height]: Box = ink;
         const frame: Array<number> = [x, y, x + width, y, x + width, y, x + width, y + height, x + width, y + height, x, y + height, x, y + height, x, y];
         for (const part of region) {
@@ -1426,10 +1428,10 @@ export class PagePainter {
                         continue;
                     }
                     for (const side of [1, -1]) {
-                        const dx: number = -(y1 - y0) / length * side;
-                        const dy: number = (x1 - x0) / length * side;
-                        if (PagePainter.besides(frame, false, mx, my, dx, dy)
-                            && outlines.every((outline: readonly [Array<number>, boolean]) => PagePainter.besides(outline[0], outline[1], mx, my, dx, dy))) {
+                        const px: number = mx - (y1 - y0) / length * side * AREA_TOLERANCE;
+                        const py: number = my + (x1 - x0) / length * side * AREA_TOLERANCE;
+                        if (PagePainter.closure(frame, false, px, py)
+                            && outlines.every((outline: readonly [Array<number>, boolean]) => PagePainter.closure(outline[0], outline[1], px, py))) {
                             return true;
                         }
                     }

@@ -85,10 +85,8 @@ export class FloatStack {
     }
 
     target(value: CssValue | undefined, at: number, last: number): number {
-        // CSS Page Floats 3 §5.1, with fragmentation containers counted from 1: a positive float-defer counts on from the container of the
-        // anchor and stops at the last one, a negative one counts back from the last, and last is the last; "If the value of the float-defer
-        // property would cause the initial float reference to be an inexistent fragmentation container, the property is interpreted as if it
-        // were zero."
+        // CSS Page Floats 3 §5.1, containers counted from 1: a positive float-defer counts on from the anchor's container up to the last, a negative
+        // one back from the last; one that would make the reference "an inexistent fragmentation container" is "interpreted as if it were zero".
         const final: number = Math.max(at, last);
         if (value !== undefined && value.kind === "ident") {
             return value.lower === "last" ? final : at;
@@ -104,9 +102,8 @@ export class FloatStack {
     }
 
     arrange(floats: ReadonlyArray<StackedFloat>, inlineSize: number, blockSize: number): FloatArea {
-        // §8.2: page floats are stacked "in the order of their placement", without overlapping, and "it is assumed that the page floats in
-        // the block directions fill the entire line size of the float reference and page floats in the inline direction fill the entire
-        // block size"; each keeps "a distance N" from the edge or the last float of its value, N being its float-offset.
+        // §8.2: page floats stack "in the order of their placement" without overlapping, block-direction ones across the whole line size and inline
+        // ones down the whole block size; each keeps "a distance N" from the edge or the float before it, N being its float-offset.
         const low: [number, number] = [0, 0];
         const high: [number, number] = [inlineSize, blockSize];
         let closed: number = 0;

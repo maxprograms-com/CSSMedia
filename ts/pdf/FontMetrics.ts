@@ -228,9 +228,8 @@ export class FontMetrics {
                 units = (metrics.xHeight !== undefined && metrics.xHeight > 0 ? metrics.xHeight : metrics.unitsPerEm / 2) / 2;
                 break;
             case "central":
-                // CSS Inline 3 A.2: the central baseline is halfway between the ideographic ones, which "are typically 1em
-                // apart". Writing Modes 4 §4.2: without them it is "halfway between the ascender (over) and descender (under)
-                // edges of the em box", whose edges Inline 3 A.1 gets by scaling the ascent and descent to add up to 1em.
+                // CSS Inline 3 A.2: central is halfway between the ideographic baselines, "typically 1em apart"; without them Writing Modes 4
+                // §4.2 puts it halfway between the em box edges, which Inline 3 A.1 gets by scaling ascent and descent to add up to 1em.
                 if (under !== undefined) {
                     units = over !== undefined ? (over + under) / 2 : under + metrics.unitsPerEm / 2;
                 } else if (over !== undefined) {

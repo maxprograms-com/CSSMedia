@@ -239,9 +239,8 @@ export class InitialLetters {
     }
 
     private scale(letter: InitialLetter, container: Values, values: Values): number {
-        // §7.5.3: the font size is the one that makes the letter's alignment points span (size - 1) line heights of the containing
-        // block plus the span of the surrounding text's points; "no layout is required in this calculation".
-        // With border-box the border edges are the points, so the content inside them is what the font fills.
+        // §7.5.3: the font size makes the letter's points span (size - 1) line heights plus the span of the text's points, "no layout is required
+        // in this calculation"; with border-box the border edges are the points, so the font fills the content inside them.
         const edges: number = letter.letterOver === InitialLetters.BORDER_BOX ? this.blockEdges(values, container) : 0;
         const target: number = this.span(letter, container) - edges;
         const span: number = this.letterPoint(letter.letterOver, values, true) - this.letterPoint(letter.letterUnder, values, false);

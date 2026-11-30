@@ -641,9 +641,8 @@ export class TextPainter {
             // §2.8.1: under and left have their zero position at the text-under edge, the lowest one of the considered text.
             return Math.max(...spans.map((span: Span) => span.baseline + this.metrics.fontContent(span.run.font, span.run.size, span.run.upright)[1])) + (given ?? 0);
         }
-        // §2.5: "the ideal offset (from the alphabetic baseline) of each run of considered text, averaging those, and then
-        // using the lowest alphabetic baseline to actually position the line".
-        // A run is text of one font at one size: the shaping runs that a change of script splits it into count once.
+        // §2.5: "the ideal offset (from the alphabetic baseline) of each run of considered text, averaging those, and then using the lowest
+        // alphabetic baseline to actually position the line"; a run is one font at one size, however many shaping runs a script change makes.
         const ideals: Array<number> = [];
         let previous: Span | undefined;
         for (const span of spans) {

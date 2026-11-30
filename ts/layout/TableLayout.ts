@@ -320,9 +320,8 @@ export class TableLayout {
                 }
             }
         }
-        // §6.1, "Expected rendering of table containing a tall row fragmented across two pages": the cells are open at the break and
-        // the table border closes each fragment, so the line there is the table's block-end edge, and a continued row with no
-        // header above it starts with the table's block-start edge.
+        // §6.1, "Expected rendering of table containing a tall row fragmented across two pages": cells are open at the break and the table border
+        // closes each fragment, so the line there is the table's block-end edge, and a continued row with no header above starts with its block-start.
         const cut: BoxFragment | undefined = rows.find((row: BoxFragment) => row.token !== undefined);
         for (const [row, side] of collapse ? [[cut, BoxSizes.BLOCK_END], [above === undefined ? continued : undefined, BoxSizes.BLOCK_START]] as const : []) {
             for (const cell of row?.children ?? []) {
@@ -598,9 +597,8 @@ export class TableLayout {
         // CSS Tables 3 §6.1: a row that breaks gives "all the remaining height in the fragmentainer to the cells", and each
         // continues "where it was stopped in its previous fragment", so no fragment of it aligns its cells.
         height = broken && space !== undefined ? space : Math.max(height, above + below, lastAbove + lastBelow);
-        // CSS Tables 3 §6.1: "top borders must not be repainted in continuation fragments", and CSS Fragmentation 4 §5.4: with slice
-        // "no border and no padding are inserted at a break". The break is the row's, so a cell whose content ended before it is
-        // broken there too, and goes on as an empty fragment.
+        // CSS Tables 3 §6.1: "top borders must not be repainted in continuation fragments"; Fragmentation 4 §5.4: with slice "no border and no
+        // padding are inserted at a break". The break is the row's, so a cell whose content ended before it breaks there too, empty.
         for (const [position, fragment] of cells.entries()) {
             this.sliceCell(fragment, slots[position].cell, tableFrame, incoming !== undefined, broken);
         }

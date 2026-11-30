@@ -197,8 +197,7 @@ export class RubyColumns {
                 }
             }
         }
-        // §3.4: the line may break only where all the levels allow it, and never inside a base or between bases that one annotation
-        // spans, so a column stays whole. The annotations that ruby-merge joins stand over one base each until the line is made.
+        // §3.4: a line breaks only where all levels allow, never inside a base or between bases one annotation spans (ruby-merge joins later);
         // §2.4: a hidden annotation's base is as if it "were not a ruby base but an intervening inline", so it may break.
         for (const base of shown ? bases : []) {
             this.keep(text, base.from, base.to);

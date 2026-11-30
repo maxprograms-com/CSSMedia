@@ -294,9 +294,8 @@ export class StyleComputer {
     }
 
     private unapplied(inherited: Readonly<Record<string, CssValue>>, parent: Readonly<Record<string, CssValue>>, own?: Record<string, CssValue>): Record<string, CssValue> | undefined {
-        // CSS Writing Modes 4 §3.2 and §5.1: writing-mode does not apply to table row groups, column groups, rows and columns nor to ruby
-        // base and annotation containers, and text-orientation not to the table ones; such a box lays out with the mode its parent
-        // lays out with (a row in a row group with the table's), while what it holds inherits its computed values.
+        // CSS Writing Modes 4 §3.2 and §5.1: writing-mode does not apply to table tracks and groups nor to ruby containers, and text-orientation not
+        // to the table ones; such a box lays out with its parent's mode, while what it holds inherits its computed values.
         const display: CssValue | undefined = own?.["display"] ?? inherited["display"];
         const internal: string | undefined = display === undefined ? undefined : this.displays.parse(display).internal;
         const table: boolean = internal !== undefined && TABLE_TRACKS.has(internal);

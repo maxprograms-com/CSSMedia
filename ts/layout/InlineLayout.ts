@@ -598,9 +598,8 @@ export class InlineLayout {
     }
 
     ellipsize(line: LineFragment): void {
-        // CSS Overflow 4 §4.2: the block overflow ellipsis of the block container that holds the line "is wrapped in an anonymous inline and
-        // placed at the end of the line box", "after the last soft wrap opportunity that would still allow the entire block overflow ellipsis to
-        // fit on the line", where "soft wrap opportunities added by overflow-wrap are ignored"; with line-height: 0 it leaves the line's height.
+        // CSS Overflow 4 §4.2: the ellipsis "is wrapped in an anonymous inline and placed at the end of the line box", after the last soft wrap
+        // opportunity that lets it fit, overflow-wrap's "ignored"; with line-height: 0 it leaves the line's height.
         const source: LineSource | undefined = this.sources.get(line);
         if (source === undefined) {
             return;
@@ -1226,9 +1225,8 @@ export class InlineLayout {
 
     private lineEnd(measured: Measured, start: number, offset: number, available: number, limit: number, fresh: boolean, first: boolean, hyphens: boolean,
         strict: boolean = false): number {
-        // CSS Text 4 §5: a line ends at a forced break, or at the last soft wrap opportunity before the content overflows;
-        // content with no opportunity overflows up to the first one. Only the breaks before the limit are looked at. A strict
-        // end is the last opportunity that fits, those of overflow-wrap left out, and the start when none does.
+        // CSS Text 4 §5: a line ends at a forced break or the last soft wrap opportunity before the content overflows, or overflows to the first
+        // one; a strict end is the last opportunity that fits, overflow-wrap's left out, or the start when none does.
         const text: InlineText = measured.text;
         const count: number = text.codepoints.length;
         const last: number = Math.min(count, limit - 1);
@@ -1785,10 +1783,8 @@ export class InlineLayout {
             for (let position: number = cursor; position < until; position++) {
                 width += measured.advances[position];
             }
-            // CSS Inline 3 §4: "For a glyph, the alignment baseline is always determined by the parent's dominant baseline."
-            // CSS Writing Modes 4 §9.1.2: the square of combined text "is centered between the text-over and text-under baselines of its
-            // parent inline box", and the painter centers it on the central baseline of its font.
-            // An initial letter is placed by its alphabetic baseline (§7.6.1), and an upright glyph's painting adds its central baseline.
+            // Inline 3 §4: a glyph aligns on "the parent's dominant baseline", an initial letter on its alphabetic one (§7.6.1); Writing Modes 4
+            // §9.1.2 centers combined text between the parent's text-over and text-under; painting adds the central baseline of upright glyphs.
             const block: number = record.group === state.letterGroup ? record.baseline : run.combined
                 ? record.baseline - (this.metrics.ascent(record.values) - this.metrics.descent(record.values)) / 2 + this.metrics.fontBaseline(run.font, run.size, "central", true, false)
                 : (record.dominant === "alphabetic" ? record.baseline
@@ -2644,9 +2640,8 @@ export class InlineLayout {
     }
 
     private trim(text: InlineText, order: ReadonlyArray<Unit>, hyphened?: Unit): void {
-        // CSS Text 4 §8.2: letter-spacing "is not applied at the beginning or at the end of a line"; the piece keeps its
-        // glyphs where its own spacing puts them, so the part left out at the left moves its origin.
-        // A unit of no characters, as the block overflow ellipsis is, has no letter-spacing of its own.
+        // CSS Text 4 §8.2: letter-spacing "is not applied at the beginning or at the end of a line"; glyphs stay where their spacing puts them, so
+        // the left part moves the origin, and a unit of no characters, such as the ellipsis, has no spacing to remove.
         const first: Unit | undefined = order[0];
         if (first !== undefined && first.kind !== "space" && first.to > first.from && !(first === hyphened && (first.level & 1) === 1)) {
             const space: number = (first.level & 1) === 0 ? text.spacingBefore[first.from] : text.spacingAfter[first.to - 1];
@@ -2830,9 +2825,8 @@ export class InlineLayout {
     }
 
     marginShape(value: CssValue, style: ComputedStyle, sizes: UsedSizes, frame: number, inlineSize: number, blockSize: number): Array<number> | undefined {
-        // CSS Shapes 1 §6.1: a basic shape in its reference box, margin-box when none is given, the box alone, or the shape of an image's
-        // alpha channel above shape-image-threshold (§6.2), drawn in the physical axes of the margin box; the points come back along the
-        // line from the margin box's line-start edge and down from its block-start edge, in the frame of the formatting context.
+        // CSS Shapes 1 §6.1: a basic shape in its reference box (margin-box by default), the box alone, or an image's alpha above the threshold
+        // (§6.2), drawn in the margin box's physical axes and returned along the line and down from its block-start edge, in the context's frame.
         const items: ReadonlyArray<CssValue> = value.kind === "list" ? value.items : [value];
         const own: number = this.sizes.frame(style);
         const vertical: boolean = (frame & BoxSizes.VERTICAL) !== 0;

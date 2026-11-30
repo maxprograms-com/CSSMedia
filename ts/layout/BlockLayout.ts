@@ -459,9 +459,8 @@ export class BlockLayout {
 
     page(box: ElementBox, inlineSize: number, blockSize: number, token?: BreakToken, end?: Candidate, whole?: readonly [number, number],
         origin?: readonly [number, number]): BoxFragment {
-        // CSS Paged Media 3 §3: the page area of the first page is the initial containing block, the containing block of the
-        // root element (CSS 2 §10.1); CSS Writing Modes 4 §8.1: it takes the writing mode of the root element. The page floats
-        // take part of the page area, which stays the initial containing block.
+        // CSS Paged Media 3 §3: the first page area is the initial containing block, the root's (CSS 2 §10.1), in the root's writing mode
+        // (Writing Modes 4 §8.1); page floats take part of it, which stays the initial containing block.
         this.frame = this.sizes.frame(box.style);
         this.sign = 1;
         this.pageFlow = true;
@@ -993,9 +992,8 @@ export class BlockLayout {
             }
         }
         for (const contour of floats === undefined ? [] : floats.contours) {
-            // CSS Inline 3 §7.7: with initial-letter-wrap: all a line starts "at the start-most point that does not overlap the initial
-            // letter's glyph outline", grown by shape-margin and "clipped by the initial letter's margin edges"; CSS Shapes 1 §2: the
-            // float area of a shape-outside is for the lines only.
+            // CSS Inline 3 §7.7: with initial-letter-wrap: all a line starts "at the start-most point that does not overlap" the glyph outline,
+            // grown by shape-margin and clipped by the margin edges; CSS Shapes 1 §2: a shape-outside float area is for the lines only.
             if (contour.top >= bottom || contour.bottom <= top || (contour.shaped === true && !lines)) {
                 continue;
             }
@@ -1212,10 +1210,8 @@ export class BlockLayout {
     }
 
     snapSide(place: SnapPlace, inlineSize: number, blockSize: number, frame: number): number | undefined {
-        // CSS Page Floats 3 §3.2: snap-block() floats the element "to the start or the end of the block if it naturally appears within a
-        // certain distance from either one", one length for both and two for the start and the end; the keyword says where, the nearest
-        // with near, where "If near is in effect and the element is within the specified distance both from the start and the end, end
-        // wins"; snap-block is snap-block(2em, near), and snap-inline does the same along the line, with left and right.
+        // CSS Page Floats 3 §3.2: snap-block() floats to the block's start or end "if it naturally appears within a certain distance", one or two
+        // lengths; near takes the nearest, "end wins" when both are near; snap-block is snap-block(2em, near), snap-inline goes along the line.
         const values: Readonly<Record<string, CssValue>> = place.box.style.values;
         const value: CssValue | undefined = values["float"];
         const along: boolean = (value?.kind === "function" ? value.name : this.keyword(value)) === "snap-inline";
@@ -1325,9 +1321,8 @@ export class BlockLayout {
     }
 
     pageFloat(box: ElementBox, inlineSize: number, blockSize: number, frame: number): StackedFloat {
-        // CSS Page Floats 3 §3.1: "The float containing block formatting context is a new block formatting context with the same dimensions
-        // and placement as the float reference"; §3.2: for a block-start or block-end float "The initial value of the max-width or max-height
-        // property that refers to the inline size of the float is '100%'".
+        // CSS Page Floats 3 §3.1: the float's formatting context has "the same dimensions and placement as the float reference"; §3.2: for a
+        // block-start or block-end float the initial maximum of its inline size "is '100%'".
         const values: Readonly<Record<string, CssValue>> = box.style.values;
         // A page float names its side, and the marker of a snapped box stands for a box whose side is kept as long as the marker is placed.
         const side: number = this.floatStack.side(values["float"], frame) ?? this.snapped.get(this.snapOrigin(box)) as number;
@@ -1368,9 +1363,8 @@ export class BlockLayout {
 
     excludeLetter(inlineStart: number, offset: number, block: number, width: number, height: number, firstLine: number, edges?: ReadonlyArray<number>,
         margin?: number): void {
-        // CSS Inline 3 §7.7: the lines after the one an initial letter starts in are shortened to keep clear of its exclusion area, on
-        // the inline-start side of the line, as the margin box of a float on that side shortens them (CSS 2 §9.5); a glyph outline
-        // excludes only what it reaches at each line, so its entry among the floats excludes nothing and only keeps its place.
+        // CSS Inline 3 §7.7: the lines after the letter's first keep clear of its exclusion area on the inline-start side, as a float's margin box
+        // does (CSS 2 §9.5); a glyph outline excludes only what it reaches per line, so its float entry only keeps its place.
         const inline: number = this.sign > 0 ? inlineStart + offset : inlineStart - offset - width;
         const floats: Floats = this.floats ?? { starts: [], ends: [], used: true, letters: [], contours: [] };
         this.floats = floats;
@@ -2650,9 +2644,8 @@ export class BlockLayout {
 
     private regionRun(box: ElementBox, given: UsedSizes, inlineSize: number, inlineOffset: number, independent: boolean, originInline: number, originBlock: number,
         trim: TextEdges | undefined, space: number | undefined, incoming: BreakToken | undefined): BoxFragment | undefined {
-        // CSS Overflow 4 §5.3: with discard "The box becomes a fragmentation container that captures region breaks", so the break that its size
-        // forces falls among the break points of its own content, laid out in a fragmentation context of the box. That context holds the box when
-        // what is left of it fits in the fragmentainer around, or when there is none; otherwise the box breaks there first and goes on in the next.
+        // CSS Overflow 4 §5.3: with discard "The box becomes a fragmentation container that captures region breaks"; when what is left of it
+        // does not fit the fragmentainer around, the box breaks there first and its own context starts in the next.
         const outer: Fragmentation | undefined = space === undefined ? undefined : this.fragmenting;
         const sizes: UsedSizes = this.remaining(this.blockSized(box, given, inlineSize, inlineOffset, independent, originInline, originBlock, trim), incoming);
         const extent: number = sizes.blockSize !== undefined ? this.clamped(sizes.blockSize, sizes.minBlockSize, sizes.maxBlockSize)
@@ -3055,9 +3048,8 @@ export class BlockLayout {
 
     private columnRun(content: ElementBox, columns: Columns, height: number, endless: boolean, kinds: ReadonlyArray<string>, earlier: Map<ElementBox, number>,
         incoming: BreakToken | undefined, settled: boolean = false): ColumnSet {
-        // CSS Page Floats 3 §8: the page floats of the columns are placed one at a time, in document order, in the column of their anchor or
-        // the one float-defer gives, and in the next one when they do not fit; one whose anchor the float would push out of the column goes
-        // to the next column, as its anchor would.
+        // CSS Page Floats 3 §8: column floats go in document order to the column float-defer gives, or the next one when they do not fit or
+        // would push their anchor out of the column.
         const frame: number = this.sizes.frame(content.style);
         const fragments: Array<BoxFragment> = [];
         const floats: Array<BoxFragment> = [];
@@ -3560,9 +3552,8 @@ export class BlockLayout {
         let columns: boolean = false;
         let regions: boolean = false;
         while (current !== undefined) {
-            // "This propagation stops before it breaks through the nearest matching fragmentation context": a column break stays in the
-            // multi-column container it is in, and always is a break of that container's columns (§3.1), as a region break stays in the
-            // region container; a page break goes on.
+            // "This propagation stops before it breaks through the nearest matching fragmentation context": column and region breaks stay
+            // in their container, where always is a break of its columns (§3.1); a page break goes on.
             const keyword: string = this.keyword(current.style.values[property]);
             if (keyword !== "none" && keyword !== "auto" && !(columns && COLUMN_BREAKS.has(keyword)) && !(regions && REGION_BREAKS.has(keyword))) {
                 values.push(keyword);
@@ -3782,9 +3773,8 @@ export class BlockLayout {
     }
 
     emptyPlace(box: ElementBox, block: number): BoxFragment {
-        // GCPM 3 §1.2.1 and §2.2: running and footnote elements are out of the flow, and element() and the footnote area take
-        // them from the page where they would have been, so they leave an empty fragment there; CSS Page Floats 3 §2: so does the
-        // float anchor of a page float.
+        // GCPM 3 §1.2.1, §2.2 and CSS Page Floats 3 §2: running elements, footnotes and float anchors are taken from the page where
+        // they would have been, so they leave an empty fragment there.
         return { kind: "box", box, inline: 0, block, inlineSize: 0, blockSize: 0 };
     }
 
@@ -4204,9 +4194,8 @@ export class BlockLayout {
     }
 
     private inlineContainers(fragment: BoxFragment, fragmenting: boolean, incoming: BreakToken | undefined, space: number | undefined): void {
-        // CSS Position 3 §2.1: an inline box that establishes the containing block forms it, "using the writing mode of that box", "from the start-most
-        // content edges (in both axes) of the first box fragment of the ancestor, and the end-most content edges of the end-most box fragment(s)";
-        // CSS Fragmentation 4 §5.5: across the fragments of the block that holds its lines, which are joined as for a block containing block.
+        // CSS Position 3 §2.1: an inline containing block runs "from the start-most content edges" of its first fragment to "the end-most content
+        // edges of the end-most box fragment(s)"; CSS Fragmentation 4 §5.5 joins the fragments of its block as for a block containing block.
         const box: ElementBox = fragment.box;
         const known: InlineChain | undefined = this.inlineChains.get(box);
         const breaks: boolean = fragmenting && (fragment.token !== undefined || incoming !== undefined);
