@@ -40,6 +40,8 @@ export interface ContentState {
     contents?: () => Array<BoxNode>;
     references?: CrossReferences;
     targets?: Map<TextSequence, string>;
+    targetContainers?: Map<TextSequence, ElementBox>;
+    targetSymbols?: Map<TextSequence, Array<CounterSymbol>>;
     named?: Map<readonly [string, string], [TextSequence, string]>;
     footnote?: SourceElement;
     copy?: (value: FunctionValue, text: ComputedStyle) => string | TextSequence;
@@ -101,19 +103,14 @@ export class GeneratedContent {
                     }
                     break;
                 case "function":
-                    if (item.name === "counter" && state.footnote !== undefined && state.targets !== undefined && this.isFootnote(item)) {
+                    if ((item.name === "counter" || item.name === "counters") && state.footnote !== undefined && state.targets !== undefined && this.isFootnote(item)) {
                         // GCPM 3 §2.5.2: "The footnote counter may be reset on each page", so its value in a call or a marker is
                         // known once the page of the call is.
-                        let value: string = "";
-                        for (const symbol of this.counter(item.name, item.args, state, rightToLeft)) {
-                            value += typeof symbol === "string" ? symbol : "";
+                        const anchor: TextSequence = this.addTarget(nodes, this.counter(item.name, item.args, state, rightToLeft), item, text, state, state.targets);
+                        anchor.footnote = state.footnote;
+                        if (item.name === "counters") {
+                            anchor.outerValues = this.scopes.values(state.counters, state.node, "footnote").slice(0, -1);
                         }
-                        const node: TextSequence = { kind: "text", text: value, style: text, target: item, footnote: state.footnote };
-                        if (state.language !== undefined) {
-                            node.language = state.language;
-                        }
-                        nodes.push(node);
-                        state.targets.set(node, value);
                     } else if (item.name === "counter" || item.name === "counters") {
                         this.addSymbols(nodes, this.counter(item.name, item.args, state, rightToLeft), text, state.language);
                     } else if (item.name === "leader") {
@@ -121,12 +118,7 @@ export class GeneratedContent {
                     } else if (TARGETS.has(item.name) && state.references !== undefined && state.targets === undefined) {
                         this.addSymbols(nodes, this.target(item.name, item.args, state.references, rightToLeft, false), text, state.language);
                     } else if (TARGETS.has(item.name) && state.references !== undefined && state.targets !== undefined) {
-                        const node: TextSequence = { kind: "text", text: this.targetValue(item, rightToLeft, state.references), style: text, target: item };
-                        if (state.language !== undefined) {
-                            node.language = state.language;
-                        }
-                        nodes.push(node);
-                        state.targets.set(node, node.text);
+                        this.addTarget(nodes, this.target(item.name, item.args, state.references, rightToLeft, true), item, text, state, state.targets);
                     } else if (item.name === "string" && state.named !== undefined) {
                         this.addNamed(nodes, item.args, text, state.named, state.language);
                     } else if (item.name === "content" && state.copy !== undefined) {
@@ -281,7 +273,11 @@ export class GeneratedContent {
             if (node.kind === "text") {
                 text += read === undefined ? node.text : read(node);
             } else if (node.kind === "box") {
-                text += this.boxText(node.children, read);
+                if (node.targetContainer !== undefined && read !== undefined) {
+                    text += read(node.targetContainer);
+                } else {
+                    text += this.boxText(node.children, read);
+                }
             }
         }
         return text;
@@ -351,6 +347,26 @@ export class GeneratedContent {
         return collator;
     }
 
+    private addTarget(nodes: Array<BoxNode>, symbols: ReadonlyArray<CounterSymbol>, value: FunctionValue, text: ComputedStyle, state: ContentState,
+        targets: Map<TextSequence, string>): TextSequence {
+        const anchor: TextSequence = { kind: "text", text: "", style: text, target: value };
+        if (state.language !== undefined) {
+            anchor.language = state.language;
+        }
+        const generated: Array<BoxNode> = [];
+        this.addSymbols(generated, symbols, text, state.language);
+        const container: ElementBox = {
+            kind: "box", style: text, display: INLINE, placement: "in-flow", replaced: false,
+            hasStartEdge: true, hasEndEdge: true, usedPage: "", startPage: "", endPage: "",
+            targetContainer: anchor, children: [anchor, ...generated]
+        };
+        nodes.push(container);
+        targets.set(anchor, this.symbolsText(symbols));
+        state.targetContainers?.set(anchor, container);
+        state.targetSymbols?.set(anchor, [...symbols]);
+        return anchor;
+    }
+
     private addSymbols(nodes: Array<BoxNode>, symbols: ReadonlyArray<CounterSymbol>, text: ComputedStyle, language?: string): void {
         // CSS Counter Styles 3 §3.8: the image symbols "are rendered as inline replaced elements".
         for (const symbol of symbols) {
@@ -381,7 +397,10 @@ export class GeneratedContent {
         if (counterName === undefined || counterName.kind !== "ident") {
             return [];
         }
-        const values: Array<number> = this.scopes.values(state.counters, state.node, counterName.name);
+        return this.represented(name, args, this.scopes.values(state.counters, state.node, counterName.name), rightToLeft);
+    }
+
+    private represented(name: string, args: ReadonlyArray<CssValue>, values: ReadonlyArray<number>, rightToLeft: boolean): Array<CounterSymbol> {
         if (name === "counter") {
             return this.counterStyles.representation(values[values.length - 1], rightToLeft, args[1]);
         }
@@ -440,15 +459,8 @@ export class GeneratedContent {
         }
     }
 
-    footnoteText(value: FunctionValue, style: ComputedStyle, shown: string, number?: number): string {
-        if (number === undefined) {
-            return shown;
-        }
-        let text: string = "";
-        for (const symbol of this.counterStyles.representation(number, this.isRightToLeft(style), value.args[1])) {
-            text += typeof symbol === "string" ? symbol : "";
-        }
-        return text;
+    footnoteSymbols(value: FunctionValue, style: ComputedStyle, number: number, outerValues: ReadonlyArray<number> = []): Array<CounterSymbol> {
+        return this.represented(value.name, value.args, [...outerValues, number], this.isRightToLeft(style));
     }
 
     private isFootnote(value: FunctionValue): boolean {
@@ -461,14 +473,21 @@ export class GeneratedContent {
     }
 
     private targetValue(value: FunctionValue, rightToLeft: boolean, references: CrossReferences): string {
-        let result: string = "";
-        for (const symbol of this.target(value.name, value.args, references, rightToLeft, true)) {
-            if (typeof symbol !== "string") {
-                throw new Error("An image symbol of a counter style in " + value.name + "() is not implemented");
-            }
-            result += symbol;
-        }
-        return result;
+        return this.symbolsText(this.target(value.name, value.args, references, rightToLeft, true));
+    }
+
+    targetSymbols(value: FunctionValue, style: ComputedStyle, references: CrossReferences): Array<CounterSymbol> {
+        return this.target(value.name, value.args, references, this.isRightToLeft(style), true);
+    }
+
+    targetNodes(symbols: ReadonlyArray<CounterSymbol>, style: ComputedStyle, language?: string): Array<BoxNode> {
+        const nodes: Array<BoxNode> = [];
+        this.addSymbols(nodes, symbols, style, language);
+        return nodes;
+    }
+
+    targetSymbolText(symbols: ReadonlyArray<CounterSymbol>): string {
+        return this.symbolsText(symbols);
     }
 
     private target(name: string, args: ReadonlyArray<CssValue>, references: CrossReferences, rightToLeft: boolean, shown: boolean): Array<CounterSymbol> {
@@ -536,5 +555,15 @@ export class GeneratedContent {
     private isRightToLeft(style: ComputedStyle): boolean {
         const direction: CssValue | undefined = style.values["direction"];
         return direction !== undefined && direction.kind === "ident" && direction.lower === "rtl";
+    }
+
+    private symbolsText(symbols: ReadonlyArray<CounterSymbol>): string {
+        let result: string = "";
+        for (const symbol of symbols) {
+            if (typeof symbol === "string") {
+                result += symbol;
+            }
+        }
+        return result;
     }
 }

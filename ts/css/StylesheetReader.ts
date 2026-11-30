@@ -1500,6 +1500,7 @@ export class StylesheetReader {
             if (!this.table.matchesDescriptor("counter-style", descriptor, child.value)) {
                 continue;
             }
+            this.declarations.resolveUrls(child.value, context.baseUrl);
             const value: CssValue | undefined = this.values.parse(child.value);
             if (value !== undefined) {
                 descriptors[descriptor] = value;

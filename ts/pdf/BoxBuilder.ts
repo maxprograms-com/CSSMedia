@@ -30,7 +30,7 @@ import { ContentValues } from "./ContentValues.js";
 import type { Counter, CounterChange, CounterSet } from "./CounterScopes.js";
 import type { CrossReferences } from "./CrossReferences.js";
 import { CounterScopes } from "./CounterScopes.js";
-import type { CounterStyles } from "./CounterStyles.js";
+import type { CounterStyles, CounterSymbol } from "./CounterStyles.js";
 import type { DisplayType } from "./DisplayTypes.js";
 import { DisplayTypes } from "./DisplayTypes.js";
 import type { ContentState } from "./GeneratedContent.js";
@@ -185,6 +185,8 @@ export class BoxBuilder {
     private readonly copies: Map<TextSequence, Copy> = new Map<TextSequence, Copy>();
     private readonly cyclic: Set<TextSequence> = new Set<TextSequence>();
     readonly targets: Map<TextSequence, string> = new Map<TextSequence, string>();
+    readonly targetContainers: Map<TextSequence, ElementBox> = new Map<TextSequence, ElementBox>();
+    readonly targetSymbols: Map<TextSequence, Array<CounterSymbol>> = new Map<TextSequence, Array<CounterSymbol>>();
     readonly namedTexts: Map<readonly [string, string], [TextSequence, string]> = new Map<readonly [string, string], [TextSequence, string]>();
     stringLabels?: Set<SourceElement | ElementBox>;
     labelStrings?: ReadonlyMap<SourceElement | ElementBox, NamedValues<string>>;
@@ -509,6 +511,8 @@ export class BoxBuilder {
             } else if (node.kind === "text") {
                 if (node.target !== undefined || node.bookmark !== undefined) {
                     this.targets.delete(node);
+                    this.targetContainers.delete(node);
+                    this.targetSymbols.delete(node);
                     this.copies.delete(node);
                     this.cyclic.delete(node);
                 }
@@ -531,10 +535,45 @@ export class BoxBuilder {
         if (node.bookmark !== undefined) {
             return this.labelText(node.bookmark[0], node.bookmark[1], this.labelStrings?.get(node.bookmark[0]));
         }
-        if (node.target !== undefined && node.footnote !== undefined) {
-            return this.content.footnoteText(node.target, node.style, node.text, this.references.footnoteNumber(node.footnote));
+        if (node.footnote !== undefined) {
+            return this.content.targetSymbolText(this.targetSymbolsOf(node));
         }
         return node.target === undefined ? node.text : this.content.targetText(node.target, node.style, this.references);
+    }
+
+    targetSymbolsOf(node: TextSequence): Array<CounterSymbol> {
+        const target: FunctionValue = node.target as FunctionValue;
+        if (node.footnote === undefined) {
+            return this.content.targetSymbols(target, node.style, this.references);
+        }
+        const number: number | undefined = this.references.footnoteNumber(node.footnote);
+        return number === undefined ? this.targetSymbols.get(node) as Array<CounterSymbol> : this.content.footnoteSymbols(target, node.style, number, node.outerValues);
+    }
+
+    targetNodesOf(node: TextSequence, symbols: ReadonlyArray<CounterSymbol>): Array<BoxNode> {
+        return this.content.targetNodes(symbols, node.style, node.language);
+    }
+
+    targetTextOf(symbols: ReadonlyArray<CounterSymbol>): string {
+        return this.content.targetSymbolText(symbols);
+    }
+
+    sameTargetSymbols(first: ReadonlyArray<CounterSymbol>, second: ReadonlyArray<CounterSymbol>): boolean {
+        if (first.length !== second.length) {
+            return false;
+        }
+        for (let index: number = 0; index < first.length; index++) {
+            const left: CounterSymbol = first[index];
+            const right: CounterSymbol = second[index];
+            if (typeof left === "string" || typeof right === "string") {
+                if (typeof left !== "string" || typeof right !== "string" || left !== right) {
+                    return false;
+                }
+            } else if (left !== right) {
+                return false;
+            }
+        }
+        return true;
     }
 
     labelTexts(): string {
@@ -1297,7 +1336,10 @@ export class BoxBuilder {
 
     private contentState(counters: Array<Counter>, node: number, element: SourceElement, quotes: () => ReadonlyArray<QuotePair>,
         contents?: () => Array<BoxNode>, source?: Context): ContentState {
-        const state: ContentState = { counters, node, quotes, references: this.references, targets: this.targets, named: this.namedTexts };
+        const state: ContentState = {
+            counters, node, quotes, references: this.references, targets: this.targets,
+            targetContainers: this.targetContainers, targetSymbols: this.targetSymbols, named: this.namedTexts
+        };
         const language: string | undefined = this.cascade.languageOf(element);
         if (language !== undefined) {
             state.language = language;
@@ -1503,7 +1545,7 @@ export class BoxBuilder {
             run = [];
         };
         for (const child of children) {
-            if (child.kind === "box") {
+            if (child.kind === "box" && child.targetContainer === undefined) {
                 flush();
                 result.push(child);
             } else {
@@ -1557,7 +1599,7 @@ export class BoxBuilder {
             run = [];
         };
         for (const child of children) {
-            if (own(child)) {
+            if (child.kind === "box" && child.targetContainer === undefined && own(child)) {
                 flush();
                 result.push(child);
             } else {

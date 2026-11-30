@@ -86,6 +86,7 @@ fn::footnote-marker {
                 </stepxmp>
                 <info>
                     <p>The first three footnotes show *, † and ‡. Write the same style in the call and in the marker.</p>
+                    <p>The symbols of a style can also be images, written with <codeph>url()</codeph>. They also work when the numbers start again on each page.</p>
                 </info>
             </step>
             <step id="style-the-call-and-the-marker">

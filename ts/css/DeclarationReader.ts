@@ -373,7 +373,7 @@ export class DeclarationReader {
         return found;
     }
 
-    private resolveUrls(value: Value, baseUrl: string): void {
+    resolveUrls(value: Value, baseUrl: string): void {
         // CSS Values 4 §4.5.1: a relative URL is resolved against the stylesheet; a fragment-only URL stays as it is.
         const resolve: (node: { value: string }) => void = (node: { value: string }): void => {
             if (node.value.length > 0 && !node.value.startsWith("#")) {

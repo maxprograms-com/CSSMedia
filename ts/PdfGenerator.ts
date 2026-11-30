@@ -47,11 +47,12 @@ import { ImagePainter } from "./paint/ImagePainter.js";
 import { SourceElement } from "./parse/SourceElement.js";
 import { XmlTreeBuilder } from "./parse/XmlTreeBuilder.js";
 import { BoxBuilder } from "./pdf/BoxBuilder.js";
-import type { ElementBox, InlineSequence, TextSequence } from "./pdf/BoxTree.js";
+import type { BoxNode, ElementBox, InlineItem, InlineSequence, TextSequence } from "./pdf/BoxTree.js";
 import { Cascade } from "./pdf/Cascade.js";
 import { ColorProfiles } from "./pdf/ColorProfiles.js";
 import type { ComputedStyle } from "./pdf/ComputedStyle.js";
 import { CounterStyles } from "./pdf/CounterStyles.js";
+import type { CounterSymbol } from "./pdf/CounterStyles.js";
 import { CrossReferences } from "./pdf/CrossReferences.js";
 import { FirstLetterBoxes } from "./pdf/FirstLetterBoxes.js";
 import { FontFeatures } from "./pdf/FontFeatures.js";
@@ -392,30 +393,76 @@ export class PdfGenerator {
 
     private refill(setup: PageSetup): void {
         const changed: Map<InlineSequence, Array<readonly [TextSequence, string]>> = new Map<InlineSequence, Array<readonly [TextSequence, string]>>();
+        type StructuredChange = readonly [TextSequence, Array<BoxNode>, Array<CounterSymbol>];
+        const structured: Map<InlineSequence, Array<StructuredChange>> = new Map<InlineSequence, Array<StructuredChange>>();
         const targets: Map<TextSequence, string> = setup.builder.targets;
         for (const [node, shown] of targets) {
             const value: string = setup.builder.targetText(node);
             const sequence: InlineSequence | undefined = setup.whiteSpace.sequenceOf(node);
-            if (sequence === undefined || value === shown) {
+            if (sequence === undefined) {
                 continue;
             }
-            targets.set(node, value);
-            const nodes: Array<readonly [TextSequence, string]> | undefined = changed.get(sequence);
-            if (nodes === undefined) {
-                changed.set(sequence, [[node, value]]);
+            const oldSymbols: Array<CounterSymbol> | undefined = setup.builder.targetSymbols.get(node);
+            if (oldSymbols === undefined) {
+                if (value === shown) {
+                    continue;
+                }
+                targets.set(node, value);
+                const nodes: Array<readonly [TextSequence, string]> | undefined = changed.get(sequence);
+                if (nodes === undefined) {
+                    changed.set(sequence, [[node, value]]);
+                } else {
+                    nodes.push([node, value]);
+                }
             } else {
-                nodes.push([node, value]);
+                const newSymbols: Array<CounterSymbol> = setup.builder.targetSymbolsOf(node);
+                const symbolsChanged: boolean = !setup.builder.sameTargetSymbols(oldSymbols, newSymbols);
+                if (value === shown && !symbolsChanged) {
+                    continue;
+                }
+                targets.set(node, value);
+                if (symbolsChanged) {
+                    const freshNodes: Array<BoxNode> = setup.builder.targetNodesOf(node, newSymbols);
+                    const nodes: Array<StructuredChange> | undefined = structured.get(sequence);
+                    if (nodes === undefined) {
+                        structured.set(sequence, [[node, freshNodes, newSymbols]]);
+                    } else {
+                        nodes.push([node, freshNodes, newSymbols]);
+                    }
+                }
             }
         }
-        for (const [sequence, nodes] of changed) {
+        const affected: Set<InlineSequence> = new Set<InlineSequence>([...changed.keys(), ...structured.keys()]);
+        for (const sequence of affected) {
             setup.letters.undo(sequence);
-            for (const [node, value] of nodes) {
+            for (const [node, value] of changed.get(sequence) ?? []) {
                 node.text = value;
+            }
+            for (const [anchor, freshNodes, newSymbols] of structured.get(sequence) ?? []) {
+                const container: ElementBox = setup.builder.targetContainers.get(anchor) as ElementBox;
+                const oldNodes: Array<BoxNode> = container.children.slice(1);
+                const sequenceIndex: number = sequence.items.findIndex(
+                    (item: InlineItem): boolean => item.kind === "text" && item.node === anchor
+                );
+                const freshItems: Array<InlineItem> = freshNodes.map((node: BoxNode): InlineItem =>
+                    node.kind === "text" ? { kind: "text", node } : { kind: "object", node });
+                container.children.splice(1, oldNodes.length, ...freshNodes);
+                sequence.items.splice(sequenceIndex + 1, oldNodes.length, ...freshItems);
+                for (const node of freshNodes) {
+                    if (node.kind !== "box" || !node.replaced) {
+                        continue;
+                    }
+                    const imageSequences: Array<InlineSequence> = setup.whiteSpace.process(node);
+                    setup.letters.apply(node, imageSequences);
+                    setup.text.prepare(imageSequences);
+                }
+                setup.builder.targetSymbols.set(anchor, [...newSymbols]);
             }
             setup.whiteSpace.again(sequence);
             setup.text.prepare([sequence, ...setup.letters.again(sequence)]);
         }
-        if (changed.size > 0) {
+        if (changed.size > 0 || structured.size > 0) {
+            setup.layout.tables.forget();
             setup.builder.resetStrings();
         }
     }

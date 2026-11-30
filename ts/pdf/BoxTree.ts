@@ -43,6 +43,7 @@ export interface TextSequence {
     named?: readonly [string, string];
     bookmark?: readonly [SourceElement, boolean];
     footnote?: SourceElement;
+    outerValues?: ReadonlyArray<number>;
     style: ComputedStyle;
 }
 
@@ -77,6 +78,7 @@ export interface ElementBox {
     endPage: string;
     counterStart?: CounterSet;
     counterState?: CounterSet;
+    targetContainer?: TextSequence;
     children: Array<BoxNode>;
     inline?: Array<InlineSequence>;
 }

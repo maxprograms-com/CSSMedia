@@ -586,6 +586,19 @@ item {
     list-style-type: stars;
 }
 </pre>
+            <p>A symbol can also be an image. A relative address in <codeph>url()</codeph> is resolved against the address of the stylesheet. Image symbols appear in list markers, in footnote calls and markers, and wherever <codeph>counter()</codeph>, <codeph>counters()</codeph>, <codeph>target-counter()</codeph> or <codeph>target-counters()</codeph> writes a number in <codeph>content</codeph>, page-margin boxes included. Named strings and bookmark labels hold only text, so they leave image symbols out.</p>
+            <p>This style writes numbers in base two, with one image for the digit 0 and another for the digit 1. The two image files are next to the stylesheet.</p>
+            <pre outputclass="language-css21">@counter-style squares {
+    system: numeric;
+    symbols: url("zero.png") url("one.png");
+}
+
+@page {
+    @bottom-center {
+        content: "Page " counter(page, squares);
+    }
+}
+</pre>
             <p>CSSMedia applies counter operations and prepares text marker content while building the box tree.</p>
         </section>
     </refbody>
