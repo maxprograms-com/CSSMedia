@@ -21,6 +21,7 @@
 import type { CssNode, DSNode, Lexer, LexerMatchResult, SyntaxConfig } from "css-tree";
 import { lexer as defaultLexer, definitionSyntax, fork, tokenTypes } from "css-tree";
 import type { CssDescriptorDefinition, CssPropertyDefinition } from "./generated/CssDefinitions.js";
+import type { MatchNode } from "./ShorthandExpander.js";
 import { CSS_AT_RULES, CSS_DESCRIPTOR_ALIASES, CSS_DESCRIPTORS, CSS_PROPERTIES, CSS_PROPERTY_ALIASES, CSS_TYPES } from "./generated/CssDefinitions.js";
 import { ColorKeywords } from "./values/ColorKeywords.js";
 import { ColorParser } from "./values/ColorParser.js";
@@ -207,15 +208,33 @@ export class PropertyTable {
     }
 
     matchesDescriptor(atRule: string, name: string, value: CssNode | string): boolean {
+        return this.matchDescriptor(atRule, name, value) !== undefined;
+    }
+
+    matchDescriptor(atRule: string, name: string, value: CssNode | string): LexerMatchResult | undefined {
         // The lexer keeps the descriptors built into css-tree, so the generated inventory decides which ones exist.
         const descriptor: string = this.descriptorName(atRule, name);
         if (!this.descriptors.has((atRule.startsWith("@") ? atRule : "@" + atRule) + " " + descriptor)) {
-            return false;
+            return undefined;
         }
         try {
-            return this.lexer.matchAtruleDescriptor(atRule, descriptor, value).matched !== null;
+            const result: LexerMatchResult = this.lexer.matchAtruleDescriptor(atRule, descriptor, value);
+            return result.matched === null ? undefined : result;
         } catch {
-            return false;
+            return undefined;
+        }
+    }
+
+    zeroLengths(matched: MatchNode | null | undefined): void {
+        // CSS Values 4 §6: "For zero lengths the unit identifier is optional", but "if a 0 could be parsed as either a <number> or a <length>
+        // in a property (such as line-height), it must parse as a <number>"; the match says which, and a <length> 0 is given its unit.
+        for (const child of matched?.match ?? []) {
+            const node: CssNode | null | undefined = child.node;
+            if (matched?.syntax?.type === "Type" && matched.syntax.name === "length" && node !== undefined && node !== null && node.type === "Number") {
+                Object.assign(node, { type: "Dimension", unit: "px" });
+            } else {
+                this.zeroLengths(child);
+            }
         }
     }
 

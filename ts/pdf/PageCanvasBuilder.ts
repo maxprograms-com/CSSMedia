@@ -58,6 +58,7 @@ const MARGIN_BOX_DEFAULTS: ReadonlyArray<readonly [MarginBoxName, readonly [stri
     ["bottom-right", ["right", "middle"]], ["bottom-right-corner", ["left", "middle"]]
 ];
 const CROP_BLEED: number = 6 * 96 / 72;
+const MARKS_BAND: number = 12 * 96 / 72;
 const BORDER_KEYWORDS: ReadonlyMap<string, number> = new Map<string, number>([["thin", 1], ["medium", 3], ["thick", 5]]);
 const PAGE_RULE: string = "@page";
 
@@ -133,20 +134,38 @@ export class PageCanvasBuilder {
             height: vertical.size
         };
         const marks: ReadonlyArray<string> | undefined = this.keywords(values["marks"]);
-        const bleed: number = this.bleed(marks?.includes("crop") === true, values["bleed"]);
+        const cropMarks: boolean = marks?.includes("crop") === true;
+        const crossMarks: boolean = marks?.includes("cross") === true;
+        const bleed: number = this.bleed(cropMarks, values["bleed"]);
+        const marksBand: number = cropMarks || crossMarks ? MARKS_BAND : 0;
+        const offset: number = marksBand + Math.max(bleed, 0);
+        const physical: Size = { width: sheet.width + 2 * offset, height: sheet.height + 2 * offset };
+        const trimBox: Rectangle = { x: offset, y: offset, width: sheet.width, height: sheet.height };
+        // §7.3: a negative bleed clips inside the page box, and one past the middle of a side leaves nothing in that axis; ISO 32000-2
+        // §14.11.2 makes the bleed box only "the region to which the contents of the page shall be clipped", so an empty one is kept.
+        const width: number = Math.max(0, sheet.width + 2 * bleed);
+        const height: number = Math.max(0, sheet.height + 2 * bleed);
+        const paintArea: Rectangle = { x: (sheet.width - width) / 2, y: (sheet.height - height) / 2, width, height };
+        const bleedBox: Rectangle = { x: offset + paintArea.x, y: offset + paintArea.y, width, height };
         const orientation: CssValue | undefined = values["page-orientation"];
         return {
             context,
             style,
             sheet,
+            physical,
+            marksBand,
+            offset,
+            trimBox,
+            bleedBox,
+            paintArea,
             margins,
             borders,
             padding,
             borderBox,
             pageArea,
             bleed,
-            cropMarks: marks?.includes("crop") === true,
-            crossMarks: marks?.includes("cross") === true,
+            cropMarks,
+            crossMarks,
             orientation: orientation !== undefined && orientation.kind === "ident" && (orientation.lower === "rotate-left" || orientation.lower === "rotate-right") ? orientation.lower : "upright",
             marginAreas: {
                 topLeftCorner: { x: 0, y: 0, width: margins.left, height: margins.top },

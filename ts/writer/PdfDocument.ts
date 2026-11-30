@@ -47,6 +47,7 @@ interface OutlineItem {
 const PRODUCER: string = "CSSMedia";
 const PACKET_ID: string = "W5M0MpCehiHzreSzNTczkc9d";
 const BYTE_ORDER_MARK: string = "\uFEFF";
+const KAPPA: number = 0.5522847498;
 
 export class PdfDocument {
 
@@ -129,6 +130,44 @@ export class PdfDocument {
             + "] /Matrix [" + this.syntax.numbers(matrix) + "] /Resources " + form.resources() + " /Group << /Type /Group /S /Transparency /I true"
             + (knockout ? " /K true" : "") + " /CS " + space.value + " >>", form.content.bytes(), true);
         return { key: "Fm" + form.object, object: form.object, width: box[2], height: box[3] };
+    }
+
+    printerMark(page: PdfPage, rectangle: PageRectangle, shape: "horizontal" | "vertical" | "cross", mark: "CutMark" | "RegistrationTarget"): void {
+        // ISO 32000-2 §14.11.3: each printed mark has its own annotation and form appearance; §8.6.6.4, NOTE 6: the colourant All
+        // paints "registration targets in the same place on every separation", and the cut marks with them.
+        const form: PdfPage = this.startForm(rectangle.width, rectangle.height, false);
+        const stroke: number = 0.5;
+        form.content.lineWidth(stroke);
+        form.content.lineCap(1);
+        form.content.strokeSpace(form.useColorSpace(this.colors.registration()));
+        form.content.strokeColor([1]);
+        if (shape === "horizontal") {
+            form.content.moveTo(stroke / 2, rectangle.height / 2);
+            form.content.lineTo(rectangle.width - stroke / 2, rectangle.height / 2);
+        } else if (shape === "vertical") {
+            form.content.moveTo(rectangle.width / 2, stroke / 2);
+            form.content.lineTo(rectangle.width / 2, rectangle.height - stroke / 2);
+        } else {
+            const radius: number = Math.min(rectangle.width, rectangle.height) / 4;
+            const x: number = rectangle.width / 2;
+            const y: number = rectangle.height / 2;
+            const curve: number = radius * KAPPA;
+            form.content.moveTo(stroke / 2, y);
+            form.content.lineTo(rectangle.width - stroke / 2, y);
+            form.content.moveTo(x, stroke / 2);
+            form.content.lineTo(x, rectangle.height - stroke / 2);
+            form.content.moveTo(x + radius, y);
+            form.content.curveTo(x + radius, y + curve, x + curve, y + radius, x, y + radius);
+            form.content.curveTo(x - curve, y + radius, x - radius, y + curve, x - radius, y);
+            form.content.curveTo(x - radius, y - curve, x - curve, y - radius, x, y - radius);
+            form.content.curveTo(x + curve, y - radius, x + radius, y - curve, x + radius, y);
+            form.content.closePath();
+        }
+        form.content.stroke();
+        this.file.setStream(form.object, "/Type /XObject /Subtype /Form /BBox [0 0 " + this.syntax.numbers([rectangle.width, rectangle.height])
+            + "] /Matrix [1 0 0 1 0 0] /Resources " + form.resources(), form.content.bytes(), true);
+        page.annotate(this.file.add("<< /Type /Annot /Subtype /PrinterMark /Rect " + page.rectangle(rectangle) + " /F 68 /AP << /N "
+            + this.syntax.reference(form.object) + " >> /MN " + this.syntax.name(mark) + " >>"));
     }
 
     applyMask(page: PdfPage, form: PdfPage, box: readonly [number, number, number, number], luminosity: boolean, space: ColorSpaceResource = PdfColorSpaces.RGB,

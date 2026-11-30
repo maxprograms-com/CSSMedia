@@ -135,6 +135,9 @@ const PIECE_TOLERANCE: number = 0.001;
 const CELL_FLOOR: number = 0.25;
 const CELL_ERROR: number = 0.05;
 const CELL_OVERLAP: number = 0.5;
+const MARK_GAP: number = 3;
+const MARK_ARM: number = 6;
+const MARK_STROKE: number = 0.5;
 const RADII: ReadonlyArray<string> = ["border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius"];
 const NO_SIDES: PhysicalSides = [0, 0, 0, 0];
 const NO_RADII: CornerRadii = [0, 0, 0, 0, 0, 0, 0, 0];
@@ -165,6 +168,7 @@ export class PagePainter {
     private moved: boolean = false;
     private base: Matrix = PathGeometry.IDENTITY;
     private page: Rectangle = { x: 0, y: 0, width: 0, height: 0 };
+    private pageOffset: number = 0;
     private drawing?: BoxContent;
     private collected?: Collected;
 
@@ -181,19 +185,19 @@ export class PagePainter {
     paint(page: PageLayout, pdf: PdfPage): void {
         // The layout is in CSS pixels, and the page in points.
         const canvas: PageCanvas = page.canvas;
-        this.pageSupported(canvas);
         const top: ElementBox | undefined = (page.content ?? page.fixed)?.box;
         if (top !== undefined && top !== this.forcedRoot) {
             this.forcedRoot = top;
             this.markForced(top, false);
         }
         this.annotated = pdf;
-        this.reach = { x: 0, y: 0, width: canvas.sheet.width, height: canvas.sheet.height };
+        this.reach = canvas.paintArea;
         delete this.lens;
         this.moved = false;
-        pdf.content.transform(POINTS_PER_PIXEL, 0, 0, POINTS_PER_PIXEL, 0, 0);
+        this.pageOffset = canvas.offset;
+        pdf.content.transform(POINTS_PER_PIXEL, 0, 0, POINTS_PER_PIXEL, canvas.offset * POINTS_PER_PIXEL, canvas.offset * POINTS_PER_PIXEL);
         // The default space of the page has its origin at the bottom left in points; a pattern is placed in it.
-        this.base = [POINTS_PER_PIXEL, 0, 0, -POINTS_PER_PIXEL, 0, pdf.height];
+        this.base = [POINTS_PER_PIXEL, 0, 0, -POINTS_PER_PIXEL, canvas.offset * POINTS_PER_PIXEL, pdf.height - canvas.offset * POINTS_PER_PIXEL];
         const sheet: Rectangle = { x: 0, y: 0, width: canvas.sheet.width, height: canvas.sheet.height };
         this.page = sheet;
         const roots: Array<Layer> = [];
@@ -204,11 +208,24 @@ export class PagePainter {
         }
         this.anchorVisibility(roots);
         this.anchorVisibility(this.marginLayers(page.margins ?? []));
+        // CSS Paged Media 3 §7.3: rendering is clipped at the bleed area, and an empty one cannot be a clip, since ISO 32000-2 §10.7.4 makes a clip
+        // "the set of pixels that would be included by a fill operation" and "A zero-width or zero-height rectangle paints a line 1 pixel wide".
+        if (canvas.paintArea.width <= 0 || canvas.paintArea.height <= 0) {
+            this.unseen([...roots, ...this.marginLayers(page.margins ?? [])]);
+            this.marks(pdf, canvas);
+            return;
+        }
         const pageBorders: PhysicalSides = [canvas.borders.top, canvas.borders.right, canvas.borders.bottom, canvas.borders.left];
         const pagePadding: PhysicalSides = [canvas.padding.top, canvas.padding.right, canvas.padding.bottom, canvas.padding.left];
+        const clipped: boolean = canvas.bleed !== 0 || canvas.cropMarks || canvas.crossMarks;
+        if (clipped) {
+            pdf.content.save();
+            pdf.content.rectangle(canvas.paintArea.x, canvas.paintArea.y, canvas.paintArea.width, canvas.paintArea.height);
+            pdf.content.clip(false);
+        }
         // "its background painting area is the bleed area, which covers the entire page box, including its margins
         // (regardless of background-clip)"; "Page backgrounds are anchored within the page box's padding area by default".
-        this.backgrounds.paint(sheet, NO_SIDES, NO_SIDES, canvas.style, pdf, "border-box", NO_RADII,
+        this.backgrounds.paint(canvas.paintArea, NO_SIDES, NO_SIDES, canvas.style, pdf, "border-box", NO_RADII,
             { base: this.base, page: sheet, whole: [canvas.borderBox, pageBorders, pagePadding] });
         // "the page-margin boxes never interleave with parts of the document content", which is one stacking context of
         // z-index 0 above the page background; each margin box makes a stacking context and takes z-index as if positioned.
@@ -250,6 +267,10 @@ export class PagePainter {
         if (forms !== undefined) {
             pdf.content.paintXObject(pdf.useImage(forms.above));
         }
+        if (clipped) {
+            pdf.content.restore();
+        }
+        this.marks(pdf, canvas);
     }
 
     private pageLayer(fragment: BoxFragment, page: PageLayout, canvas: PageCanvas): Layer {
@@ -272,20 +293,34 @@ export class PagePainter {
         return [{ x: box[0], y: box[1], width: box[2], height: box[3] }, borders, padding];
     }
 
-    margins(fragments: ReadonlyArray<BoxFragment>, forms: MarginForms, document: PdfDocument, page: PdfPage): void {
-        // The margin boxes are painted in forms whose own space is the page in pixels.
+    margins(fragments: ReadonlyArray<BoxFragment>, forms: MarginForms, document: PdfDocument, page: PdfPage, canvas: PageCanvas): void {
+        // The margin boxes are painted in forms whose own space is the page in pixels; CSS Paged Media 3 §7.3: the bleed area is "the extent
+        // beyond the page box at which the page rendering is clipped", so the forms cover it as the page does.
         this.base = PathGeometry.IDENTITY;
-        this.page = { x: 0, y: 0, width: forms.above.width, height: forms.above.height };
+        this.page = { x: 0, y: 0, width: canvas.sheet.width, height: canvas.sheet.height };
         this.annotated = page;
-        this.reach = { x: 0, y: 0, width: forms.above.width, height: forms.above.height };
+        this.pageOffset = canvas.offset;
+        this.reach = canvas.paintArea;
         delete this.lens;
         this.moved = false;
         const layers: Array<Layer> = this.marginLayers(fragments);
         this.anchorVisibility(layers);
-        if (forms.below !== undefined) {
-            this.form(layers.filter((candidate: Layer) => candidate.z < 0), forms.below, document);
+        const empty: boolean = canvas.paintArea.width <= 0 || canvas.paintArea.height <= 0;
+        if (empty) {
+            this.unseen(layers);
         }
-        this.form(layers.filter((candidate: Layer) => forms.below === undefined || candidate.z >= 0), forms.above, document);
+        const shown: Array<Layer> = empty ? [] : layers;
+        if (forms.below !== undefined) {
+            this.form(shown.filter((candidate: Layer) => candidate.z < 0), forms.below, document, canvas.paintArea);
+        }
+        this.form(shown.filter((candidate: Layer) => forms.below === undefined || candidate.z >= 0), forms.above, document, canvas.paintArea);
+    }
+
+    private unseen(layers: ReadonlyArray<Layer>): void {
+        // Layers that a clip takes away whole are not drawn, and the destinations of their elements stay on the page as those of invisible boxes do.
+        for (const layer of layers) {
+            this.veiledMarks(layer.fragment, layer.transform, layer.frame, undefined, true);
+        }
     }
 
     formula(fragment: BoxFragment, transform: Transform, pdf: PdfPage, drawing: BoxContent, area: Box, page: Rectangle | undefined): ImageMarks {
@@ -352,12 +387,12 @@ export class PagePainter {
         }
     }
 
-    private form(layers: Array<Layer>, reserved: ImageResource, document: PdfDocument): void {
+    private form(layers: Array<Layer>, reserved: ImageResource, document: PdfDocument, area: Rectangle): void {
         const form: PdfPage = document.startForm(reserved.width, reserved.height, false, reserved);
         for (const layer of layers.sort(this.order)) {
             this.context(layer, form, false);
         }
-        document.finishForm(form, [0, 0, reserved.width, reserved.height], PathGeometry.IDENTITY);
+        document.finishForm(form, [area.x, area.y, area.width, area.height], PathGeometry.IDENTITY);
     }
 
     private marginLayers(fragments: ReadonlyArray<BoxFragment>): Array<Layer> {
@@ -407,10 +442,49 @@ export class PagePainter {
         return first.z - second.z;
     }
 
-    private pageSupported(canvas: PageCanvas): void {
-        if (canvas.bleed > 0 || canvas.cropMarks || canvas.crossMarks) {
-            throw new Error("The painting of bleed and marks is not implemented");
+    private marks(pdf: PdfPage, canvas: PageCanvas): void {
+        if (!canvas.cropMarks && !canvas.crossMarks) {
+            return;
         }
+        const trim: PageRectangle = this.points(canvas.trimBox);
+        const bleed: PageRectangle = this.points(canvas.bleedBox);
+        const outerTop: number = Math.min(trim.y, bleed.y);
+        const outerRight: number = Math.max(trim.x + trim.width, bleed.x + bleed.width);
+        const outerBottom: number = Math.max(trim.y + trim.height, bleed.y + bleed.height);
+        const outerLeft: number = Math.min(trim.x, bleed.x);
+        if (canvas.cropMarks) {
+            const left: number = outerLeft - MARK_GAP - MARK_ARM;
+            const right: number = outerRight + MARK_GAP;
+            const top: number = outerTop - MARK_GAP - MARK_ARM;
+            const bottom: number = outerBottom + MARK_GAP;
+            const horizontal: ReadonlyArray<readonly [number, number]> = [[left, trim.y], [right, trim.y], [left, trim.y + trim.height], [right, trim.y + trim.height]];
+            for (const [x, y] of horizontal) {
+                this.document.printerMark(pdf, { x, y: y - MARK_STROKE / 2, width: MARK_ARM, height: MARK_STROKE }, "horizontal", "CutMark");
+            }
+            const vertical: ReadonlyArray<readonly [number, number]> = [[trim.x, top], [trim.x, bottom], [trim.x + trim.width, top], [trim.x + trim.width, bottom]];
+            for (const [x, y] of vertical) {
+                this.document.printerMark(pdf, { x: x - MARK_STROKE / 2, y, width: MARK_STROKE, height: MARK_ARM }, "vertical", "CutMark");
+            }
+        }
+        if (canvas.crossMarks) {
+            const across: number = trim.x + trim.width / 2 - MARK_ARM / 2;
+            const down: number = trim.y + trim.height / 2 - MARK_ARM / 2;
+            const targets: ReadonlyArray<readonly [number, number]> = [
+                [across, outerTop - MARK_GAP - MARK_ARM], [across, outerBottom + MARK_GAP], [outerLeft - MARK_GAP - MARK_ARM, down], [outerRight + MARK_GAP, down]
+            ];
+            for (const [x, y] of targets) {
+                this.document.printerMark(pdf, { x, y, width: MARK_ARM, height: MARK_ARM }, "cross", "RegistrationTarget");
+            }
+        }
+    }
+
+    private points(rectangle: Rectangle): PageRectangle {
+        return {
+            x: rectangle.x * POINTS_PER_PIXEL,
+            y: rectangle.y * POINTS_PER_PIXEL,
+            width: rectangle.width * POINTS_PER_PIXEL,
+            height: rectangle.height * POINTS_PER_PIXEL
+        };
     }
 
     private context(entry: Layer, pdf: PdfPage, root: boolean): void {
@@ -584,14 +658,16 @@ export class PagePainter {
         const url: CssValue | undefined = (value.kind === "list" ? value.items : [value]).find((item: CssValue) => item.kind === "url");
         if (url === undefined || url.kind !== "url") {
             const shape: readonly [SvgPath, boolean] | null = this.clipShape(fragment, entry.transform, value);
-            pdf.content.save();
-            if (shape === null) {
-                pdf.content.rectangle(0, 0, 0, 0);
-                pdf.content.clip(false);
-            } else {
-                this.geometry.emit(shape[0], undefined, pdf.content);
-                pdf.content.clip(shape[1]);
+            // §6.1: "An empty clipping path will completely clip away the element", which a PDF clip cannot do, as a path of no area still holds
+            // pixels (ISO 32000-2 §10.7.4); the box's own transform is in force, so its destinations are placed without it.
+            const bounds: Box | undefined = shape === null ? undefined : this.geometry.bounds(shape[0], PathGeometry.IDENTITY);
+            if (shape === null || bounds === undefined || bounds[2] <= 0 || bounds[3] <= 0) {
+                this.veiledMarks(fragment, entry.transform, entry.frame, undefined, false);
+                return;
             }
+            pdf.content.save();
+            this.geometry.emit(shape[0], undefined, pdf.content);
+            pdf.content.clip(shape[1]);
             draw(pdf);
             pdf.content.restore();
             return;
@@ -604,13 +680,8 @@ export class PagePainter {
             draw(pdf);
             return;
         }
-        // §6.1: "An empty clipping path will completely clip away the element", whose destinations are still on the page.
         if (mask === null) {
-            pdf.content.save();
-            pdf.content.rectangle(0, 0, 0, 0);
-            pdf.content.clip(false);
-            draw(pdf);
-            pdf.content.restore();
+            this.veiledMarks(fragment, entry.transform, entry.frame, undefined, false);
             return;
         }
         const group: PdfPage = this.document.startForm(area[2], area[3], false);
@@ -1685,7 +1756,7 @@ export class PagePainter {
         const radii: CornerRadii = this.radii(style, shape);
         if (whole !== undefined) {
             pdf.content.save();
-            pdf.content.rectangle(rectangle.x, rectangle.y, rectangle.width, rectangle.height);
+            this.borders.shape(rectangle, NO_RADII, pdf);
             pdf.content.clip(false);
         }
         if (!root) {
@@ -1795,13 +1866,14 @@ export class PagePainter {
             return;
         }
         for (const name of names ?? []) {
-            this.document.addDestination(name, page, shown.x * POINTS_PER_PIXEL, shown.y * POINTS_PER_PIXEL);
+            this.document.addDestination(name, page, (shown.x + this.pageOffset) * POINTS_PER_PIXEL, (shown.y + this.pageOffset) * POINTS_PER_PIXEL);
         }
         if (hidden || shown.width <= 0 || shown.height <= 0 || (box.linkDestination === undefined && box.linkUri === undefined)) {
             return;
         }
         const area: PageRectangle = {
-            x: shown.x * POINTS_PER_PIXEL, y: shown.y * POINTS_PER_PIXEL, width: shown.width * POINTS_PER_PIXEL, height: shown.height * POINTS_PER_PIXEL
+            x: (shown.x + this.pageOffset) * POINTS_PER_PIXEL, y: (shown.y + this.pageOffset) * POINTS_PER_PIXEL,
+            width: shown.width * POINTS_PER_PIXEL, height: shown.height * POINTS_PER_PIXEL
         };
         if (box.linkDestination !== undefined) {
             this.document.linkToDestination(page, area, box.linkDestination);
@@ -1837,7 +1909,7 @@ export class PagePainter {
             if (page === undefined) {
                 this.collected?.destinations.push([name, shown.x, shown.y]);
             } else {
-                this.document.addDestination(name, page, shown.x * POINTS_PER_PIXEL, shown.y * POINTS_PER_PIXEL);
+                this.document.addDestination(name, page, (shown.x + this.pageOffset) * POINTS_PER_PIXEL, (shown.y + this.pageOffset) * POINTS_PER_PIXEL);
             }
         }
         for (const [rectangle, name, internal] of marks.links) {
@@ -1850,7 +1922,8 @@ export class PagePainter {
                 continue;
             }
             const area: PageRectangle = {
-                x: shown.x * POINTS_PER_PIXEL, y: shown.y * POINTS_PER_PIXEL, width: shown.width * POINTS_PER_PIXEL, height: shown.height * POINTS_PER_PIXEL
+                x: (shown.x + this.pageOffset) * POINTS_PER_PIXEL, y: (shown.y + this.pageOffset) * POINTS_PER_PIXEL,
+                width: shown.width * POINTS_PER_PIXEL, height: shown.height * POINTS_PER_PIXEL
             };
             if (internal) {
                 this.document.linkToDestination(page, area, name);

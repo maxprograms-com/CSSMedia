@@ -57,25 +57,26 @@
                                 </xref>
                             </entry>
                         </row>
-                        <row valign="middle">
+                        <row id="row-bleed" valign="middle">
                             <entry>
                                 <codeph>bleed</codeph>
                             </entry>
-                            <entry>Sets the bleed extension beyond the page box. <codeph>auto</codeph> uses <codeph>6pt</codeph> with crop marks and <codeph>0</codeph> otherwise.</entry>
+                            <entry>Sets how far the printing of the page reaches past each edge of the page box. <codeph>auto</codeph> is <codeph>6pt</codeph> when <codeph>marks</codeph> has <codeph>crop</codeph>, and <codeph>0</codeph> otherwise. A negative length stops the printing inside the page box.</entry>
                             <entry>
                                 <codeph>auto</codeph> or a length</entry>
                             <entry>
-                                <codeph>0</codeph> (<codeph>auto</codeph>)</entry>
+                                <codeph>auto</codeph>
+                            </entry>
                             <entry>
                                 <xref href="https://www.w3.org/TR/css-page-3/#descdef-page-bleed" scope="external" format="html">CSS Paged Media 3, <codeph>bleed</codeph>
                                 </xref>
                             </entry>
                         </row>
-                        <row valign="middle">
+                        <row id="row-marks" valign="middle">
                             <entry>
                                 <codeph>marks</codeph>
                             </entry>
-                            <entry>Requests crop marks, registration marks, or both outside the page box.</entry>
+                            <entry>Prints crop marks, registration marks, or both outside the page box and its bleed area.</entry>
                             <entry>
                                 <codeph>none</codeph>, <codeph>crop</codeph>, <codeph>cross</codeph>, or both <codeph>crop</codeph> and <codeph>cross</codeph>
                             </entry>

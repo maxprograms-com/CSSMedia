@@ -77,6 +77,12 @@ export class BorderPainter {
     }
 
     shape(rectangle: Rectangle, radii: CornerRadii, pdf: PdfPage): void {
+        // ISO 32000-2 §10.7.4: a fill or a clip takes every pixel its boundary passes through, so "A zero-width or zero-height rectangle paints a line
+        // 1 pixel wide"; a shape with no area is a single-point subpath instead, which §8.5.3.3.1 disregards and the next m or re overrides.
+        if (rectangle.width <= 0 || rectangle.height <= 0) {
+            pdf.content.moveTo(rectangle.x, rectangle.y);
+            return;
+        }
         if (radii.every((radius: number) => radius === 0)) {
             pdf.content.rectangle(rectangle.x, rectangle.y, rectangle.width, rectangle.height);
         } else {

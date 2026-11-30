@@ -74,6 +74,12 @@ export interface PageCanvas {
     context: PageContext;
     style: ComputedStyle;
     sheet: Size;
+    physical: Size;
+    marksBand: number;
+    offset: number;
+    trimBox: Rectangle;
+    bleedBox: Rectangle;
+    paintArea: Rectangle;
     margins: Edges;
     borders: Edges;
     padding: Edges;

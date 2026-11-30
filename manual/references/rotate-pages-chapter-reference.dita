@@ -2,7 +2,7 @@
 <!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
 <reference id="rotate-pages-chapter-reference">
     <title>Page orientation, bleed and marks reference</title>
-    <shortdesc>This reference lists the descriptor that turns a page after it is laid out.</shortdesc>
+    <shortdesc>This reference lists the descriptors that turn a page after it is laid out, print it past its edges, and add printer's marks around it.</shortdesc>
     <refbody>
         <section id="rotate-pages-descriptors">
             <title>Page descriptors</title>
@@ -11,6 +11,8 @@
                     <thead conkeyref="ref-headers/head-properties"><row><entry/><entry/><entry/><entry/><entry/></row></thead>
                     <tbody>
                         <row conkeyref="ref-page/row-page-orientation"><entry/><entry/><entry/><entry/><entry/></row>
+                        <row conkeyref="ref-page/row-bleed"><entry/><entry/><entry/><entry/><entry/></row>
+                        <row conkeyref="ref-page/row-marks"><entry/><entry/><entry/><entry/><entry/></row>
                     </tbody>
                 </tgroup>
             </table>

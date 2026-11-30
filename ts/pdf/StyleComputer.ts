@@ -18,13 +18,14 @@
  * or in the LICENSE file provided in the root of this repository.
  *******************************************************************************/
 
-import type { Declaration as CssTreeDeclaration, Value } from "css-tree";
+import type { Declaration as CssTreeDeclaration, LexerMatchResult, Value } from "css-tree";
 import { parse } from "css-tree";
 import { AsciiCase } from "../css/AsciiCase.js";
 import type { TriState } from "../css/ConditionEvaluator.js";
 import { DeclarationReader } from "../css/DeclarationReader.js";
 import { LogicalProperties } from "../css/LogicalProperties.js";
 import type { DescriptorDefinition, PropertyDefinition, PropertyTable } from "../css/PropertyTable.js";
+import type { MatchNode } from "../css/ShorthandExpander.js";
 import { ShorthandExpander } from "../css/ShorthandExpander.js";
 import type {
     ContainerCondition, ContainerQuery, CssWideKeyword, Declaration, DeclaredValue, KeywordValue, ParsedValue, PendingSubstitution, PropertyRule, ToggleValue
@@ -1127,20 +1128,29 @@ export class StyleComputer {
             return known;
         }
         let text: string | undefined;
+        let match: ((node: Value) => LexerMatchResult | undefined) | undefined;
         if (atRule !== undefined) {
             const descriptor: DescriptorDefinition | undefined = this.table.descriptor(atRule, property);
             text = descriptor?.initial;
+            const owner: string = atRule.replace(/^@/, "");
+            match = (node: Value): LexerMatchResult | undefined => this.table.matchDescriptor(owner, property, node);
         } else if (property === "font-family") {
             // CSS Fonts 4 §2.1: the initial value depends on the user agent.
             text = FontMatcher.DEFAULT_FAMILY;
         } else {
-            // An initial value written in prose, such as "depends on user agent", does not match the grammar and gives none.
-            const initial: string | undefined = this.definition(property)?.initial;
-            text = initial !== undefined && this.table.matchProperty(property, initial) !== undefined ? initial : undefined;
+            text = this.definition(property)?.initial;
+            match = (node: Value): LexerMatchResult | undefined => this.table.matchProperty(property, node);
         }
         let value: CssValue | undefined;
         try {
-            value = text === undefined ? undefined : this.parser.parse(parse(text, { context: "value" }) as Value);
+            const node: Value | undefined = text === undefined ? undefined : parse(text, { context: "value" }) as Value;
+            // An initial value written in prose, such as "depends on user agent", does not match the grammar and gives none; one that matches
+            // has its <length> zeros given their unit, as a declared value has.
+            const result: LexerMatchResult | undefined = node === undefined || match === undefined ? undefined : match(node);
+            if (result !== undefined) {
+                this.table.zeroLengths(result.matched as MatchNode);
+            }
+            value = node === undefined || (match !== undefined && result === undefined && atRule === undefined) ? undefined : this.parser.parse(node);
         } catch {
             value = undefined;
         }

@@ -22,7 +22,7 @@
                 </stepxmp>
                 <info>
                     <p>The first rule has no selector and applies to every page. The second applies to pages that match either selector. A selector is an optional page type name followed by page pseudo-classes, with no white space between them.</p>
-                    <p>A block can contain page properties, the <codeph>size</codeph> descriptor, and <xref href="#page-setup/page-margin-rules">page-margin rules</xref>.</p>
+                    <p>A block can contain page properties, the <codeph>size</codeph> descriptor, and <xref href="#page-setup/page-margin-rules">page-margin rules</xref>. <xref href="rotate-pages.dita#rotate-pages"/> explains the <codeph>page-orientation</codeph>, <codeph>bleed</codeph> and <codeph>marks</codeph> descriptors.</p>
                 </info>
             </step>
             <step id="set-page-size-with-size">
@@ -195,7 +195,6 @@ wide-table {
                     <p>With <codeph>auto</codeph>, an element takes the page type of its nearest ancestor that has a name. A box with a different page type than the page before it starts on a new page.</p>
                 </info>
             </step>
-            <!-- TODO: document marks and bleed when they are painted; page-orientation is in tasks/rotate-pages.dita -->
             <step id="page-margin-rules">
                 <cmd>Fill the page margins</cmd>
                 <info>

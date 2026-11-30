@@ -181,8 +181,8 @@ The inventory follows the code. When a selector, property, at-rule, or descripto
 
 ### @page
 
-- [~] @page / bleed
-- [~] @page / marks
+- [x] @page / bleed
+- [x] @page / marks
 - [x] @page / page-orientation
 - [x] @page / size
 

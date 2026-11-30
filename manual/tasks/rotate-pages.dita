@@ -2,7 +2,7 @@
 <!DOCTYPE task PUBLIC "-//OASIS//DTD DITA Task//EN" "task.dtd">
 <task id="rotate-pages">
     <title>Page orientation, bleed and marks</title>
-    <shortdesc>A page can be turned a quarter turn after it is laid out. The PDF then tells viewers and printers to show it turned. Use this to put a wide table on a landscape page in a document of portrait pages, so that all the pages face the same way in the book. The <xref href="../references/rotate-pages-chapter-reference.dita#rotate-pages-chapter-reference">page orientation, bleed and marks reference</xref> lists the descriptor used here.</shortdesc>
+    <shortdesc>A page can be turned a quarter turn after it is laid out, printed past its edges, and given marks that show the printer where to cut it. The <xref href="../references/rotate-pages-chapter-reference.dita#rotate-pages-chapter-reference">page orientation, bleed and marks reference</xref> lists the descriptors used here.</shortdesc>
     <taskbody>
         <context>
             <p>The element names in the examples, such as <codeph>wide</codeph>, are placeholders. Use the names that occur in your <xref href="../glossaries/XML.dita">XML</xref>. <xref href="page-setup.dita"/> explains <codeph>@page</codeph> rules and named pages.</p>
@@ -11,6 +11,7 @@
             <step id="name-the-page">
                 <cmd>Give the page a name and a size</cmd>
                 <info>
+                    <p>Turn a page to put a wide table on a landscape page in a document of portrait pages, so that all the pages face the same way in the book. The PDF tells viewers and printers to show the page turned.</p>
                     <p>Write a named page rule with the size that the content needs, and send the element to it with <codeph>page</codeph>:</p>
                 </info>
                 <stepxmp>
@@ -50,10 +51,53 @@ wide {
                     <p>The layout does not change: the margin boxes, the page number and the rest of the page are laid out on the page as it is, and they turn with it. A page that you do not name keeps <codeph>upright</codeph>, so only the pages of the named rule turn. You can also turn the pages of a selector, such as <codeph>@page :left</codeph>.</p>
                 </info>
             </step>
+            <step id="print-past-the-edges">
+                <cmd>Print past the edges of the page with <codeph>bleed</codeph></cmd>
+                <info>
+                    <p>Printed pages are cut to size, and the cut is never exact. A color that must reach the edge of the page is printed past it, into a bleed area that the cut removes. The <codeph>bleed</codeph> descriptor sets how far the bleed area reaches past each edge of the page box:</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">@page {
+    size: A5;
+    bleed: 3mm;
+    background-color: #dbe8f5;
+}
+</pre>
+                </stepxmp>
+                <info>
+                    <ul>
+                        <li>The page background fills the bleed area. Everything else on the page, such as a margin box with a negative margin, is printed up to the edge of the bleed area and cut there.</li>
+                        <li>A positive bleed makes the page in the PDF larger by the bleed on each side. The PDF records the page box as the trim box, where the page is cut, and the bleed area as the bleed box.</li>
+                        <li><codeph>auto</codeph>, the initial value, is <codeph>6pt</codeph> when <codeph>marks</codeph> has <codeph>crop</codeph>, and <codeph>0</codeph> otherwise.</li>
+                        <li>A negative length moves the edge of the bleed area inside the page box, so nothing is printed in a band of that width along each edge. If the band covers the whole page, nothing of the page is printed.</li>
+                    </ul>
+                </info>
+            </step>
+            <step id="add-marks">
+                <cmd>Add crop and registration marks with <codeph>marks</codeph></cmd>
+                <info>
+                    <p>The <codeph>marks</codeph> descriptor adds marks for the printer outside the page:</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">@page {
+    size: A5;
+    bleed: 3mm;
+    marks: crop cross;
+}
+</pre>
+                </stepxmp>
+                <info>
+                    <ul>
+                        <li><codeph>crop</codeph> prints crop marks: short lines in line with the edges of the page box, two at each corner. They show where to cut.</li>
+                        <li><codeph>cross</codeph> prints registration marks: a circle with a cross through it, outside the middle of each edge. They show whether the inks line up.</li>
+                        <li>Give one keyword or both, in any order. <codeph>none</codeph>, the initial value, prints no marks.</li>
+                    </ul>
+                    <p>The marks are printed outside the bleed area, in a band that the page in the PDF adds around it, so no mark reaches the page or its bleed. Each mark is a printer's mark annotation, separate from the content of the page. The marks are drawn in every ink at once, so they appear on every printing plate, and they show black on screen.</p>
+                </info>
+            </step>
         </steps>
-        <!-- TODO: bleed and marks stop the run (PagePainter.pageSupported()); document them in this chapter when they are painted -->
         <result>
-            <p>The pages that hold wide content are laid out in the size they need and shown turned, in line with the other pages.</p>
+            <p>The pages that hold wide content are shown turned, in line with the other pages. The colors of the pages reach past their edges, and the marks show the printer where to cut and how to line up the inks.</p>
         </result>
     </taskbody>
 </task>

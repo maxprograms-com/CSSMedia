@@ -50,6 +50,7 @@ export class PdfColorSpaces {
     private readonly profiles: Map<string, ColorSpaceResource> = new Map<string, ColorSpaceResource>();
     private lab?: ColorSpaceResource;
     private linear?: ColorSpaceResource;
+    private all?: ColorSpaceResource;
 
     constructor(file: PdfFile) {
         this.file = file;
@@ -59,6 +60,17 @@ export class PdfColorSpaces {
         this.profiles.clear();
         delete this.lab;
         delete this.linear;
+        delete this.all;
+    }
+
+    registration(): ColorSpaceResource {
+        // §8.6.6.4: the colourant All "shall refer collectively to all colourants available on an output device"; processors ignore its
+        // alternate space and tint transform, which "shall still be provided": DeviceGray, where the full tint 1 is black.
+        if (this.all === undefined) {
+            const object: number = this.file.add("<< /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >>");
+            this.all = { key: "Sep" + object, value: "[/Separation /All /DeviceGray " + this.syntax.reference(object) + "]", components: 1 };
+        }
+        return this.all;
     }
 
     linearRgb(): ColorSpaceResource {

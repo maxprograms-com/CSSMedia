@@ -128,6 +128,7 @@ export class DeclarationReader {
         if (result === undefined) {
             return undefined;
         }
+        this.table.zeroLengths(result.matched as MatchNode);
         if (!shorthand) {
             const value: CssValue | undefined = this.values.parse(declaration.value);
             return value === undefined ? undefined : [{ property, value: { kind: "value", value }, important }];
@@ -322,9 +323,11 @@ export class DeclarationReader {
             return undefined;
         }
         this.resolveUrls(declaration.value, baseUrl);
-        if (!this.table.matchesDescriptor(atRule, name, declaration.value)) {
+        const result: LexerMatchResult | undefined = this.table.matchDescriptor(atRule, name, declaration.value);
+        if (result === undefined) {
             return undefined;
         }
+        this.table.zeroLengths(result.matched as MatchNode);
         const value: CssValue | undefined = this.values.parse(declaration.value);
         return value === undefined || this.values.anchored(value) ? undefined : { kind: "value", value };
     }

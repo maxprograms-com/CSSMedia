@@ -34,7 +34,7 @@ import type { CrossReferences } from "../pdf/CrossReferences.js";
 import { CounterScopes } from "../pdf/CounterScopes.js";
 import type { PageCanvas, PageContext, PageGroup, PageMarginBox, Rectangle, Size } from "../pdf/PageCanvas.js";
 import type { PdfDocument } from "../writer/PdfDocument.js";
-import type { ImageResource, PdfPage } from "../writer/PdfPage.js";
+import type { ImageResource, PageRectangle, PdfPage } from "../writer/PdfPage.js";
 import { MarginBoxes } from "./MarginBoxes.js";
 import { NamedValues } from "./NamedValues.js";
 
@@ -248,9 +248,9 @@ export class PageDriver {
         // CSS Paged Media 3 §6.1: the pages counter "is always the total number of pages in the document".
         for (const kept of this.later) {
             const counters: Array<Counter> = [...kept.counters, { name: PAGES, creator: state.node, value: position - 1 }];
-            const sheet: Size = kept.canvas.sheet;
-            const annotations: PdfPage = this.document.annotationPage(kept.page, sheet.width * POINTS_PER_PIXEL, sheet.height * POINTS_PER_PIXEL);
-            this.painter.margins(this.margins.boxes(kept.canvas, counters, kept.strings, kept.running), kept.forms, this.document, annotations);
+            const physical: Size = kept.canvas.physical;
+            const annotations: PdfPage = this.document.annotationPage(kept.page, physical.width * POINTS_PER_PIXEL, physical.height * POINTS_PER_PIXEL);
+            this.painter.margins(this.margins.boxes(kept.canvas, counters, kept.strings, kept.running), kept.forms, this.document, annotations, kept.canvas);
             this.document.finishAnnotations(kept.annotations, [...kept.earlier, ...annotations.annotationObjects]);
         }
         this.later.length = 0;
@@ -292,10 +292,10 @@ export class PageDriver {
             const counters: Array<Counter> = [...this.documentCounters(token), ...state.counters.map((counter: Counter): Counter => ({ ...counter }))];
             if (this.setup.marginsLater) {
                 // §4.2: the margin boxes do not change the page area, so they can wait for what only the whole layout gives.
-                const sheet: Size = page.canvas.sheet;
-                const forms: MarginForms = { above: this.document.reserveForm(sheet.width, sheet.height) };
+                const area: Rectangle = page.canvas.paintArea;
+                const forms: MarginForms = { above: this.document.reserveForm(area.width, area.height) };
                 if (page.canvas.marginBoxes.some((margin: PageMarginBox) => this.zIndex(margin.style) < 0)) {
-                    forms.below = this.document.reserveForm(sheet.width, sheet.height);
+                    forms.below = this.document.reserveForm(area.width, area.height);
                 }
                 page.forms = forms;
                 later = { canvas: page.canvas, counters, strings: state.strings.copy(), running: state.running.copy(), forms };
@@ -1499,16 +1499,30 @@ export class PageDriver {
     }
 
     private emit(page: PageLayout, later?: Omit<LaterMargins, "page" | "annotations" | "earlier">): void {
-        const sheet: Size = page.canvas.sheet;
-        const pdf: PdfPage = this.document.addPage(sheet.width * POINTS_PER_PIXEL, sheet.height * POINTS_PER_PIXEL);
+        const canvas: PageCanvas = page.canvas;
+        const physical: Size = canvas.physical;
+        const pdf: PdfPage = this.document.addPage(physical.width * POINTS_PER_PIXEL, physical.height * POINTS_PER_PIXEL);
+        if (canvas.bleed !== 0 || canvas.cropMarks || canvas.crossMarks) {
+            pdf.setBox("TrimBox", this.points(canvas.trimBox));
+            pdf.setBox("BleedBox", this.points(canvas.bleedBox));
+        }
         // CSS Page 3 §7.1.2: the page is laid out as it is and then displayed a quarter turn to the left or to the right.
-        if (page.canvas.orientation !== "upright") {
-            pdf.rotate(page.canvas.orientation === "rotate-right" ? 90 : 270);
+        if (canvas.orientation !== "upright") {
+            pdf.rotate(canvas.orientation === "rotate-right" ? 90 : 270);
         }
         this.painter.paint(page, pdf);
         if (later !== undefined) {
             this.later.push({ ...later, page: pdf.object, annotations: this.document.deferAnnotations(pdf), earlier: [...pdf.annotationObjects] });
         }
         this.document.finishPage(pdf);
+    }
+
+    private points(rectangle: Rectangle): PageRectangle {
+        return {
+            x: rectangle.x * POINTS_PER_PIXEL,
+            y: rectangle.y * POINTS_PER_PIXEL,
+            width: rectangle.width * POINTS_PER_PIXEL,
+            height: rectangle.height * POINTS_PER_PIXEL
+        };
     }
 }
