@@ -15,5 +15,6 @@ rm -f "$OUTPUT"
 
 cd plugin
 zip -r "../$OUTPUT" . -x ".DS_Store"
+zip -j "../$OUTPUT" ../../LICENSE
 
 echo "Wrote $OUTPUT"

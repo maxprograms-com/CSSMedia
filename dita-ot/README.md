@@ -15,7 +15,7 @@ engine, using a stylesheet (and fonts) bundled inside the plug-in.
 
 Given a DITA map, the plug-in runs:
 
-```
+```sh
 dita -i <map>.ditamap -f cssmedia [-o <path/to/outdir>]
 ```
 
@@ -132,7 +132,7 @@ directory and re-pack.
 
 ## Project layout
 
-```
+```text
 dita-ot/
   pack.sh            # packs plugin/ into com.maxprograms.cssmedia.zip
   plugin/            # the plug-in itself
