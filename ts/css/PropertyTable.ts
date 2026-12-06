@@ -91,6 +91,7 @@ export class PropertyTable {
     static readonly TOC_DEPTH: string = PropertyTable.PREFIX + "toc-depth";
     static readonly TOC_LABEL: string = PropertyTable.PREFIX + "toc-label";
     static readonly TOC_LEADER: string = PropertyTable.PREFIX + "toc-leader";
+    static readonly DEFAULT_TEX_FONT: string = PropertyTable.PREFIX + "default-tex-font";
 
     private static readonly CSSMEDIA_TYPES: Readonly<Record<string, string>> = {
         "target": "<target-counter()> | <target-counters()> | <target-text()> | <" + PropertyTable.LINK_COUNTER + "()>",
@@ -133,6 +134,10 @@ export class PropertyTable {
         },
         {
             name: PropertyTable.TOC_LEADER, value: "<leader-type>", initial: "dotted", appliesTo: "table of contents entries", inherited: "no", percentages: "N/A",
+            computedValue: "as specified", spec: "cssmedia"
+        },
+        {
+            name: PropertyTable.DEFAULT_TEX_FONT, value: "none | <family-name>", initial: "none", appliesTo: "the root element", inherited: "no", percentages: "N/A",
             computedValue: "as specified", spec: "cssmedia"
         }
     ];

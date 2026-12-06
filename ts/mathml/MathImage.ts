@@ -18,7 +18,7 @@
  * or in the LICENSE file provided in the root of this repository.
  *******************************************************************************/
 
-import type { ContainerQuery, Declaration, DeclaredValue, DescriptorRule, PropertyRule, StyleRule, Stylesheet } from "../css/Stylesheet.js";
+import type { ContainerQuery, Declaration, DeclaredValue, DescriptorRule, FontFaceRule, PropertyRule, StyleRule, Stylesheet } from "../css/Stylesheet.js";
 import { StylesheetReader } from "../css/StylesheetReader.js";
 import type { CssValue } from "../css/values/CssValue.js";
 import type { ElementSource, GeneratedBoxes, ImageAlpha, ImageDrawing, ImageFormat, ImageReader, ImageRequest, ImageSamples, ImageSize } from "../images/ImageFormats.js";
@@ -74,6 +74,15 @@ interface Formula {
     fixed: boolean;
 }
 
+export interface ParsedFormula {
+    root: SourceElement;
+    prefixes: ReadonlyMap<string, string>;
+    instructions: ReadonlyArray<string>;
+    lineWidth?: number;
+    fontFaces?: ReadonlyArray<FontFaceRule>;
+    sharedFonts?: boolean;
+}
+
 type Language = readonly [MathMarkup, Cascade, StyleComputer];
 
 const MATH_INNER: string = "math";
@@ -88,15 +97,16 @@ export class MathImage implements ImageFormat {
     private static readonly TOLERANCE: number = 0.001;
 
     private readonly document: PdfDocument;
-    private readonly images: ImageFormats;
-    private readonly input: Input;
-    private readonly setup: () => PageSetup;
+    protected readonly images: ImageFormats;
+    protected readonly input: Input;
+    protected readonly setup: () => PageSetup;
     private readonly displays: DisplayTypes = new DisplayTypes();
     private readonly sizes: BoxSizes = new BoxSizes((): number | undefined => undefined);
     private own?: Language;
     private last?: Formula;
     private noSheet?: Stylesheet;
     private readonly painters: Map<FontMetrics, readonly [PagePainter, MathPainter]> = new Map<FontMetrics, readonly [PagePainter, MathPainter]>();
+    private readonly borrowed: Map<string, DocumentFonts> = new Map<string, DocumentFonts>();
 
     constructor(document: PdfDocument, images: ImageFormats, input: Input, setup: () => PageSetup) {
         this.document = document;
@@ -139,14 +149,19 @@ export class MathImage implements ImageFormat {
         return this.own;
     }
 
-    private linkedSheet(tree: XmlTreeBuilder, href: string): Stylesheet {
+    private linkedSheet(instructions: ReadonlyArray<string>, href: string): Stylesheet {
         // A file with no style sheet of its own takes an empty one, so that nothing of the document's reaches it.
-        const instructions: ReadonlyArray<string> = tree.getStyleInstructions();
         if (instructions.length > 0) {
             return new StylesheetReader(this.input.table).readLinked(instructions, href);
         }
         this.noSheet = this.noSheet ?? new StylesheetReader(this.input.table).readLinked(instructions, href);
         return this.noSheet;
+    }
+
+    protected parsed(read: ImageReader, href: string): ParsedFormula {
+        const tree: XmlTreeBuilder = new XmlTreeBuilder();
+        const root: SourceElement = tree.buildFromImage(read, href);
+        return { root, prefixes: tree.getPrefixes(), instructions: tree.getStyleInstructions() };
     }
 
     replaces(source: ElementSource): boolean {
@@ -317,23 +332,29 @@ export class MathImage implements ImageFormat {
         let fonts: DocumentFonts = this.input.fonts;
         let palettes: ReadonlyArray<PaletteRule> = setup.palettes;
         let generated: ReadonlyMap<SourceElement, GeneratedBoxes> | undefined;
+        let fixedWidth: number | undefined = available;
+        let lineWidth: number | undefined;
         // Fonts of a file's own rules serve only that file, so a document with many such files does not keep them all.
         let kept: boolean = true;
         if (source === undefined) {
             // A file is a document of its own: the document's style sheet and its @font-face rules (CSS Fonts 4 §4) do not reach
             // into it, and it has the MathML rules, its own markup and the style sheets its prolog links.
-            const tree: XmlTreeBuilder = new XmlTreeBuilder();
+            let parsed: ParsedFormula;
             try {
-                element = tree.buildFromImage(read, href);
+                parsed = this.parsed(read, href);
             } catch (error) {
                 this.images.report(href, "cannot be parsed: " + (error instanceof Error ? error.message : String(error)));
                 return undefined;
             }
-            const sheet: Stylesheet = this.linkedSheet(tree, href);
+            element = parsed.root;
+            lineWidth = parsed.lineWidth;
+            const sheet: Stylesheet = this.linkedSheet(parsed.instructions, href);
             this.keep(sheet.diagnostics);
-            fonts = this.input.fontsFor(sheet.fontFaces, sheet.fontFeatureValues);
-            kept = sheet.fontFaces.length === 0 && sheet.fontFeatureValues.length === 0 && sheet.fontPalettes.length === 0;
-            language = this.language(element, tree.getPrefixes(), href, fonts[0], sheet);
+            const borrowed: ReadonlyArray<FontFaceRule> = parsed.fontFaces ?? [];
+            const shared: boolean = borrowed.length === 0 || parsed.sharedFonts === true;
+            fonts = this.fileFonts(sheet, borrowed, shared);
+            kept = shared && sheet.fontFaces.length === 0 && sheet.fontFeatureValues.length === 0 && sheet.fontPalettes.length === 0;
+            language = this.language(element, parsed.prefixes, href, fonts[0], sheet);
             style = language[2].compute(StyleComputer.input(language[1].element(element, () => false), setup.viewport, StyleComputer.NO_CONTAINERS, undefined, undefined, element));
             root = style;
             generated = this.fileContent(element, style, language, setup);
@@ -346,6 +367,10 @@ export class MathImage implements ImageFormat {
             generated = source.generated;
         }
         const [metrics, text]: DocumentFonts = fonts;
+        if (lineWidth !== undefined) {
+            // A file that sets its own line width gives it in multiples of its root font size, as a TeX length is in rem.
+            fixedWidth = lineWidth * metrics.fontSize(style.values);
+        }
         const [markup, cascade, computer]: Language = language;
         const boxes: MathBoxes = new MathBoxes(markup, cascade, computer, setup.references, generated);
         const box: ElementBox | undefined = boxes.build(element, style, setup.viewport, root);
@@ -356,7 +381,7 @@ export class MathImage implements ImageFormat {
         text.prepare(sequences);
         const host: BlockLayout = new BlockLayout(metrics, text, this.images);
         const layout: MathLayout = new MathLayout(host, new BoxSizes((): number | undefined => undefined), metrics, boxes.elements);
-        const fragment: BoxFragment = layout.formula(box, {}, available);
+        const fragment: BoxFragment = layout.formula(box, {}, fixedWidth);
         // MathML 4 §2.2.1: by overflow, a formula wider than the width available is scaled to fit or cut off at it, as scroll shows
         // it too in a PDF; linebreak and elide have laid it out in that width already.
         const math: MathElement | undefined = boxes.elements.get(box);
@@ -369,6 +394,21 @@ export class MathImage implements ImageFormat {
         const fixed: boolean = this.fixedInside(fragment);
         this.last = { key, fragment, layout, metrics, palettes, kept, factor, clipped, boxWidth, fixed };
         return this.last;
+    }
+
+    private fileFonts(sheet: Stylesheet, borrowed: ReadonlyArray<FontFaceRule>, shared: boolean): DocumentFonts {
+        // The fonts of rules taken from the document are kept for the next file only when they may be shared; a font that a file
+        // chose for itself serves that file alone.
+        if (borrowed.length === 0 || !shared || sheet.fontFaces.length > 0 || sheet.fontFeatureValues.length > 0) {
+            return this.input.fontsFor([...sheet.fontFaces, ...borrowed], sheet.fontFeatureValues);
+        }
+        const key: string = borrowed.map((rule: FontFaceRule) => String(rule.order)).join(" ");
+        let fonts: DocumentFonts | undefined = this.borrowed.get(key);
+        if (fonts === undefined) {
+            fonts = this.input.fontsFor(borrowed, []);
+            this.borrowed.set(key, fonts);
+        }
+        return fonts;
     }
 
     private fixedInside(fragment: BoxFragment): boolean {

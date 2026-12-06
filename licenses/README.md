@@ -17,6 +17,16 @@ CSSMedia uses components and data from these projects:
 - Available from <https://github.com/csstree/csstree>
 - Published under [MIT License](https://github.com/csstree/csstree/blob/master/LICENSE)
 
+## LaTeX
+
+- Available from <https://github.com/latex3/latex2e>
+- Published under [LaTeX Project Public License 1.3c](https://www.latex-project.org/lppl/lppl-1-3c/)
+
+## mathtools
+
+- Available from <https://ctan.org/pkg/mathtools>
+- Published under [LaTeX Project Public License 1.3c](https://www.latex-project.org/lppl/lppl-1-3c/)
+
 ## Noto Fonts
 
 - Available from <https://fonts.google.com/noto>
@@ -52,6 +62,11 @@ CSSMedia uses components and data from these projects:
 - Available from <https://github.com/unicode-org/cldr-json>
 - Published under [Unicode License v3](https://github.com/unicode-org/cldr-json/blob/main/LICENSE)
 
+## unicode-math
+
+- Available from <https://ctan.org/pkg/unicode-math>
+- Published under [LaTeX Project Public License 1.3c](https://www.latex-project.org/lppl/lppl-1-3c/)
+
 ## Universal Shaping Engine data
 
 - Available from <https://github.com/microsoft/font-tools/tree/main/USE>
@@ -66,3 +81,8 @@ CSSMedia uses components and data from these projects:
 
 - Available from <https://github.com/w3c/webref>
 - Published under [MIT License](https://github.com/w3c/webref/blob/main/LICENSE)
+
+## xcolor
+
+- Available from <https://ctan.org/pkg/xcolor>
+- Published under [LaTeX Project Public License 1.3c](https://www.latex-project.org/lppl/lppl-1-3c/)

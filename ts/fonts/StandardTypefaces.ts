@@ -30,6 +30,9 @@ const ITALIC: number = 0x0001;
 const BOLD: number = 0x0020;
 const REGULAR: number = 0x0040;
 const OBLIQUE: number = 0x0200;
+const LATIN_FAMILIES: ReadonlySet<string> = new Set<string>(["Times", "Helvetica", "Courier"]);
+const MAC_OS_SYMBOLS: ReadonlySet<string> = new Set<string>(["notequal", "infinity", "lessequal", "greaterequal", "partialdiff", "summation", "product", "pi",
+    "integral", "Omega", "radical", "approxequal", "Delta", "lozenge", "apple"]);
 
 export class StandardTypefaces {
 
@@ -85,8 +88,14 @@ export class StandardTypefaces {
     }
 
     private characterMap(data: StandardFontData): CharacterMap {
+        // ISO 32000-2 Table 113: the mathematical symbols of Mac OS Roman are outside the Latin encodings, and a viewer's Times,
+        // Helvetica or Courier may draw them wider than their AFM widths; the standard Symbol font has them all.
+        const latin: boolean = LATIN_FAMILIES.has(data.family);
         const pairs: Array<[number, number]> = [];
         data.codes.forEach((codes: ReadonlyArray<number>, index: number) => {
+            if (latin && MAC_OS_SYMBOLS.has(data.glyphNames[index])) {
+                return;
+            }
             for (const code of codes) {
                 pairs.push([code, index + 1]);
             }

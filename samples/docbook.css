@@ -104,6 +104,11 @@
     -cssmedia-lang: attr(lang);
 }
 
+/* The math font of the TeX images */
+:root {
+    -cssmedia-default-tex-font: "Noto Sans Math";
+}
+
 article,
 book,
 set {

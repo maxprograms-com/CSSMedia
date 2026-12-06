@@ -179,6 +179,7 @@ const BOTTOM: number = 3;
 const ARROWS: ReadonlyMap<string, readonly [number, number, number, number, boolean]> = new Map<string, readonly [number, number, number, number, boolean]>([
     ["uparrow", [0.5, 1, 0.5, 0, false]], ["downarrow", [0.5, 0, 0.5, 1, false]], ["rightarrow", [0, 0.5, 1, 0.5, false]], ["leftarrow", [1, 0.5, 0, 0.5, false]],
     ["northeastarrow", [0, 1, 1, 0, false]], ["northwestarrow", [1, 1, 0, 0, false]], ["southeastarrow", [0, 0, 1, 1, false]], ["southwestarrow", [1, 0, 0, 1, false]],
+    ["updiagonalarrow", [0, 1, 1, 0, false]], ["downdiagonalarrow", [0, 0, 1, 1, false]],
     ["updownarrow", [0.5, 1, 0.5, 0, true]], ["leftrightarrow", [0, 0.5, 1, 0.5, true]], ["northwestsoutheastarrow", [0, 0, 1, 1, true]],
     ["northeastsouthwestarrow", [0, 1, 1, 0, true]]
 ]);
@@ -465,8 +466,10 @@ export class MathLayout {
     private flattens(box: ElementBox): boolean {
         // §3.1.7.1 lets the renderer choose its breaks inside rows; a positioned row stays one box, so that it keeps its offset and stays the
         // containing block of the positioned boxes inside it (CSS Position 3 §2.1).
+        // MathML Core §3.8: semantics is laid out as an mrow of its first child, so its rows break as rows do.
         const position: string = this.keyword(box, "position");
-        return this.isMath(box) && box.element !== undefined && (this.data(box)?.name === "mrow" || this.data(box)?.name === "mstyle") && this.core(box) === undefined
+        const name: string | undefined = this.data(box)?.name;
+        return this.isMath(box) && box.element !== undefined && (name === "mrow" || name === "mstyle" || name === "semantics") && this.core(box) === undefined
             && (position === "" || position === "static");
     }
 

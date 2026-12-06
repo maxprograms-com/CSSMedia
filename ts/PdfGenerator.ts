@@ -60,6 +60,7 @@ import { FontMatcher } from "./pdf/FontMatcher.js";
 import { FontMetrics } from "./pdf/FontMetrics.js";
 import { InlineTextBuilder } from "./pdf/InlineTextBuilder.js";
 import { MathImage } from "./mathml/MathImage.js";
+import { TexImage } from "./tex/TexImage.js";
 import type { PageContext, Rectangle, Size } from "./pdf/PageCanvas.js";
 import { PageCanvasBuilder } from "./pdf/PageCanvasBuilder.js";
 import { QuoteSystems } from "./pdf/QuoteSystems.js";
@@ -174,6 +175,7 @@ export class PdfGenerator {
         let setup: PageSetup | undefined;
         images.register(SvgImage.accepts, (): ImageFormat => new SvgImage(document, images, colors, input, (): PageSetup => setup as PageSetup), SvgImage.NAMESPACES);
         images.register(MathImage.accepts, (): ImageFormat => new MathImage(document, images, input, (): PageSetup => setup as PageSetup), [MathImage.NAMESPACE]);
+        images.register(TexImage.accepts, (): ImageFormat => new TexImage(document, images, input, (): PageSetup => setup as PageSetup));
         images.setNamespaces(input.prefixes, input.root.getAttributeValue("xmlns"));
         try {
             setup = this.pageSetup(input, references, images, colors, document);

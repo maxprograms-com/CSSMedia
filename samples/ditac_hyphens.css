@@ -76,9 +76,16 @@
     font-family: "Noto Sans JP", "Noto Sans", sans-serif;
 }
 
-/* Automatic hyphenation for the whole document, with the patterns of each language. */
+@font-face {
+    font-family: "Noto Sans Math";
+    src: url("./fonts/NotoSansMath-Regular.ttf");
+}
+
+/* Automatic hyphenation for the whole document, with the patterns of each language,
+   and the math font of the TeX images */
 :root {
     hyphens: auto;
+    -cssmedia-default-tex-font: "Noto Sans Math";
 }
 
 /* ------------------------------------------------------------------ */

@@ -1,0 +1,391 @@
+/*******************************************************************************
+ * Copyright (c) 2026 Maxprograms. All rights reserved.
+ *
+ * Licensed under the Business Source License 1.1 (the "License");
+ * you may not use this file except in compliance with the License.
+ *
+ * Change Date: 2030-11-01
+ * Change License: Mozilla Public License, v. 2.0
+ *
+ * Additional Use Grant:
+ * You may make production use of the Licensed Work for personal use,
+ * educational use, and academic research. "Personal use" means use by an
+ * individual for their own purposes, and not on behalf of an employer, client
+ * or other organization. You may also make production use of the Licensed Work
+ * for trial purposes for a period of up to 30 days.
+ *
+ * You may obtain a copy of the License at https://spdx.org/licenses/BUSL-1.1.html
+ * or in the LICENSE file provided in the root of this repository.
+ *******************************************************************************/
+
+export interface TexToken {
+    category: number;
+    text: string;
+    noexpand?: boolean;
+}
+
+export interface TexGlue {
+    width: number;
+    stretch: number;
+    stretchOrder: number;
+    shrink: number;
+    shrinkOrder: number;
+}
+
+export type TexValue = number | TexGlue | ReadonlyArray<TexToken> | string;
+
+export type TexRegisterKind = "int" | "dimen" | "glue" | "mu" | "toks";
+
+export interface TexMacro {
+    type: "macro";
+    delimiters: ReadonlyArray<ReadonlyArray<TexToken>>;
+    brace: boolean;
+    body: ReadonlyArray<TexToken>;
+    long: boolean;
+    outer: boolean;
+    protected: boolean;
+    optional?: ReadonlyArray<TexToken>;
+}
+
+export interface TexPrimitive {
+    type: "primitive";
+    name: string;
+    code: number;
+}
+
+export interface TexCharacterMeaning {
+    type: "character";
+    category: number;
+    text: string;
+}
+
+export interface TexCodeMeaning {
+    type: "chardef" | "mathchardef";
+    value: number;
+}
+
+export interface TexRegisterMeaning {
+    type: "register";
+    kind: TexRegisterKind;
+    key: string;
+}
+
+export interface TexSymbolMeaning {
+    type: "symbol";
+    codepoint: number;
+    texClass: number;
+    family: number;
+}
+
+export type TexMeaning = TexMacro | TexPrimitive | TexCharacterMeaning | TexCodeMeaning | TexRegisterMeaning | TexSymbolMeaning;
+
+export type TexClass = "ord" | "op" | "bin" | "rel" | "open" | "close" | "punct" | "inner";
+
+export type TexList = Array<TexNode>;
+
+export type TexNode = TexAtom | TexSpace | TexStyleNode | TexChoice | TexColorNode | TexNonscript | TexRule | TexMiddle;
+
+export interface TexAtom {
+    kind: "atom";
+    texClass: TexClass;
+    nucleus: TexNucleus;
+    superscript?: TexList;
+    subscript?: TexList;
+    limits?: number;
+    version?: string;
+}
+
+export interface TexSpace {
+    kind: "space";
+    width: number;
+    unit: "rem" | "em";
+    fill: boolean;
+}
+
+export interface TexStyleNode {
+    kind: "style";
+    style: number;
+}
+
+export interface TexChoice {
+    kind: "choice";
+    lists: readonly [TexList, TexList, TexList, TexList];
+}
+
+export interface TexColorNode {
+    kind: "color";
+    color?: string;
+}
+
+export interface TexNonscript {
+    kind: "nonscript";
+}
+
+export interface TexRule {
+    kind: "rule";
+    width: number;
+    height: number;
+    depth: number;
+    visible: boolean;
+}
+
+export interface TexMiddle {
+    kind: "middle";
+    delimiter?: string;
+}
+
+export type TexNucleus = TexCharacter | TexSublist | TexFraction | TexRadical | TexAccent | TexStack | TexFenced | TexDelimiter | TexTable | TexText
+    | TexEnclosure | TexPadded | TexGraphic | TexImageReference | TexError | TexMultiscripts | TexStyled;
+
+export interface TexCharacter {
+    kind: "char";
+    text: string;
+    family: number;
+    letter: boolean;
+    bold: boolean;
+    styled: boolean;
+}
+
+export interface TexSublist {
+    kind: "list";
+    list: TexList;
+}
+
+export interface TexFraction {
+    kind: "fraction";
+    numerator: TexList;
+    denominator: TexList;
+    thickness?: number;
+    left?: string;
+    right?: string;
+}
+
+export interface TexRadical {
+    kind: "radical";
+    body: TexList;
+    index?: TexList;
+}
+
+export interface TexAccent {
+    kind: "accent";
+    body: TexList;
+    mark: string;
+    stretchy: boolean;
+    under: boolean;
+}
+
+export interface TexStack {
+    kind: "stack";
+    base: TexList;
+    over?: TexList;
+    under?: TexList;
+}
+
+export interface TexFenced {
+    kind: "fenced";
+    left?: string;
+    right?: string;
+    body: TexList;
+}
+
+export interface TexDelimiter {
+    kind: "delimiter";
+    text?: string;
+    size: number;
+    inline: boolean;
+}
+
+export interface TexCell {
+    list?: TexList;
+    text?: TexHList;
+    span: number;
+    align: string;
+    paddingStart: number;
+    paddingEnd: number;
+    width?: number;
+    style: number;
+    version?: string;
+    fonts?: number;
+    borderStart?: string;
+    borderEnd?: string;
+    borderTop?: string;
+    borderBottom?: string;
+}
+
+export interface TexRow {
+    cells: Array<TexCell>;
+    depth: number;
+    gap: number;
+    tag?: TexHList;
+    intertext?: TexHList;
+}
+
+export interface TexTable {
+    kind: "table";
+    rows: Array<TexRow>;
+    columns: number;
+    layout: string;
+    display: boolean;
+    vertical: string;
+    strut?: readonly [number, number];
+    pairs: number;
+    width?: number;
+}
+
+export interface TexText {
+    kind: "text";
+    items: TexHList;
+}
+
+export interface TexEnclosure {
+    kind: "enclose";
+    notation: string;
+    body: TexList;
+}
+
+export interface TexPadded {
+    kind: "padded";
+    body?: TexList;
+    text?: TexHList;
+    width?: number;
+    height?: number;
+    depth?: number;
+    voffset?: number;
+    shift?: number;
+    phantom: boolean;
+}
+
+export interface TexGraphic {
+    kind: "graphic";
+    index: number;
+}
+
+export interface TexImageReference {
+    kind: "image";
+    source: string;
+    width?: number;
+    height?: number;
+}
+
+export interface TexError {
+    kind: "error";
+    text: string;
+}
+
+export interface TexMultiscripts {
+    kind: "multiscripts";
+    base: TexList;
+    post: ReadonlyArray<readonly [TexList | undefined, TexList | undefined]>;
+    pre: ReadonlyArray<readonly [TexList | undefined, TexList | undefined]>;
+}
+
+export interface TexStyled {
+    kind: "styled";
+    style: string;
+    body?: TexList;
+    text?: TexHList;
+}
+
+export type TexHList = Array<TexHItem>;
+
+export type TexHItem = TexChars | TexHSpace | TexHMath | TexHBreak | TexHBox | TexHState;
+
+export interface TexChars {
+    kind: "chars";
+    text: string;
+    variant?: string;
+    caps: boolean;
+    size: number;
+    color?: string;
+}
+
+export interface TexHSpace {
+    kind: "hspace";
+    width: number;
+    unit: "rem" | "em";
+    fill: boolean;
+    breakable: boolean;
+    glue: boolean;
+    size: number;
+}
+
+export interface TexHMath {
+    kind: "math";
+    formula: TexFormula;
+    size: number;
+    color?: string;
+}
+
+export interface TexHBreak {
+    kind: "newline" | "par";
+}
+
+export interface TexHBox {
+    kind: "box";
+    nucleus: TexNucleus;
+    size: number;
+    color?: string;
+}
+
+export interface TexHState {
+    kind: "indent";
+    width: number;
+}
+
+export interface TexFormula {
+    list: TexList;
+    display: boolean;
+    spacing: readonly [number, number, number];
+    nulldelimiter: number;
+    tag?: TexHList;
+    leqno: boolean;
+    version: string;
+    fonts: number;
+}
+
+export interface TexGraphicBox {
+    content: TexHList;
+    operation: string;
+    angle: number;
+    origin: string;
+    x?: number;
+    y?: number;
+    horizontal: number;
+    vertical: number;
+    width?: number;
+    height?: number;
+    totalHeight: boolean;
+}
+
+export interface TexDocument {
+    items: TexHList;
+    classLoaded: boolean;
+    lineWidth?: number;
+    baseSize: number;
+    fleqn: boolean;
+    leqno: boolean;
+    mathIndent: number;
+    graphics: ReadonlyArray<TexGraphicBox>;
+    mathFonts: ReadonlyArray<TexMathFont>;
+}
+
+export interface TexFontAlphabet {
+    style: string;
+    alphabets: ReadonlyArray<string>;
+    remap: string;
+}
+
+export interface TexFontRange {
+    slots: ReadonlyArray<readonly [number, number]>;
+    classes: ReadonlyArray<string>;
+    alphabets: ReadonlyArray<TexFontAlphabet>;
+}
+
+export interface TexMathFont {
+    name: string;
+    script: string;
+    scriptScript: string;
+    version: string;
+    size: number;
+    range?: TexFontRange;
+}

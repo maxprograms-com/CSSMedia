@@ -68,6 +68,16 @@
     font-family: "Noto Sans JP", "Noto Sans", sans-serif;
 }
 
+@font-face {
+    font-family: "Noto Sans Math";
+    src: url("../fonts/NotoSansMath-Regular.ttf");
+}
+
+/* The math font of the TeX images */
+:root {
+    -cssmedia-default-tex-font: "Noto Sans Math";
+}
+
 /* ------------------------------------------------------------------ */
 /* Page geometry, running headers/footers, page numbering             */
 /* ------------------------------------------------------------------ */

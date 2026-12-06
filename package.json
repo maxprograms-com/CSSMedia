@@ -48,13 +48,13 @@
   },
   "dependencies": {
     "css-tree": "^3.2.1",
-    "pdfnative": "^1.8.0",
+    "pdfnative": "^1.9.0",
     "typesbcp47": "^1.26.2",
     "typesxml": "^2.9.0"
   },
   "devDependencies": {
     "@types/css-tree": "^3.2.0",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "typescript": "^7.0.2"
   }
 }
