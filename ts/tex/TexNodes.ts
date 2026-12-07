@@ -83,7 +83,7 @@ export type TexClass = "ord" | "op" | "bin" | "rel" | "open" | "close" | "punct"
 
 export type TexList = Array<TexNode>;
 
-export type TexNode = TexAtom | TexSpace | TexStyleNode | TexChoice | TexColorNode | TexNonscript | TexRule | TexMiddle;
+export type TexNode = TexAtom | TexSpace | TexStyleNode | TexChoice | TexColorNode | TexNonscript | TexRule | TexMiddle | TexHalfKern;
 
 export interface TexAtom {
     kind: "atom";
@@ -134,8 +134,14 @@ export interface TexMiddle {
     delimiter?: string;
 }
 
+export interface TexHalfKern {
+    kind: "halfkern";
+    wider: TexList;
+    narrower: TexList;
+}
+
 export type TexNucleus = TexCharacter | TexSublist | TexFraction | TexRadical | TexAccent | TexStack | TexFenced | TexDelimiter | TexTable | TexText
-    | TexEnclosure | TexPadded | TexGraphic | TexImageReference | TexError | TexMultiscripts | TexStyled;
+    | TexEnclosure | TexPadded | TexOverlay | TexGraphic | TexImageReference | TexError | TexMultiscripts | TexStyled | TexStrut | TexDepthOf;
 
 export interface TexCharacter {
     kind: "char";
@@ -164,6 +170,9 @@ export interface TexRadical {
     kind: "radical";
     body: TexList;
     index?: TexList;
+    up?: number;
+    left?: number;
+    version?: string;
 }
 
 export interface TexAccent {
@@ -172,6 +181,7 @@ export interface TexAccent {
     mark: string;
     stretchy: boolean;
     under: boolean;
+    version?: string;
 }
 
 export interface TexStack {
@@ -179,6 +189,8 @@ export interface TexStack {
     base: TexList;
     over?: TexList;
     under?: TexList;
+    align?: string;
+    accent?: boolean;
 }
 
 export interface TexFenced {
@@ -193,6 +205,7 @@ export interface TexDelimiter {
     text?: string;
     size: number;
     inline: boolean;
+    fill?: boolean;
 }
 
 export interface TexCell {
@@ -210,6 +223,7 @@ export interface TexCell {
     borderEnd?: string;
     borderTop?: string;
     borderBottom?: string;
+    dots?: number;
 }
 
 export interface TexRow {
@@ -218,6 +232,17 @@ export interface TexRow {
     gap: number;
     tag?: TexHList;
     intertext?: TexHList;
+    tight?: boolean;
+    glue?: TexGlue;
+}
+
+export interface TexVBox {
+    items: TexHList;
+    size: number;
+    baselineskip: number;
+    lineskip: number;
+    lineskiplimit: number;
+    height?: number;
 }
 
 export interface TexTable {
@@ -227,9 +252,11 @@ export interface TexTable {
     layout: string;
     display: boolean;
     vertical: string;
-    strut?: readonly [number, number];
+    strut?: boolean;
     pairs: number;
     width?: number;
+    leqno?: boolean;
+    vbox?: TexVBox;
 }
 
 export interface TexText {
@@ -241,6 +268,7 @@ export interface TexEnclosure {
     kind: "enclose";
     notation: string;
     body: TexList;
+    color?: string;
 }
 
 export interface TexPadded {
@@ -253,6 +281,21 @@ export interface TexPadded {
     voffset?: number;
     shift?: number;
     phantom: boolean;
+    cramped?: boolean;
+    measured?: TexMeasuredBox;
+}
+
+export interface TexMeasuredBox {
+    raise: readonly [number, number, number];
+    height?: readonly [number, number, number];
+    depth?: readonly [number, number, number];
+}
+
+export interface TexOverlay {
+    kind: "overlay";
+    body: TexList;
+    reference: TexList;
+    align: string;
 }
 
 export interface TexGraphic {
@@ -284,6 +327,18 @@ export interface TexStyled {
     style: string;
     body?: TexList;
     text?: TexHList;
+}
+
+export interface TexStrut {
+    kind: "strut";
+    up: number;
+    down: number;
+}
+
+export interface TexDepthOf {
+    kind: "depthof";
+    body: TexList;
+    reference: TexList;
 }
 
 export type TexHList = Array<TexHItem>;
@@ -318,6 +373,7 @@ export interface TexHMath {
 
 export interface TexHBreak {
     kind: "newline" | "par";
+    glue?: TexGlue;
 }
 
 export interface TexHBox {
@@ -360,11 +416,8 @@ export interface TexGraphicBox {
 export interface TexDocument {
     items: TexHList;
     classLoaded: boolean;
-    lineWidth?: number;
     baseSize: number;
-    fleqn: boolean;
     leqno: boolean;
-    mathIndent: number;
     graphics: ReadonlyArray<TexGraphicBox>;
     mathFonts: ReadonlyArray<TexMathFont>;
 }

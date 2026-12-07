@@ -44,7 +44,8 @@ const STYLE_VARIANTS: ReadonlyMap<string, string> = new Map<string, string>([["u
 const BOLD_VARIANTS: ReadonlyMap<string, string> = new Map<string, string>([["normal", "bold"], ["italic", "bold-italic"], ["script", "bold-script"],
     ["fraktur", "bold-fraktur"], ["sans-serif", "bold-sans-serif"], ["sans-serif-italic", "sans-serif-bold-italic"]]);
 const SELECTORS: ReadonlyMap<string, string> = new Map<string, string>([["cal", "\u{FE00}"], ["bfcal", "\u{FE00}"], ["scr", "\u{FE01}"], ["bfscr", "\u{FE01}"]]);
-const FAMILY_STYLES: ReadonlyArray<string> = ["up", "", "cal", "up", "it", "bfup", "sfup", "tt", "bb", "frak", "scr", "bfit", "bfsfup", "sfit", "bfsfit", "bffrak"];
+const FAMILY_STYLES: ReadonlyArray<string> = ["up", "", "cal", "up", "it", "bfup", "sfup", "tt", "bb", "frak", "scr", "bfit", "bfsfup", "sfit", "bfsfit", "bffrak",
+    "bfcal", "bfscr", "bbit"];
 const COMMAND_FAMILIES: ReadonlySet<number> = new Set<number>([5, 6, 12]);
 const MISC_STYLES: ReadonlySet<string> = new Set<string>(["up", "it", "bb", "bbit", "bfup", "bfit", "bfsfup", "bfsfit"]);
 const ALPHABETS: ReadonlyArray<string> = ["Latin", "latin", "Greek", "greek", "num"];
@@ -120,7 +121,7 @@ export class TexMathFonts {
             return this.result("", "", this.symbolFace(code, version, count), bolded, count, points, style);
         }
         const normal: string = alphabet === "misc" ? MISC.get(code) as string : (alphabet === "Greek" || alphabet === "num" ? "up" : "it");
-        const command: boolean = styled && family >= 0 && family < 16 && family !== 1;
+        const command: boolean = styled && family >= 0 && family < FAMILY_STYLES.length && family !== 1;
         const input: string = command ? FAMILY_STYLES[family] : normal;
         let current: string = input;
         let explicit: boolean = command;

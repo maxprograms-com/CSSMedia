@@ -19,7 +19,7 @@
  *******************************************************************************/
 
 import type { TexMacros } from "./TexMacros.js";
-import type { TexAtom, TexCell, TexHItem, TexHList, TexList, TexMeaning, TexNode, TexNucleus, TexRow, TexTable, TexToken } from "./TexNodes.js";
+import type { TexAtom, TexCell, TexHItem, TexHList, TexList, TexMeaning, TexNode, TexNucleus, TexRow, TexRule, TexTable, TexToken } from "./TexNodes.js";
 import type { TexNumbering, TexTarget } from "./TexParser.js";
 import { TexParser } from "./TexParser.js";
 import { TexState } from "./TexState.js";
@@ -65,15 +65,16 @@ interface TexContext {
     limit: number;
     generator: string;
     pairGap: number;
+    sidePadding: number;
     ownNumbers: boolean;
     numbered: boolean;
     perRow: boolean;
-    rowGap: number;
-    strut?: readonly [number, number];
     emptyOrd: boolean;
     vertical: string;
     amsBreak: boolean;
     vbox: boolean;
+    strut: boolean;
+    jot: boolean;
     width?: number;
 }
 
@@ -83,14 +84,17 @@ interface TexCellResult {
 }
 
 const CONTROL: number = TexTokenizer.CONTROL;
-const ENVIRONMENTS: ReadonlyArray<string> = ["array", "tabular", "tabular*", "subarray", "smallmatrix", "aligned", "alignedat", "gathered", "split", "align",
-    "align*", "flalign", "flalign*", "alignat", "alignat*", "gather", "gather*", "multline", "multline*", "eqnarray", "eqnarray*", "equation", "equation*", "CD"];
-const COMMANDS: ReadonlyArray<string> = ["hline", "cline", "multicolumn", "intertext", "shortintertext", "shoveleft", "shoveright", "newcolumntype", "@cd",
-    "@cdput"];
+const ENVIRONMENTS: ReadonlyArray<string> = ["array", "tabular", "tabular*", "subarray", "matrix", "MT@matrix", "smallmatrix", "MT@smallmatrix", "aligned", "alignedat", "gathered", "split", "align",
+    "align*", "flalign", "flalign*", "alignat", "alignat*", "gather", "gather*", "multline", "multline*", "eqnarray", "eqnarray*", "equation", "equation*", "CD",
+    "MT@gathered", "MT@multlined", "crampedsubarray", "MT@cases"];
+const POSITIONS: ReadonlySet<string> = new Set<string>(["t", "c", "b"]);
+const COMMANDS: ReadonlyArray<string> = ["hline", "cline", "multicolumn", "hdotsfor", "intertext", "shortintertext", "shoveleft", "shoveright", "newcolumntype", "@cd",
+    "@cdput", "MT@tight", "MT@untag", "oalign", "ooalign", "bordermatrix", "displaylines", "eqalign", "eqalignno", "leqalignno"];
 const DISPLAYS: ReadonlySet<string> = new Set<string>(["align", "align*", "flalign", "flalign*", "alignat", "alignat*", "gather", "gather*", "multline",
     "multline*", "eqnarray", "eqnarray*"]);
 const OVERFLOW: string = "Extra alignment tab has been changed to \\cr";
 const BIG_SIZE: number = 1.5;
+const X_HEIGHT: number = 0.430555;
 
 export class TexAlignment {
 
@@ -98,6 +102,11 @@ export class TexAlignment {
     private readonly columnTypes: Map<string, readonly [number, ReadonlyArray<TexToken>]> = new Map<string, readonly [number, ReadonlyArray<TexToken>]>();
     private readonly pending: Array<TexNode> = [];
     private shove: string | undefined;
+    private shoveKern: number = 0;
+    private multlined: boolean = false;
+    private untag: boolean = false;
+    private colsep: number | undefined;
+    private arstrut: TexRule | undefined;
 
     constructor(parser: TexParser) {
         this.parser = parser;
@@ -131,6 +140,12 @@ export class TexAlignment {
                 parser.macros.readArgument(name);
                 parser.macros.readArgument(name);
                 return undefined;
+            case "hdotsfor":
+                // amsmath: \hdotsfor is a \multicolumn, whose \omit is only allowed at the start of a cell.
+                parser.problem("Misplaced \\omit");
+                parser.macros.readOptional(name);
+                parser.macros.readArgument(name);
+                return undefined;
             case "intertext":
             case "shortintertext":
                 parser.problem("Invalid use of \\" + name);
@@ -138,12 +153,44 @@ export class TexAlignment {
                 return undefined;
             case "shoveleft":
             case "shoveright":
-                // amsmath: the line of multline that holds the command is set flush left or right.
+                // amsmath: the line of multline that holds the command is set flush left or right; mathtools.dtx, \MT_shoveleft:wn and
+                // \MT_shoveright:wn: in multlined an \hfilneg takes away the fill on that side, and the optional kern stands at that edge.
                 this.shove = name === "shoveleft" ? "left" : "right";
+                this.shoveKern = 0;
+                if (this.multlined) {
+                    const kern: Array<TexToken> | undefined = parser.macros.readOptional(name);
+                    if (kern !== undefined) {
+                        this.shoveKern = parser.rem(parser.dimension(kern));
+                    }
+                }
                 parser.macros.backList(parser.macros.readArgument(name));
                 return undefined;
             case "newcolumntype":
                 this.newColumnType();
+                return undefined;
+            case "MT@tight":
+                // mathtools.dtx, \MTFlushSpaceAbove and \MTFlushSpaceBelow: the space is taken away by \noalign, only allowed between rows.
+                parser.problem("Misplaced \\noalign");
+                return undefined;
+            case "MT@untag":
+                this.untag = true;
+                return undefined;
+            case "oalign":
+            case "ooalign":
+                this.overAlign(name, token, target);
+                return undefined;
+            case "bordermatrix":
+            case "displaylines":
+            case "eqalign":
+            case "eqalignno":
+            case "leqalignno":
+                if (target.math === undefined) {
+                    parser.insertDollar(token);
+                } else if (name === "bordermatrix") {
+                    this.borderMatrix(target.math);
+                } else {
+                    this.plainAlignment(name, target.math);
+                }
                 return undefined;
             case "@cd":
                 return this.cdArrow(target);
@@ -209,28 +256,67 @@ export class TexAlignment {
                 const preamble: TexPreamble = this.preamble(parser.macros.readArgument(name), colsep);
                 context.columns = preamble.columns;
                 context.logical = preamble.logical;
-                context.strut = this.arrayStrut();
-                break;
+                list.push({ kind: "atom", texClass: "ord", nucleus: this.arrayBuild(context, colsep) });
+                return;
             }
-            case "subarray": {
-                // amsmath: one column in script style, flush left or centered, its rows set close.
+            case "subarray":
+            case "crampedsubarray": {
+                // amsmath: one column in script style, flush left or centered, its rows set close; mathtools' crampedsubarray sets each
+                // cell through \MT_cramped_internal:Nn \scriptstyle.
                 const align: string = parser.expandText(parser.macros.readArgument(name)).trim();
                 context.style = 2;
                 context.columns = [this.column(align === "l" ? "left" : "center", 0)];
                 context.logical = [0];
                 context.limit = 1;
                 context.layout = "subarray";
+                if (name === "crampedsubarray") {
+                    const table: TexTable = this.build(context);
+                    for (const row of table.rows) {
+                        for (const cell of row.cells) {
+                            cell.list = [{ kind: "atom", texClass: "ord", nucleus: { kind: "padded", phantom: false, cramped: true, body: cell.list ?? [] } }];
+                        }
+                    }
+                    list.push({ kind: "atom", texClass: "ord", nucleus: table });
+                    return;
+                }
                 break;
             }
-            case "smallmatrix": {
-                // amsmath: centered columns in script style with \thickspace between them.
+            case "matrix":
+            case "MT@matrix": {
+                // amsmath: an array of at most MaxMatrixCols centered columns, \arraycolsep on either side of each, the outer two
+                // cancelled by \hskip -\arraycolsep; mathtools' matrix* makes all of them flush left, centered or flush right.
+                context.generator = "center";
+                if (name === "MT@matrix") {
+                    const align: string = parser.expandText(parser.macros.readArgument(name)).trim();
+                    context.generator = align === "l" ? "left" : (align === "r" ? "right" : "center");
+                }
+                context.limit = parser.integer([parser.control("c@MaxMatrixCols")]);
+                context.sidePadding = colsep;
+                context.layout = "matrix";
+                const matrix: TexTable = this.arrayBuild(context, colsep);
+                this.trimEdges(matrix);
+                list.push({ kind: "atom", texClass: "ord", nucleus: matrix });
+                return;
+            }
+            case "smallmatrix":
+            case "MT@smallmatrix": {
+                // amsmath: centered columns in script style with \thickspace between them; mathtools' smallmatrix* makes all of
+                // them flush left, centered or flush right.
                 context.style = 2;
                 context.generator = "center";
+                if (name === "MT@smallmatrix") {
+                    const align: string = parser.expandText(parser.macros.readArgument(name)).trim();
+                    context.generator = align === "l" ? "left" : (align === "r" ? "right" : "center");
+                }
                 context.limit = Number.POSITIVE_INFINITY;
                 context.pairGap = parser.mu(parser.state.glue("thickmuskip").width) * 0.7 * parser.size() / 10;
-                context.rowGap = 0.15 * parser.size() / 10;
                 context.layout = "smallmatrix";
-                break;
+                // amsmath: \null\, before the \vcenter of the matrix and \, after it; mathtools puts smallmatrix-inner-space there.
+                const space: TexToken = parser.control(name === "MT@smallmatrix" ? "MT@smallspace" : ",");
+                list.push(...parser.mathArgument([parser.control("null"), space]));
+                list.push({ kind: "atom", texClass: "ord", nucleus: this.build(context) });
+                parser.macros.backList([space]);
+                return;
             }
             case "aligned":
             case "alignedat":
@@ -242,11 +328,10 @@ export class TexAlignment {
                 }
                 context.vertical = name === "split" ? "center" : this.position();
                 context.style = 0;
-                context.strut = this.strutBox();
                 context.generator = "align";
                 context.emptyOrd = true;
                 context.amsBreak = true;
-                context.rowGap = parser.rem(parser.state.integer("jot"));
+                context.jot = true;
                 if (name === "alignedat") {
                     context.limit = 2 * parser.integer(parser.macros.readArgument(name));
                 } else if (name === "split") {
@@ -260,36 +345,60 @@ export class TexAlignment {
             case "gathered":
                 context.vertical = this.position();
                 context.style = 0;
-                context.strut = this.strutBox();
                 context.generator = "center";
                 context.limit = 1;
                 context.amsBreak = true;
-                context.rowGap = parser.rem(parser.state.integer("jot"));
+                context.jot = true;
                 context.layout = "gathered";
                 break;
+            case "MT@gathered":
+                // mathtools.dtx, MT_gathered_env: one column whose template is \MT_gathered_pre: \strut@$\displaystyle#$ \MT_gathered_post:,
+                // so the code that \newgathered gives places each line.
+                context.vertical = this.position();
+                context.style = 0;
+                context.limit = 1;
+                context.amsBreak = true;
+                context.jot = true;
+                context.layout = "gathered";
+                context.columns = [{ ...this.column("left", 0), before: [parser.control("MT@gatheredpre")], after: [parser.control("MT@gatheredpost")] }];
+                context.logical = [0];
+                break;
+            case "MT@multlined":
+                this.multlinedOptions(context);
+                break;
+            case "MT@cases": {
+                // mathtools.dtx, \MT_start_cases:nnnn: a \vcenter of an \ialign whose two templates \newcases gives, the column space
+                // starting the second; the \strut@ of each template only sets the row height, which the math layout gives the rows.
+                const templates: Array<TexToken> = parser.macros.readArgument(name);
+                parser.macros.backList([...templates, parser.control("cr")]);
+                const cases: TexContext = this.context(terminator, false, -1, "cases");
+                cases.amsBreak = true;
+                cases.jot = true;
+                this.templates(cases);
+                const saved: readonly [number, boolean] = parser.setMode(2, true);
+                const table: TexTable = this.build(cases);
+                parser.restoreMode(saved);
+                list.push({ kind: "atom", texClass: "ord", nucleus: table });
+                return;
+            }
             case "CD":
                 this.cd(list, terminator);
                 return;
             default:
                 break;
         }
-        // amsmath.dtx: smallmatrix is \null\,\vcenter{...}\, where \null is an empty \hbox and \, a \thinmuskip.
-        const small: boolean = context.layout === "smallmatrix";
-        const thin: number = small ? parser.mu(parser.state.glue("thinmuskip").width) : 0;
-        if (small) {
-            list.push({ kind: "atom", texClass: "ord", nucleus: { kind: "text", items: [] } }, { kind: "space", width: thin, unit: "em", fill: false });
+        if (name === "aligned" || name === "alignedat" || name === "gathered" || name === "MT@gathered" || name === "MT@multlined") {
+            // amsmath.dtx, \start@aligned; mathtools.dtx, MT_gathered_env and \MT_mult_internal:n: \alignedspace@left before the box.
+            list.push(...parser.mathArgument([parser.control("alignedspace@left")]));
         }
         const table: TexTable = this.build(context);
         list.push({ kind: "atom", texClass: "ord", nucleus: table });
-        if (small) {
-            list.push({ kind: "space", width: thin, unit: "em", fill: false });
-        }
     }
 
     private context(terminator: string | undefined, math: boolean, style: number, layout: string): TexContext {
         const context: TexContext = { halign: false, math, style, display: false, layout, columns: [], logical: [], periodic: -1, limit: Number.POSITIVE_INFINITY,
-            generator: "", pairGap: 0, ownNumbers: false, numbered: false, perRow: true, rowGap: 0, emptyOrd: false, vertical: "center", amsBreak: false,
-            vbox: false };
+            generator: "", pairGap: 0, sidePadding: 0, ownNumbers: false, numbered: false, perRow: true, emptyOrd: false, vertical: "center", amsBreak: false,
+            vbox: false, strut: false, jot: false };
         if (terminator !== undefined) {
             context.terminator = terminator;
         }
@@ -307,22 +416,6 @@ export class TexAlignment {
         return text === "t" ? "top" : (text === "b" ? "bottom" : "center");
     }
 
-    private strutBox(): readonly [number, number] {
-        // amsmath puts \strut@, the \strutbox of 0.7 and 0.3 \baselineskip, in every cell of its alignments; the rows of eqnarray
-        // are a \baselineskip apart, which the same strut gives a table.
-        const baseline: number = this.parser.rem(this.parser.state.glue("baselineskip").width);
-        return [0.7 * baseline, 0.3 * baseline];
-    }
-
-    private arrayStrut(): readonly [number, number] {
-        // ltxtabular: the strut of each row is 0.7 and 0.3 of \baselineskip times \arraystretch.
-        const parser: TexParser = this.parser;
-        const stretch: number = Number.parseFloat(parser.expandText([parser.control("arraystretch")]));
-        const factor: number = Number.isFinite(stretch) ? stretch : 1;
-        const baseline: number = parser.rem(parser.state.glue("baselineskip").width) * factor;
-        return [0.7 * baseline, 0.3 * baseline];
-    }
-
     private tabular(name: string): TexTable {
         const parser: TexParser = this.parser;
         let width: number | undefined;
@@ -331,15 +424,15 @@ export class TexAlignment {
         }
         const context: TexContext = this.context("end" + name, false, -1, "tabular");
         context.vertical = this.position();
-        const preamble: TexPreamble = this.preamble(parser.macros.readArgument(name), parser.rem(parser.state.integer("tabcolsep")));
+        const colsep: number = parser.rem(parser.state.integer("tabcolsep"));
+        const preamble: TexPreamble = this.preamble(parser.macros.readArgument(name), colsep);
         context.columns = preamble.columns;
         context.logical = preamble.logical;
-        context.strut = this.arrayStrut();
         if (width !== undefined) {
             context.width = width;
         }
         const saved: readonly [number, boolean] = parser.setMode(2, true);
-        const table: TexTable = this.build(context);
+        const table: TexTable = this.arrayBuild(context, colsep);
         parser.restoreMode(saved);
         return table;
     }
@@ -354,8 +447,7 @@ export class TexAlignment {
         context.ownNumbers = true;
         context.numbered = !name.endsWith("*");
         context.amsBreak = true;
-        context.rowGap = parser.rem(parser.state.integer("jot"));
-        context.strut = this.strutBox();
+        context.jot = true;
         switch (base) {
             case "align":
             case "flalign":
@@ -427,6 +519,73 @@ export class TexAlignment {
             const tag: TexHList = tagged.tag as TexHList;
             delete tagged.tag;
             (this.parser.leqno ? rows[0] : rows[rows.length - 1]).tag = tag;
+        }
+    }
+
+    private multlinedOptions(context: TexContext): void {
+        // mathtools.dtx, multlined: up to two optional arguments, each a position t, c or b or a width; the keys multlined-pos and
+        // multlined-width give the defaults, and the box is as wide as that width or its widest line.
+        const parser: TexParser = this.parser;
+        let position: string = parser.expandText([parser.control("MT@multpos")]).trim();
+        let width: number = parser.rem(parser.dimension([parser.control("MT@multwidth")]));
+        for (let count: number = 0; count < 2; count++) {
+            const option: Array<TexToken> | undefined = parser.macros.readOptional("multlined");
+            if (option === undefined) {
+                break;
+            }
+            const text: string = parser.expandText(option).trim();
+            if (POSITIONS.has(text)) {
+                position = text;
+            } else if (text !== "") {
+                width = parser.rem(parser.dimension(option));
+            }
+        }
+        if (!POSITIONS.has(position)) {
+            parser.problem("Invalid position specifier. I'll try to recover with `c'");
+            position = "c";
+        }
+        context.vertical = position === "t" ? "top" : (position === "b" ? "bottom" : "center");
+        context.style = 0;
+        context.generator = "center";
+        context.limit = 1;
+        context.amsBreak = true;
+        context.jot = true;
+        context.layout = "multlined";
+        if (width > 0) {
+            context.width = width;
+        }
+    }
+
+    private multlinedLines(table: TexTable, shoves: ReadonlyMap<TexRow, readonly [string, number]>): void {
+        // mathtools.dtx, \MT_mult_internal:n: each line is \hfil x\hfil; an \hfilneg takes away the fill before the first line and after
+        // the last, which keep firstline-afterskip after them and lastline-preskip before them; \shoveleft and \shoveright add another.
+        const parser: TexParser = this.parser;
+        const after: number = parser.rem(parser.dimension([parser.control("MT@multleft")]));
+        const before: number = parser.rem(parser.dimension([parser.control("MT@multright")]));
+        const rows: Array<TexRow> = table.rows.filter((row: TexRow) => row.intertext === undefined);
+        for (let index: number = 0; index < rows.length; index++) {
+            const cell: TexCell | undefined = rows[index].cells[0];
+            if (cell === undefined) {
+                continue;
+            }
+            let left: number = index === 0 ? 0 : 1;
+            let right: number = index === rows.length - 1 ? 0 : 1;
+            if (rows.length > 1 && index === 0) {
+                cell.paddingEnd += after;
+            }
+            if (rows.length > 1 && index === rows.length - 1) {
+                cell.paddingStart += before;
+            }
+            const shove: readonly [string, number] | undefined = shoves.get(rows[index]);
+            if (shove !== undefined && shove[0] === "left") {
+                left--;
+                cell.paddingStart += shove[1];
+            } else if (shove !== undefined) {
+                right--;
+                cell.paddingEnd += shove[1];
+            }
+            // tex.web §658: the fill glue on each side shares the room; with no fill in all, the line stays at the left.
+            cell.align = left + right <= 0 || left <= 0 ? "left" : (right <= 0 ? "right" : "center");
         }
     }
 
@@ -591,9 +750,9 @@ export class TexAlignment {
         const parser: TexParser = this.parser;
         const width: number = parser.rem(parser.state.integer("arrayrulewidth"));
         if (count === 1) {
-            return width + "rem solid";
+            return parser.cssLength(width) + " solid";
         }
-        return (count * width + (count - 1) * parser.rem(parser.state.integer("doublerulesep"))) + "rem double";
+        return parser.cssLength(count * width + (count - 1) * parser.rem(parser.state.integer("doublerulesep"))) + " double";
     }
 
     private newColumnType(): void {
@@ -623,10 +782,10 @@ export class TexAlignment {
             if (index > 0 && index % 2 === 0) {
                 column.paddingStart = context.pairGap;
             }
-        } else if (context.generator === "center") {
-            column = this.column("center", 0);
+        } else if (context.generator === "center" || context.generator === "left" || context.generator === "right") {
+            column = this.column(context.generator, context.sidePadding);
             if (index > 0) {
-                column.paddingStart = context.pairGap;
+                column.paddingStart += context.pairGap;
             }
         } else if (context.periodic >= 0 && context.periodic < context.logical.length) {
             const period: number = context.logical.length - context.periodic;
@@ -644,26 +803,64 @@ export class TexAlignment {
         return column;
     }
 
+    private arrayBuild(context: TexContext, colsep: number): TexTable {
+        // lttab.dtx, \array and \@tabular: \@acol and \@arstrutbox, \arraystretch times \strutbox, are set inside the array, so
+        // a \multicolumn in an alignment nested in its cells still uses them; the first template of each row starts with \@arstrut.
+        const parser: TexParser = this.parser;
+        const outerColsep: number | undefined = this.colsep;
+        const outerStrut: TexRule | undefined = this.arstrut;
+        const skip: number = parser.rem(parser.state.glue("baselineskip").width);
+        const stretch: number = Number.parseFloat(parser.expandText([parser.control("arraystretch")]));
+        const factor: number = Number.isFinite(stretch) ? stretch : 1;
+        this.colsep = colsep;
+        this.arstrut = { kind: "rule", width: 0, height: 0.7 * factor * skip, depth: 0.3 * factor * skip, visible: false };
+        context.strut = true;
+        const table: TexTable = this.build(context);
+        table.strut = true;
+        this.colsep = outerColsep;
+        this.arstrut = outerStrut;
+        return table;
+    }
+
+    private addStrut(cell: TexCell, strut: TexRule, end: boolean): void {
+        if (cell.list !== undefined) {
+            if (end) {
+                cell.list.push({ ...strut });
+            } else {
+                cell.list.unshift({ ...strut });
+            }
+        } else if (cell.text !== undefined) {
+            const item: TexHItem = { kind: "box", nucleus: { kind: "list", list: [{ ...strut }] }, size: this.parser.size() };
+            if (end) {
+                cell.text.push(item);
+            } else {
+                cell.text.unshift(item);
+            }
+        }
+    }
+
     private build(context: TexContext): TexTable {
         // tex.web §768 to §812: the alignment, row by row and cell by cell; LaTeX's environments end at their \end.
         const parser: TexParser = this.parser;
         const table: TexTable = { kind: "table", rows: [], columns: 0, layout: context.layout, display: context.display, vertical: context.vertical, pairs: 0 };
-        if (context.strut !== undefined) {
-            table.strut = context.strut;
-        }
         if (context.width !== undefined) {
             table.width = context.width;
         }
+        const jot: number = context.jot ? parser.rem(parser.state.integer("jot")) : 0;
         parser.state.enterGroup(TexState.ALIGN_GROUP);
         if (context.terminator !== undefined) {
             parser.pushTerminator(context.terminator, TexState.ALIGN_GROUP);
         }
         const outer: TexNumbering | undefined = parser.numbering;
+        const outerUntag: boolean = this.untag;
+        const outerMultlined: boolean = this.multlined;
+        this.multlined = context.layout === "multlined";
+        const shoves: Map<TexRow, readonly [string, number]> = new Map<TexRow, readonly [string, number]>();
         const shared: TexNumbering = { suppressed: false, labels: [] };
         let clines: Array<readonly [number, number]> = [];
         let finished: boolean = false;
         while (!finished) {
-            const row: TexRow = { cells: [], depth: 0, gap: context.rowGap };
+            const row: TexRow = { cells: [], depth: 0, gap: 0 };
             let lines: number = 0;
             let ended: boolean = false;
             for (;;) {
@@ -679,6 +876,16 @@ export class TexAlignment {
                 }
                 if (name === "cline") {
                     clines.push(this.clineRange());
+                    continue;
+                }
+                if (name === "MT@tight") {
+                    // mathtools.dtx: the \\ before the \noalign ended a row that the \relax of the command had opened, and the skip takes
+                    // away that empty row with the space around the row that follows.
+                    const previous: TexRow | undefined = table.rows[table.rows.length - 1];
+                    if (previous !== undefined && previous.intertext === undefined && previous.cells.every((cell: TexCell) => this.isEmptyCell(cell))) {
+                        table.rows.pop();
+                    }
+                    row.tight = true;
                     continue;
                 }
                 if (name === "noalign") {
@@ -722,11 +929,20 @@ export class TexAlignment {
                 parser.numbering = context.perRow ? { suppressed: false, labels: [] } : shared;
             }
             this.shove = undefined;
+            this.untag = false;
             const reason: string = this.row(context, row);
             finished = reason !== "row";
             if (this.shove !== undefined && row.cells.length > 0) {
-                row.cells[0].align = this.shove;
+                if (this.multlined) {
+                    shoves.set(row, [this.shove, this.shoveKern]);
+                } else {
+                    row.cells[0].align = this.shove;
+                }
                 this.shove = undefined;
+            }
+            if (this.untag && context.ownNumbers) {
+                // mathtools.dtx, \MT_remove_tag_unless_inner:n: \notag, except in the inner environments, which have no numbers.
+                (parser.numbering as TexNumbering).suppressed = true;
             }
             this.topLines(row, lines, clines);
             clines = [];
@@ -745,11 +961,25 @@ export class TexAlignment {
                 last.tag = tag;
             }
         }
+        if (this.multlined) {
+            this.multlinedLines(table, shoves);
+        }
         parser.numbering = outer;
+        this.untag = outerUntag;
+        this.multlined = outerMultlined;
         if (context.terminator !== undefined) {
             parser.popTerminator();
         }
         parser.leaveGroup();
+        if (context.jot) {
+            // amsmath.dtx, \spread@equation, and plain's \openup\jot set the lines \jot further apart; ltmath.dtx, \@xeqncr: in
+            // eqnarray each \\ adds \vskip\jot. mathtools.dtx, \MTFlushSpaceAbove: a tight row takes the space away.
+            for (let index: number = 0; index < table.rows.length - 1; index++) {
+                if (table.rows[index + 1].tight !== true) {
+                    table.rows[index].gap = jot;
+                }
+            }
+        }
         for (const row of table.rows) {
             let count: number = 0;
             for (const cell of row.cells) {
@@ -759,6 +989,29 @@ export class TexAlignment {
         }
         table.pairs = Math.ceil(table.columns / 2);
         return table;
+    }
+
+    private trimEdges(table: TexTable): void {
+        for (const row of table.rows) {
+            if (row.cells.length === 0) {
+                continue;
+            }
+            row.cells[0].paddingStart = 0;
+            let count: number = 0;
+            for (const cell of row.cells) {
+                count += cell.span;
+            }
+            if (count === table.columns) {
+                row.cells[row.cells.length - 1].paddingEnd = 0;
+            }
+        }
+    }
+
+    private isEmptyCell(cell: TexCell): boolean {
+        // The {} that amsmath puts at the start of the second column of a pair is no material.
+        const list: boolean = cell.list === undefined || cell.list.every((node: TexNode) => node.kind === "atom" && node.nucleus.kind === "list"
+            && node.nucleus.list.length === 0 && node.superscript === undefined && node.subscript === undefined);
+        return list && (cell.text === undefined || cell.text.length === 0);
     }
 
     private lastCellRow(table: TexTable): TexRow | undefined {
@@ -829,17 +1082,38 @@ export class TexAlignment {
             let span: number = 1;
             let override: TexColumn | undefined;
             let omit: boolean = false;
+            let dots: number | undefined;
             const first: TexToken | undefined = parser.macros.nonBlank();
             const firstName: string | undefined = first === undefined ? undefined : parser.macros.primitiveName(first);
-            if (firstName === "multicolumn") {
+            if (firstName === "hdotsfor") {
+                // amsmath: \hdotsfor[s]{n} is \multicolumn{n}c filled with leaders of periods, each with s times 1.5mu on either side;
+                // s is the factor of \mkern#1\dotsspace@, a decimal number.
+                const factor: Array<TexToken> | undefined = parser.macros.readOptional("hdotsfor");
+                const value: number = factor === undefined ? 1 : Number.parseFloat(parser.expandText(factor).trim().replace(",", "."));
+                span = Math.max(1, parser.integer(parser.macros.readArgument("hdotsfor")));
+                if (this.colsep === undefined) {
+                    override = this.undefinedPreamble();
+                } else {
+                    override = this.column("center", this.colsep);
+                    dots = Number.isFinite(value) ? value : 1;
+                }
+                for (let next: number = index + 1; next < index + span; next++) {
+                    this.columnAt(context, next);
+                }
+            } else if (firstName === "multicolumn") {
                 span = Math.max(1, parser.integer(parser.macros.readArgument("multicolumn")));
-                const preamble: TexPreamble = this.preamble(parser.macros.readArgument("multicolumn"), context.math
-                    ? parser.rem(parser.state.integer("arraycolsep")) : parser.rem(parser.state.integer("tabcolsep")));
-                override = preamble.columns[preamble.logical[0]];
-                const leading: ReadonlyArray<TexToken> = preamble.columns.slice(0, preamble.logical[0]).flatMap((item: TexColumn) => item.material ?? []);
-                const trailing: ReadonlyArray<TexToken> = preamble.columns.slice(preamble.logical[0] + 1).flatMap((item: TexColumn) => item.material ?? []);
-                override = { ...override, before: [...leading, ...override.before], after: [...override.after, ...trailing] };
-                parser.macros.backList(parser.macros.readArgument("multicolumn"));
+                const specification: Array<TexToken> = parser.macros.readArgument("multicolumn");
+                const content: Array<TexToken> = parser.macros.readArgument("multicolumn");
+                if (this.colsep === undefined) {
+                    override = this.undefinedPreamble();
+                } else {
+                    const preamble: TexPreamble = this.preamble(specification, this.colsep);
+                    override = preamble.columns[preamble.logical[0]];
+                    const leading: ReadonlyArray<TexToken> = preamble.columns.slice(0, preamble.logical[0]).flatMap((item: TexColumn) => item.material ?? []);
+                    const trailing: ReadonlyArray<TexToken> = preamble.columns.slice(preamble.logical[0] + 1).flatMap((item: TexColumn) => item.material ?? []);
+                    override = { ...override, before: [...leading, ...override.before], after: [...override.after, ...trailing] };
+                    parser.macros.backList(content);
+                }
                 for (let next: number = index + 1; next < index + span; next++) {
                     this.columnAt(context, next);
                 }
@@ -853,6 +1127,13 @@ export class TexAlignment {
             const result: TexCellResult = this.cell(context, override ?? column, index, omit);
             const cell: TexCell = result.cell;
             cell.span = end - start + 1;
+            if (dots !== undefined) {
+                cell.dots = dots;
+            }
+            if (this.arstrut !== undefined && (override !== undefined || (context.strut && index === 0 && !omit))) {
+                // lttab.dtx: \multicolumn sets \@arstrut before its item, as the omitted first template would have.
+                this.addStrut(cell, this.arstrut, false);
+            }
             if (override === undefined) {
                 const endColumn: TexColumn = context.columns[end];
                 cell.paddingEnd = endColumn.paddingEnd;
@@ -892,6 +1173,15 @@ export class TexAlignment {
         }
     }
 
+    private undefinedPreamble(): TexColumn {
+        // lttab.dtx: \@classz and \@acol, with which \@mkpream builds the template of \multicolumn, are only defined inside \array
+        // and \@tabular; elsewhere the template stays empty and the item of \multicolumn is never set.
+        const macros: TexMacros = this.parser.macros;
+        this.parser.problem("Undefined control sequence " + macros.tokenText(this.parser.control("@classz")));
+        this.parser.problem("Undefined control sequence " + macros.tokenText(this.parser.control("@acol")));
+        return this.column("left", 0);
+    }
+
     private mergeCells(target: TexCell, cell: TexCell): void {
         // tex.web §789: \span joins the next cell to this one.
         if (target.list !== undefined && cell.list !== undefined) {
@@ -904,6 +1194,9 @@ export class TexAlignment {
         target.paddingEnd = cell.paddingEnd;
         if (cell.borderEnd !== undefined) {
             target.borderEnd = cell.borderEnd;
+        }
+        if (cell.dots !== undefined) {
+            target.dots = cell.dots;
         }
     }
 
@@ -937,8 +1230,15 @@ export class TexAlignment {
         } else {
             space = macros.readOptional("\\");
         }
-        if (space !== undefined) {
-            row.depth = this.parser.rem(this.parser.dimension(space));
+        if (space === undefined) {
+            return;
+        }
+        const length: number = this.parser.rem(this.parser.dimension(space));
+        if (context.strut && this.arstrut !== undefined && length > 0 && row.cells.length > 0) {
+            // lttab.dtx, \@xargarraycr: a positive length ends the row with a rule as deep as \@arstrutbox plus the length.
+            this.addStrut(row.cells[row.cells.length - 1], { kind: "rule", width: 0, height: 0, depth: this.arstrut.depth + length, visible: false }, true);
+        } else {
+            row.depth = length;
         }
     }
 
@@ -971,8 +1271,8 @@ export class TexAlignment {
         // tex.web §785 and §789: the template's u part before the cell and its v part when the cell ends.
         const parser: TexParser = this.parser;
         parser.state.enterGroup(TexState.ALIGN_GROUP);
-        const after: ReadonlyArray<TexToken> = omit ? [] : column.after;
-        let inserted: boolean = after.length === 0;
+        const outer: ReadonlyArray<TexToken> | undefined = parser.vTemplate;
+        parser.vTemplate = omit || column.after.length === 0 ? undefined : column.after;
         if (!omit) {
             parser.macros.backList(column.before);
         }
@@ -995,16 +1295,7 @@ export class TexAlignment {
             }
             const saved: readonly [number, boolean] = parser.setMode(3, true);
             parser.state.define(parser.state.registers, "fam", -1, false);
-            for (;;) {
-                reason = parser.mathList(list, TexState.ALIGN_GROUP, false);
-                if (!inserted && (reason === "cell" || reason === "end")) {
-                    inserted = true;
-                    parser.macros.backInput(parser.cellToken as TexToken);
-                    parser.macros.backList(after);
-                    continue;
-                }
-                break;
-            }
+            reason = parser.mathList(list, TexState.ALIGN_GROUP, false);
             parser.restoreMode(saved);
             this.fills(cell, list);
             cell.list = list;
@@ -1015,23 +1306,12 @@ export class TexAlignment {
             const items: TexHList = [];
             const paragraph: boolean = column.width !== undefined || context.vbox;
             const saved: readonly [number, boolean] = parser.setMode(paragraph ? 1 : 2, true);
-            const indent: number = parser.parindent;
-            parser.parindent = 0;
-            for (;;) {
-                reason = parser.textList(items, TexState.ALIGN_GROUP, paragraph ? TexParser.VBOX : TexParser.HBOX);
-                if (!inserted && (reason === "cell" || reason === "end")) {
-                    inserted = true;
-                    parser.macros.backInput(parser.cellToken as TexToken);
-                    parser.macros.backList(after);
-                    continue;
-                }
-                break;
-            }
-            parser.parindent = indent;
+            reason = parser.textList(items, TexState.ALIGN_GROUP, paragraph ? TexParser.VBOX : TexParser.HBOX);
             parser.restoreMode(saved);
             this.textFills(cell, items);
             cell.text = items;
         }
+        parser.vTemplate = outer;
         parser.leaveGroup();
         return { cell, reason };
     }
@@ -1046,29 +1326,73 @@ export class TexAlignment {
             return;
         }
         if (trailing) {
-            list.pop();
+            this.keepWidth(list, list.length - 1);
         }
         if (leading) {
-            list.shift();
+            this.keepWidth(list, 0);
         }
         cell.align = leading && trailing ? "center" : (leading ? "right" : "left");
     }
 
+    private keepWidth(list: TexList, index: number): void {
+        // tex.web §796: the natural width of the fill glue still counts in the width of the column, so \hidewidth, -1000pt plus
+        // 1fill, lets the entry stick out of it.
+        const space: TexNode = list[index];
+        if (space.kind === "space" && space.width !== 0) {
+            list[index] = { kind: "space", width: space.width, unit: space.unit, fill: false };
+        } else {
+            list.splice(index, 1);
+        }
+    }
+
+    boxTo(items: TexHList, width: number): TexTable {
+        // tex.web §649 to §667: an \hbox to a width sets its glue to that width, so fill glue at its edges places the content.
+        const cell: TexCell = { text: items, span: 1, align: "left", paddingStart: 0, paddingEnd: 0, width, style: -1 };
+        this.textFills(cell, items);
+        return { kind: "table", rows: [{ cells: [cell], depth: 0, gap: 0 }], columns: 1, layout: "box", display: false, vertical: "baseline", pairs: 1 };
+    }
+
     private textFills(cell: TexCell, items: TexHList): void {
+        // tex.web §1196: the glue of an inline formula is part of the list around it, so its edge glue counts as the cell's.
         const first: TexHItem | undefined = items.find((item: TexHItem) => item.kind !== "indent");
         const last: TexHItem | undefined = items[items.length - 1];
-        const leading: boolean = first !== undefined && first.kind === "hspace" && first.fill;
-        const trailing: boolean = last !== undefined && last.kind === "hspace" && last.fill && last !== first;
+        const leading: boolean = first !== undefined && this.edgeFill(first, true);
+        const trailing: boolean = last !== undefined && (last !== first || first.kind === "math") && this.edgeFill(last, false);
         if (!leading && !trailing) {
             return;
         }
         if (trailing) {
-            items.pop();
+            this.removeEdgeFill(items, last as TexHItem, false);
         }
         if (leading) {
-            items.splice(items.indexOf(first as TexHItem), 1);
+            this.removeEdgeFill(items, first as TexHItem, true);
         }
         cell.align = leading && trailing ? "center" : (leading ? "right" : "left");
+    }
+
+    private edgeFill(item: TexHItem, start: boolean): boolean {
+        if (item.kind === "hspace") {
+            return item.fill;
+        }
+        if (item.kind !== "math" || item.formula.display) {
+            return false;
+        }
+        const list: TexList = item.formula.list;
+        const edge: TexNode | undefined = start ? list[0] : list[list.length - 1];
+        return edge !== undefined && edge.kind === "space" && edge.fill && (list.length > 1 || start);
+    }
+
+    private removeEdgeFill(items: TexHList, item: TexHItem, start: boolean): void {
+        if (item.kind === "math") {
+            this.keepWidth(item.formula.list, start ? 0 : item.formula.list.length - 1);
+            return;
+        }
+        const index: number = items.indexOf(item);
+        if (item.kind === "hspace" && item.width !== 0) {
+            items[index] = { ...item, fill: false };
+        } else {
+            items.splice(index, 1);
+        }
     }
 
     halign(target: TexTarget): void {
@@ -1182,6 +1506,168 @@ export class TexAlignment {
         }
     }
 
+    private overAlign(name: string, token: TexToken, target: TexTarget): void {
+        // ltplain.dtx, \oalign: \leavevmode\vtop{\baselineskip\z@skip\lineskip.25ex\ialign{##\crcr#1\crcr}}, rows .25ex apart under the
+        // first, whose baseline is the box's; \ooalign adds \lineskiplimit-\maxdimen, so every row is on that baseline.
+        const parser: TexParser = this.parser;
+        if (parser.beginParagraph(token, target)) {
+            return;
+        }
+        const argument: Array<TexToken> = parser.macros.readArgument(name);
+        const context: TexContext = this.context(undefined, false, -1, name);
+        context.halign = true;
+        context.columns = [this.column("left", 0)];
+        context.logical = [0];
+        context.vertical = "top";
+        parser.macros.backList([...argument, parser.control("crcr"), { category: TexTokenizer.RIGHT_BRACE, text: "}" }]);
+        const saved: readonly [number, boolean] = parser.setMode(2, true);
+        const table: TexTable = this.build(context);
+        parser.restoreMode(saved);
+        table.strut = true;
+        const rows: Array<TexRow> = table.rows.filter((row: TexRow) => row.cells.length > 0);
+        if (name === "oalign" || rows.length === 0) {
+            const gap: number = 0.25 * X_HEIGHT * parser.size() / 10;
+            for (const row of rows.slice(0, rows.length - 1)) {
+                row.gap = gap;
+            }
+            parser.appendNucleus(target, table);
+            return;
+        }
+        // Rows of no height and depth stack on one baseline; the box keeps the height of the first row and the depth of the last.
+        const size: number = parser.size();
+        const first: TexHList = rows[0].cells[0].text ?? [];
+        const last: TexHList = rows[rows.length - 1].cells[0].text ?? [];
+        for (const row of rows) {
+            for (const cell of row.cells) {
+                // The glue at the edges stays in the row, where its natural width, \hidewidth's -1000pt, still moves the entry.
+                const text: TexHList = cell.text ?? [];
+                let start: number = 0;
+                while (start < text.length && text[start].kind === "hspace") {
+                    start++;
+                }
+                let end: number = text.length;
+                while (end > start && text[end - 1].kind === "hspace") {
+                    end--;
+                }
+                cell.text = [...text.slice(0, start), { kind: "box", nucleus: { kind: "padded", text: text.slice(start, end), height: 0, depth: 0, phantom: false }, size },
+                    ...text.slice(end)];
+            }
+        }
+        parser.appendNucleus(target, { kind: "list", list: [{ kind: "atom", texClass: "ord", nucleus: table },
+            { kind: "atom", texClass: "ord", nucleus: { kind: "padded", text: first, width: 0, depth: 0, phantom: true } },
+            { kind: "atom", texClass: "ord", nucleus: { kind: "padded", text: last, width: 0, height: 0, phantom: true } }] });
+    }
+
+    private plainAlignment(name: string, list: TexList): void {
+        // texbook.tex, Appendix B: \displaylines centers each line in the display; \eqalign is \null\,\vcenter of an alignment of a right
+        // and a left column in display style, {} starting the second, and \,; \eqalignno and \leqalignno add the number of each line,
+        // in text style at the right or the left margin.
+        const parser: TexParser = this.parser;
+        const argument: Array<TexToken> = parser.macros.readArgument(name);
+        const context: TexContext = this.context(undefined, true, 0, name);
+        context.display = name !== "eqalign";
+        context.jot = true;
+        if (name === "displaylines") {
+            context.generator = "center";
+            context.limit = 1;
+        } else {
+            context.columns = [this.column("right", 0), this.column("left", 0)];
+            context.logical = [0, 1];
+            context.emptyOrd = true;
+            context.limit = 2;
+            if (name !== "eqalign") {
+                context.columns.push({ ...this.column("center", 0), before: [parser.control("textstyle")] });
+                context.logical.push(2);
+                context.limit = 3;
+            }
+        }
+        parser.macros.backList([...argument, parser.control("crcr"), { category: TexTokenizer.RIGHT_BRACE, text: "}" }]);
+        const table: TexTable = this.build(context);
+        if (name === "eqalignno" || name === "leqalignno") {
+            for (const row of table.rows) {
+                const number: TexCell | undefined = row.cells.length > 2 ? row.cells.splice(2)[0] : undefined;
+                if (number?.list !== undefined && number.list.some((node: TexNode) => node.kind !== "style")) {
+                    row.tag = [{ kind: "math", formula: parser.formula(number.list, false), size: parser.size() }];
+                }
+            }
+            table.columns = Math.min(table.columns, 2);
+            table.pairs = 1;
+            table.leqno = name === "leqalignno";
+        }
+        if (name !== "eqalign") {
+            list.push({ kind: "atom", texClass: "ord", nucleus: table });
+            return;
+        }
+        const thin: TexNode = { kind: "space", width: parser.mu(parser.state.glue("thinmuskip").width), unit: "em", fill: false };
+        list.push({ kind: "atom", texClass: "ord", nucleus: { kind: "list", list: [] } }, thin, { kind: "atom", texClass: "ord", nucleus: table }, { ...thin });
+    }
+
+    private borderMatrix(list: TexList): void {
+        // plain.tex, \bordermatrix: \null\; and a box whose first row labels the columns, 2pt above the rest, and whose first column labels
+        // the rows, 2pt from \left( before the other columns, the first a \thinspace and the others a \quad apart, and \,\right) after them.
+        const parser: TexParser = this.parser;
+        const argument: Array<TexToken> = parser.macros.readArgument("bordermatrix");
+        const context: TexContext = this.context(undefined, true, 1, "bordermatrix");
+        context.columns = [this.column("left", 0), this.column("center", 0), this.column("center", 0)];
+        context.logical = [0, 1, 2];
+        context.periodic = 2;
+        parser.macros.backList([...argument, parser.control("crcr"), { category: TexTokenizer.RIGHT_BRACE, text: "}" }]);
+        const rows: Array<TexRow> = this.build(context).rows.filter((row: TexRow) => row.intertext === undefined && row.cells.length > 0);
+        const header: TexRow | undefined = rows[0];
+        const data: Array<TexRow> = rows.slice(1);
+        const count: number = Math.max(1, ...rows.map((row: TexRow) => row.cells.length - 1));
+        const em: number = parser.size() / 10;
+        const rowGap: number = X_HEIGHT * em;
+        const labelGap: number = 0.2;
+        const atom: (nucleus: TexNucleus) => TexAtom = (nucleus: TexNucleus): TexAtom => ({ kind: "atom", texClass: "ord", nucleus });
+        const part: (row: TexRow | undefined, index: number) => TexList = (row: TexRow | undefined, index: number): TexList => row?.cells[index]?.list ?? [];
+        // A hidden copy without width keeps a row as high as the other table's row, one without height keeps a column as wide.
+        const narrow: (body: TexList) => TexAtom = (body: TexList): TexAtom => atom({ kind: "padded", body, width: 0, phantom: true });
+        const flat: (body: TexList) => TexAtom = (body: TexList): TexAtom => atom({ kind: "padded", body, height: 0, depth: 0, phantom: true });
+        const cell: (cellList: TexList, align: string, start: number) => TexCell = (cellList: TexList, align: string, start: number): TexCell =>
+            ({ list: cellList, span: 1, align, paddingStart: start, paddingEnd: 0, style: 1 });
+        const columnStart: (index: number) => number = (index: number): number => index === 1 ? 0.16667 * em : em;
+        const table: (tableRows: Array<TexRow>, columns: number, vertical: string) => TexTable = (tableRows: Array<TexRow>, columns: number, vertical: string): TexTable =>
+            ({ kind: "table", rows: tableRows, columns, layout: "bordermatrix", display: false, vertical, strut: true, pairs: Math.ceil(columns / 2) });
+        const matrixRows: Array<TexRow> = [{ cells: [], depth: 0, gap: 0 }];
+        const leftRows: Array<TexRow> = [];
+        const headRows: Array<TexRow> = [{ cells: [], depth: 0, gap: labelGap }];
+        for (let index: number = 1; index <= count; index++) {
+            matrixRows[0].cells.push(cell([flat(part(header, index))], "center", columnStart(index)));
+        }
+        for (const [position, row] of data.entries()) {
+            const gap: number = position < data.length - 1 ? rowGap : 0;
+            const matrixRow: TexRow = { cells: [], depth: 0, gap };
+            const headRow: TexRow = { cells: [cell([], "left", 0)], depth: 0, gap: 0 };
+            const entries: Array<TexNode> = [];
+            for (let index: number = 1; index <= count; index++) {
+                const entry: TexList = part(row, index);
+                entries.push(...entry);
+                matrixRow.cells.push(cell(index === 1 ? [narrow(part(row, 0)), ...entry] : entry, "center", columnStart(index)));
+                headRow.cells.push(cell([flat(entry)], "center", columnStart(index)));
+            }
+            matrixRows.push(matrixRow);
+            headRows.push(headRow);
+            leftRows.push({ cells: [cell([...part(row, 0), narrow(entries)], "left", 0)], depth: 0, gap });
+        }
+        const left: TexTable = table(leftRows, 1, "center");
+        const matrix: TexTable = table(matrixRows, count, "center");
+        const space: (width: number, unit: "rem" | "em") => TexNode = (width: number, unit: "rem" | "em"): TexNode => ({ kind: "space", width, unit, fill: false });
+        const opening: Array<TexNode> = [atom(left), space(labelGap, "rem"), { kind: "middle", delimiter: "(" }];
+        // The corner is as wide as the row labels and the parenthesis, which a hidden copy of them gives.
+        const reference: TexList = [atom({ kind: "padded", body: [...opening, narrow([atom(matrix)])], height: 0, depth: 0, phantom: false })];
+        headRows[0].cells.push(cell([atom({ kind: "overlay", body: part(header, 0), reference, align: "left" })], "left", 0));
+        for (let index: number = 1; index <= count; index++) {
+            headRows[0].cells.push(cell(part(header, index), "center", columnStart(index)));
+        }
+        const base: TexList = [...opening, atom(matrix), space(parser.mu(parser.state.glue("thinmuskip").width), "em"), { kind: "middle", delimiter: ")" }];
+        // \vbox{\kern\ht\@ne\box\tw@}: the labels stand above the parenthesized box, whose baseline is that of the whole; an mover would
+        // put them in a script, whose font size a cell's script level of 0 would enlarge.
+        const whole: TexTable = table([{ cells: [cell([atom(table(headRows, count + 1, "top"))], "left", 0)], depth: 0, gap: 0 },
+            { cells: [cell(base, "left", 0)], depth: 0, gap: 0 }], 1, "bottom");
+        list.push(atom({ kind: "list", list: [] }), space(parser.mu(parser.state.glue("thickmuskip").width), "em"), atom(whole));
+    }
+
     private transpose(table: TexTable): TexTable {
         const rows: Array<TexRow> = [];
         const cellRows: ReadonlyArray<TexRow> = table.rows.filter((row: TexRow) => row.intertext === undefined);
@@ -1203,7 +1689,6 @@ export class TexAlignment {
         parser.state.define(parser.state.active, "@", { type: "primitive", name: "@cd", code: 1 }, false);
         const context: TexContext = this.context(terminator, true, 1, "cd");
         context.generator = "center";
-        context.rowGap = 0.3 * parser.size() / 10;
         const table: TexTable = this.build(context);
         list.push({ kind: "atom", texClass: "ord", nucleus: table });
     }
@@ -1221,7 +1706,6 @@ export class TexAlignment {
         const tab: TexToken = { category: TexTokenizer.TAB_MARK, text: "&" };
         const put: TexToken = parser.control("@cdput");
         const code: string = next.category === CONTROL ? "\\" + next.text : next.text;
-        const enskip: TexNode = { kind: "space", width: 0.5 * parser.size() / 10, unit: "rem", fill: false };
         const minimum: number = parser.rem(parser.state.integer("minCDarrowwidth")) * 10 / parser.size();
         switch (code) {
             case ">":
@@ -1236,7 +1720,7 @@ export class TexAlignment {
                 if (under.length > 0) {
                     stack.under = under;
                 }
-                this.pending.push(enskip, { kind: "atom", texClass: "rel", nucleus: stack }, enskip);
+                this.pending.push({ kind: "atom", texClass: "rel", nucleus: stack });
                 macros.backList([tab, put, tab]);
                 return undefined;
             }
@@ -1253,7 +1737,7 @@ export class TexAlignment {
             }
             case "=": {
                 const equals: TexNucleus = { kind: "delimiter", text: "=", size: minimum, inline: true };
-                this.pending.push(enskip, { kind: "atom", texClass: "rel", nucleus: equals }, enskip);
+                this.pending.push({ kind: "atom", texClass: "rel", nucleus: equals });
                 macros.backList([tab, put, tab]);
                 return undefined;
             }

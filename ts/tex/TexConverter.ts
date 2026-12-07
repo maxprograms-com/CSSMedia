@@ -30,7 +30,6 @@ export interface TexConversion {
     root: SourceElement;
     prefixes: ReadonlyMap<string, string>;
     problems: ReadonlyArray<string>;
-    lineWidth?: number;
 }
 
 export type TexGraphicHandler = (index: number, graphic: TexGraphicBox, content: TexMathMLResult) => string;
@@ -58,11 +57,14 @@ export class TexConverter {
 
     convert(source: string): TexConversion {
         const text: string = source.charCodeAt(0) === 0xFEFF ? source.substring(1) : source;
-        let parser: TexParser = new TexParser(new Map<string, ReadonlyArray<TexToken>>());
+        let referenced: ReadonlySet<string> = new Set<string>();
+        let parser: TexParser = new TexParser(new Map<string, ReadonlyArray<TexToken>>(), referenced);
         let document: TexDocument = parser.parse(text);
-        if (parser.unresolved && parser.labels.size > 0) {
-            // LaTeX's second run: a reference to a label set later in the file takes the value that the first run recorded.
-            parser = new TexParser(parser.labels);
+        // LaTeX's later runs read the labels and the mathtools references that the run before wrote to the aux file, until they settle
+        // or latexmk's default of five runs is reached.
+        for (let run: number = 1; run < 5 && this.rerun(parser, referenced); run++) {
+            referenced = parser.referenced;
+            parser = new TexParser(parser.labels, referenced);
             document = parser.parse(text);
         }
         // The fonts that the file sets are known once it is read, before its turned boxes are made, which take them too.
@@ -83,10 +85,22 @@ export class TexConverter {
             hrefs.push(this.graphics(index, graphic, mathml.content(graphic.content)));
         }
         const result: TexMathMLResult = mathml.document(document, text);
-        const conversion: TexConversion = { root: result.root, prefixes: result.prefixes, problems: [...parser.problems] };
-        if (document.lineWidth !== undefined) {
-            conversion.lineWidth = document.lineWidth;
+        return { root: result.root, prefixes: result.prefixes, problems: [...parser.problems] };
+    }
+
+    private rerun(parser: TexParser, referenced: ReadonlySet<string>): boolean {
+        if (parser.referenced.size !== referenced.size || [...parser.referenced].some((key: string) => !referenced.has(key))) {
+            return true;
         }
-        return conversion;
+        if (parser.known.size === 0) {
+            return parser.unresolved && parser.labels.size > 0;
+        }
+        for (const [key, value] of parser.labels) {
+            const before: ReadonlyArray<TexToken> | undefined = parser.known.get(key);
+            if (before === undefined || before.length !== value.length || before.some((token: TexToken, index: number) => token.text !== value[index].text)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

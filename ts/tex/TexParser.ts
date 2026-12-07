@@ -23,7 +23,7 @@ import { TexColors } from "./TexColors.js";
 import { TexCommands } from "./TexCommands.js";
 import { TexMacros } from "./TexMacros.js";
 import type { TexAtom, TexClass, TexDocument, TexFormula, TexFraction, TexGlue, TexGraphicBox, TexHItem, TexHList, TexList, TexMathFont, TexMeaning, TexNode, TexNucleus,
-    TexToken } from "./TexNodes.js";
+    TexRow, TexTable as TexTableNode, TexToken, TexVBox } from "./TexNodes.js";
 import { TexPrelude } from "./TexPrelude.js";
 import { TexState, TexTable } from "./TexState.js";
 import type { TexSymbol } from "./TexSymbols.js";
@@ -60,8 +60,10 @@ const DIGIT: RegExp = /^\p{Nd}$/u;
 const TRANSPARENT: ReadonlySet<number> = new Set<number>([TexState.SEMI_SIMPLE_GROUP, TexState.MATH_SHIFT_GROUP, TexState.MATH_LEFT_GROUP]);
 const DELIMITER_CODES: ReadonlyArray<readonly [string, number]> = [["(", 0x28], [")", 0x29], ["[", 0x5B], ["]", 0x5D], ["<", 0x27E8], [">", 0x27E9],
     ["/", 0x2F], ["|", 0x7C], ["\\", 0x5C]];
-const DELIMITER_SYMBOLS: ReadonlySet<number> = new Set<number>([0x2191, 0x2193, 0x2195, 0x21D1, 0x21D3, 0x21D5, 0x5C, 0x2F, 0x7C, 0x2016, 0x2223, 0x2225,
-    0x27E8, 0x27E9, 0x2308, 0x2309, 0x230A, 0x230B, 0x231C, 0x231D, 0x231E, 0x231F, 0x27EE, 0x27EF, 0x23B0, 0x23B1, 0x2980, 0x27E6, 0x27E7, 0x2983, 0x2984]);
+const SELF_DELIMITERS: ReadonlyArray<number> = [0x2191, 0x2193, 0x2195, 0x219F, 0x21A1, 0x21A5, 0x21A7, 0x21A8, 0x21BE, 0x21BF, 0x21C2, 0x21C3, 0x21C5, 0x21F5,
+    0x21C8, 0x21CA, 0x21D1, 0x21D3, 0x21D5, 0x21DE, 0x21DF, 0x21E1, 0x21E3, 0x21E7, 0x21E9, 0x21EA, 0x21F3];
+const SLASHES: ReadonlyArray<number> = [0x2F, 0x2044, 0x2215];
+const DELIMITER_CLASSES: ReadonlySet<string> = new Set<string>(["open", "close", "fence"]);
 const OML: ReadonlyMap<number, number> = new Map<number, number>([[0x0B, 0x3B1], [0x0C, 0x3B2], [0x0D, 0x3B3], [0x0E, 0x3B4], [0x0F, 0x3F5], [0x10, 0x3B6],
     [0x11, 0x3B7], [0x12, 0x3B8], [0x13, 0x3B9], [0x14, 0x3BA], [0x15, 0x3BB], [0x16, 0x3BC], [0x17, 0x3BD], [0x18, 0x3BE], [0x19, 0x3C0], [0x1A, 0x3C1],
     [0x1B, 0x3C3], [0x1C, 0x3C4], [0x1D, 0x3C5], [0x1E, 0x3D5], [0x1F, 0x3C7], [0x20, 0x3C8], [0x21, 0x3C9], [0x22, 0x3B5], [0x23, 0x3D1], [0x24, 0x3D6],
@@ -81,8 +83,10 @@ const OMS: ReadonlyMap<number, number> = new Map<number, number>([[0x00, 0x2212]
     [0x7E, 0x2661], [0x7F, 0x2660]]);
 const OT1_GREEK: ReadonlyArray<number> = [0x393, 0x394, 0x398, 0x39B, 0x39E, 0x3A0, 0x3A3, 0x3A5, 0x3A6, 0x3A8, 0x3A9];
 const INTERWORD: number = 0.333334;
-const EXTRA_SPACE: number = 0.111112;
 const PRIMITIVE_NATIVES: ReadonlyArray<string> = ["\\"];
+const NOLIMITS_OPERATORS: ReadonlyArray<string> = ["\\int", "\\iint", "\\iiint", "\\iiiint", "\\oint", "\\oiint", "\\oiiint", "\\intclockwise",
+    "\\varointclockwise", "\\ointctrclockwise", "\\sumint", "\\intbar", "\\intBar", "\\fint", "\\cirfnint", "\\awint", "\\rppolint", "\\scpolint", "\\npolint",
+    "\\pointint", "\\sqint", "\\intlarhk", "\\intx", "\\intcap", "\\intcup", "\\upint", "\\lowint"];
 
 export class TexParser {
 
@@ -101,33 +105,33 @@ export class TexParser {
     readonly graphics: Array<TexGraphicBox> = [];
     readonly labels: Map<string, ReadonlyArray<TexToken>> = new Map<string, ReadonlyArray<TexToken>>();
     readonly known: ReadonlyMap<string, ReadonlyArray<TexToken>>;
+    readonly referenced: Set<string> = new Set<string>();
+    private readonly referencedBefore: ReadonlySet<string>;
     unresolved: boolean = false;
     classLoaded: boolean = false;
-    lineWidth: number | undefined;
     baseSize: number = 10;
-    fleqn: boolean = false;
     leqno: boolean = false;
-    mathIndent: number = 0;
-    parindent: number = 0;
     finished: boolean = false;
     inDocument: boolean = false;
     ignoreAfterEnd: boolean = false;
     numbering: TexNumbering | undefined;
     rightDelimiter: string | undefined;
     cellToken: TexToken | undefined;
+    vTemplate: ReadonlyArray<TexToken> | undefined;
     readonly mathFonts: Array<TexMathFont> = [];
     readonly versions: Set<string> = new Set<string>(["normal", "bold"]);
     readonly boxes: TexTable<number, TexHList> = new TexTable<number, TexHList>();
+    readonly nolimits: Array<string> = [...NOLIMITS_OPERATORS];
     private readonly commands: TexCommands;
     private readonly alignment: TexAlignment;
     private readonly terminators: Array<TexTerminator> = [];
     private readonly marks: Array<number> = [];
-    private spaceFactor: number = 1000;
     private ligature: boolean = false;
     private accent: string | undefined;
 
-    constructor(known: ReadonlyMap<string, ReadonlyArray<TexToken>>) {
+    constructor(known: ReadonlyMap<string, ReadonlyArray<TexToken>>, referencedBefore: ReadonlySet<string>) {
         this.known = known;
+        this.referencedBefore = referencedBefore;
         this.state = new TexState((name: string): TexMeaning | undefined => this.symbolMeaning(name));
         this.macros = new TexMacros(this.state, this.problems, (): number => Math.round(this.size() * UNITY));
         this.commands = new TexCommands(this);
@@ -138,6 +142,7 @@ export class TexParser {
         this.state.define(this.state.meanings, "@sptoken", { type: "character", category: TexTokenizer.SPACER, text: " " }, true);
         this.state.define(this.state.registers, "@size", this.baseSize, true);
         this.state.define(this.state.registers, "@font", 0, true);
+        this.state.define(this.state.registers, "@null", 0, true);
         this.state.define(this.state.registers, "@bold", 0, true);
         this.state.define(this.state.registers, "@version", "normal", true);
         this.defaultCodes();
@@ -157,7 +162,8 @@ export class TexParser {
             const capital: boolean = /^[A-Z]/.test(name);
             return { type: "symbol", codepoint: greek.codepoint, texClass: capital ? 7 : 0, family: capital ? 0 : 1 };
         }
-        const symbol: TexSymbol | undefined = this.symbols.named(name);
+        // um-code-compat.dtx: beside mathtools, \Uoverbracket and \Uunderbracket are unicode-math's \overbracket and \underbracket.
+        const symbol: TexSymbol | undefined = this.symbols.named(name === "Uoverbracket" || name === "Uunderbracket" ? name.substring(1) : name);
         if (symbol === undefined) {
             return undefined;
         }
@@ -184,7 +190,28 @@ export class TexParser {
         for (const [character, codepoint] of DELIMITER_CODES) {
             this.state.define(this.state.delcodes, character.charCodeAt(0), TexMacros.UNICODE_DELIMITER + codepoint, true);
         }
+        // um-code-main.dtx, \@@_setup_delcodes: the vertical arrows are delimiters too, and the slashes the slash-delimiter character.
+        for (const code of SELF_DELIMITERS) {
+            this.state.define(this.state.delcodes, code, TexMacros.UNICODE_DELIMITER + code, true);
+        }
+        this.slashDelimiter(0x2F);
         this.state.define(this.state.delcodes, 0x2E, 0, true);
+    }
+
+    slashDelimiter(codepoint: number): void {
+        for (const code of SLASHES) {
+            this.state.define(this.state.delcodes, code, TexMacros.UNICODE_DELIMITER + codepoint, true);
+        }
+    }
+
+    private delcodeOf(code: number): number {
+        // um-code-setchar.dtx, \@@_set_mathsymbol: an open, close or fence character is a delimiter of itself.
+        const value: number | undefined = this.state.delcodes.get(code);
+        if (value !== undefined) {
+            return value;
+        }
+        const symbol: TexSymbol | undefined = this.symbols.character(code);
+        return symbol !== undefined && DELIMITER_CLASSES.has(symbol.texClass) ? TexMacros.UNICODE_DELIMITER + code : -1;
     }
 
     parse(source: string): TexDocument {
@@ -197,12 +224,7 @@ export class TexParser {
             this.endLines(items);
             this.endOfFile();
         }
-        const document: TexDocument = { items, classLoaded: this.classLoaded, baseSize: this.baseSize, fleqn: this.fleqn, leqno: this.leqno,
-            mathIndent: this.mathIndent, graphics: this.graphics, mathFonts: this.mathFonts };
-        if (this.lineWidth !== undefined) {
-            document.lineWidth = this.lineWidth;
-        }
-        return document;
+        return { items, classLoaded: this.classLoaded, baseSize: this.baseSize, leqno: this.leqno, graphics: this.graphics, mathFonts: this.mathFonts };
     }
 
     private run(items: TexHList): void {
@@ -324,6 +346,11 @@ export class TexParser {
         return sp / UNITY / 10;
     }
 
+    cssLength(rem: number): string {
+        // tex.web §103: a dimension prints rounded, so 26214sp is 0.4pt and not the binary fraction it stands for.
+        return Math.round(rem * 10000) / 10000 + "rem";
+    }
+
     mu(sp: number): number {
         return sp / UNITY / 18;
     }
@@ -429,16 +456,58 @@ export class TexParser {
     }
 
     textGroup(mode: number): TexHList {
+        return this.boxGroup(mode, (items: TexHList): TexHList => items);
+    }
+
+    verticalGroup(height: number | undefined, vertical: string): TexTableNode {
+        // tex.web §1086: the box is packaged before its group ends, with the interline glue in force inside it.
+        return this.boxGroup(TexParser.VBOX, (items: TexHList): TexTableNode => this.verticalBox(items, height, vertical));
+    }
+
+    private boxGroup<T>(mode: number, finish: (items: TexHList) => T): T {
         // The braces of a box: a left brace, then text up to the matching right brace.
         this.macros.scanLeftBrace();
-        const saved: readonly [number, boolean] = this.setMode(2, true);
+        // tex.web §1083: a \vbox, \vtop or \vcenter starts internal vertical mode, an \hbox restricted horizontal mode.
+        const saved: readonly [number, boolean] = this.setMode(mode === TexParser.VBOX ? 1 : 2, true);
         this.state.enterGroup(TexState.BOX_GROUP);
         const items: TexHList = [];
         this.macros.backList(this.state.tokens(mode === TexParser.VBOX ? "everyvbox" : "everyhbox"));
         this.textList(items, TexState.BOX_GROUP, mode);
+        const result: T = finish(items);
         this.leaveGroup();
         this.restoreMode(saved);
-        return items;
+        return result;
+    }
+
+    private verticalBox(items: TexHList, height: number | undefined, vertical: string): TexTableNode {
+        // A vertical box is a column of its lines, the boxes and the paragraphs of its list, and of its glue.
+        const rows: Array<TexRow> = [];
+        let line: TexHList = [];
+        const close: () => void = (): void => {
+            if (line.length > 0) {
+                rows.push({ cells: [{ text: line, span: 1, align: "left", paddingStart: 0, paddingEnd: 0, style: -1 }], depth: 0, gap: 0 });
+            }
+            line = [];
+        };
+        for (const item of items) {
+            if (item.kind !== "par" && item.kind !== "newline") {
+                line.push(item);
+                continue;
+            }
+            close();
+            if (item.kind === "par" && item.glue !== undefined) {
+                const glue: TexGlue = item.glue;
+                rows.push({ cells: [], depth: 0, gap: 0, glue: { width: this.rem(glue.width), stretch: this.rem(glue.stretch), stretchOrder: glue.stretchOrder,
+                    shrink: this.rem(glue.shrink), shrinkOrder: glue.shrinkOrder } });
+            }
+        }
+        close();
+        const vbox: TexVBox = { items, size: this.size(), baselineskip: this.rem(this.state.glue("baselineskip").width), lineskip: this.rem(this.state.glue("lineskip").width),
+            lineskiplimit: this.rem(this.state.integer("lineskiplimit")) };
+        if (height !== undefined) {
+            vbox.height = height;
+        }
+        return { kind: "table", rows, columns: 1, layout: "vbox", display: false, vertical, strut: true, pairs: 1, vbox };
     }
 
     mathGroup(): TexList {
@@ -503,17 +572,16 @@ export class TexParser {
             item.color = color;
         }
         items.push(item);
-        if (this.macros.mode === 1 && target.mode === TexParser.PARAGRAPH) {
+        if (this.macros.mode === 1 && (target.mode === TexParser.PARAGRAPH || target.mode === TexParser.VBOX)) {
             // tex.web §1076: a box in vertical mode is a line of its own between paragraphs.
             items.push({ kind: "par" });
         }
-        this.spaceFactor = 1000;
         this.ligature = false;
     }
 
-    leaveVertical(items: TexHList): void {
+    leaveVertical(): void {
         if (this.macros.mode === 1) {
-            this.newParagraph(items, true);
+            this.newParagraph();
         }
     }
 
@@ -524,21 +592,17 @@ export class TexParser {
             return false;
         }
         this.macros.backInput(token);
-        this.newParagraph(target.text, true);
+        this.newParagraph();
         return true;
     }
 
-    private newParagraph(items: TexHList, indent: boolean): void {
-        // tex.web §1091: a paragraph starts with the indent box, then \everypar.
+    private newParagraph(): void {
+        // tex.web §1091: horizontal mode starts, then \everypar.
         this.macros.mode = 2;
         this.macros.inner = false;
-        if (indent && this.classLoaded && this.parindent !== 0) {
-            items.push({ kind: "indent", width: this.parindent });
-        }
         if (this.classLoaded && !this.inDocument) {
             this.problem("Missing \\begin{document}");
         }
-        this.spaceFactor = 1000;
         this.ligature = false;
         this.macros.backList(this.state.tokens("everypar"));
     }
@@ -626,7 +690,7 @@ export class TexParser {
                     continue;
                 case TexTokenizer.SPACER:
                     if (this.macros.mode !== 1) {
-                        this.textSpace(items, mode, false);
+                        this.textSpace(items, mode);
                     }
                     continue;
                 case TexTokenizer.END_MARK:
@@ -675,6 +739,9 @@ export class TexParser {
 
     cellEnd(token: TexToken): string | undefined {
         // tex.web §789: & and \cr end a cell only at the level of the alignment, after any open group or formula has been closed.
+        if (this.insertTemplate(token, this.state.groupType === TexState.ALIGN_GROUP || this.reachesCell())) {
+            return undefined;
+        }
         if (this.state.groupType === TexState.ALIGN_GROUP) {
             this.cellToken = token;
             return "cell";
@@ -691,11 +758,28 @@ export class TexParser {
         return undefined;
     }
 
+    private insertTemplate(token: TexToken, reachable: boolean): boolean {
+        // tex.web §342: the v part of the template goes in where the & or \cr is read at brace level zero, so that it can close
+        // the formula or the group that its u part opened.
+        const template: ReadonlyArray<TexToken> | undefined = this.vTemplate;
+        if (template === undefined || !reachable) {
+            return false;
+        }
+        this.vTemplate = undefined;
+        this.macros.backInput(token);
+        this.macros.backList(template);
+        return true;
+    }
+
     private terminator(name: string, token: TexToken): string | undefined | null {
         // The end of an environment that a native command reads ends the group it opened, which inner groups close first.
         const top: TexTerminator | undefined = this.terminators[this.terminators.length - 1];
         if (top === undefined || top.name !== name) {
             return null;
+        }
+        // ltxtabular and amsmath: the end of an alignment environment starts with \crcr, which inserts the v part of the template.
+        if (top.group === TexState.ALIGN_GROUP && this.insertTemplate(token, this.state.groupType === top.group || this.state.reaches(top.group, TRANSPARENT))) {
+            return undefined;
         }
         if (this.state.groupType === top.group) {
             this.cellToken = token;
@@ -708,6 +792,9 @@ export class TexParser {
     }
 
     private textCharacter(items: TexHList, code: number): void {
+        if (this.state.integer("@null") > 0) {
+            return;
+        }
         let text: string = String.fromCodePoint(code);
         if (this.accent !== undefined) {
             text = (text + this.accent).normalize("NFC");
@@ -732,7 +819,6 @@ export class TexParser {
             items.push(item);
         }
         this.ligature = true;
-        this.adjustSpaceFactor(code);
     }
 
     private ligatures(before: string, text: string, joined: boolean): string {
@@ -776,20 +862,6 @@ export class TexParser {
         }
     }
 
-    private adjustSpaceFactor(code: number): void {
-        // tex.web §1034.
-        const factor: number = this.state.spaceFactorCode(code);
-        if (factor === 1000) {
-            this.spaceFactor = 1000;
-        } else if (factor < 1000) {
-            if (factor > 0) {
-                this.spaceFactor = factor;
-            }
-        } else {
-            this.spaceFactor = this.spaceFactor < 1000 ? 1000 : factor;
-        }
-    }
-
     textVariant(font: number): string | undefined {
         const bold: boolean = (font & 1) !== 0;
         const italic: boolean = (font & 6) !== 0;
@@ -802,13 +874,10 @@ export class TexParser {
         return bold ? (italic ? "bold-italic" : "bold") : (italic ? "italic" : undefined);
     }
 
-    private textSpace(items: TexHList, mode: number, control: boolean): void {
-        // tex.web §1041 to §1044: the interword space of the font, with the extra space after a sentence; Computer Modern
-        // Roman has a space of 0.333334em and an extra space of 0.111112em.
-        const extra: boolean = !control && this.spaceFactor >= 2000;
+    private textSpace(items: TexHList, mode: number): void {
+        // tex.web §1041: a space in text is the interword space of the font, 0.333334em in Computer Modern Roman.
         this.ligature = false;
-        items.push({ kind: "hspace", width: INTERWORD + (extra ? EXTRA_SPACE : 0), unit: "em", fill: false, breakable: mode === TexParser.PARAGRAPH,
-            glue: true, size: this.size() });
+        items.push({ kind: "hspace", width: INTERWORD, unit: "em", fill: false, breakable: mode === TexParser.PARAGRAPH, glue: true, size: this.size() });
     }
 
     setAccent(mark: string): void {
@@ -855,7 +924,6 @@ export class TexParser {
             item.color = color;
         }
         items.push(item);
-        this.spaceFactor = 1000;
         this.ligature = false;
     }
 
@@ -916,7 +984,6 @@ export class TexParser {
         }
         items.push(item);
         this.macros.mode = 2;
-        this.spaceFactor = 1000;
         this.ligature = false;
         // tex.web §1200: one space after a display is skipped.
         const next: TexToken | undefined = this.macros.getXToken(true);
@@ -941,16 +1008,22 @@ export class TexParser {
         // the number written there.
         let tag: TexHList | undefined;
         let label: ReadonlyArray<TexToken> | undefined;
+        // mathtools.dtx, \MT_extended_tagform:n: with showonlyrefs only the numbers of labels referred to in the previous run are
+        // shown, and a manual tag too with showmanualtags; an unlabelled manual tag that is not shown still steps the counter.
+        const onlyReferenced: boolean = this.isTrue("ifMT@showonlyrefs");
+        const referred: boolean = numbering.labels.some((key: string) => this.referencedBefore.has(key));
         if (numbering.tag !== undefined) {
-            tag = numbering.tag;
             label = numbering.tagTokens;
-        } else if (numbered && !numbering.suppressed) {
+            if (!onlyReferenced || this.isTrue("ifMT@showmanualtags") || referred) {
+                tag = numbering.tag;
+            } else if (numbering.labels.length === 0) {
+                this.execute(this.tokenize("\\stepcounter{equation}"));
+            }
+        } else if (numbered && !numbering.suppressed && (!onlyReferenced || referred)) {
             this.execute(this.tokenize("\\refstepcounter{equation}"));
             const text: string = this.expandText([this.control("theequation")]);
             label = this.macros.stringTokens(text);
-            const saved: readonly [number, boolean] = this.setMode(2, true);
-            tag = [this.chars("(" + text + ")")];
-            this.restoreMode(saved);
+            tag = this.textArgument([this.control("tagform@"), this.control("theequation")], TexParser.HBOX);
         }
         for (const key of numbering.labels) {
             this.labels.set(key, label ?? this.currentLabel());
@@ -960,6 +1033,11 @@ export class TexParser {
 
     currentLabel(): ReadonlyArray<TexToken> {
         return this.macros.stringTokens(this.expandText([this.control("@currentlabel")]));
+    }
+
+    isTrue(conditional: string): boolean {
+        return this.expandText([this.control(conditional), { category: TexTokenizer.OTHER, text: "1" }, this.control("else"),
+            { category: TexTokenizer.OTHER, text: "0" }, this.control("fi")]) === "1";
     }
 
     mathList(list: TexList, own: number, display: boolean): string {
@@ -999,6 +1077,7 @@ export class TexParser {
                         this.symbolAccent(current, meaning.texClass, meaning.codepoint);
                     } else {
                         this.symbol(current, meaning.texClass, meaning.family, meaning.codepoint);
+                        this.operatorLimits(current, meaning.codepoint);
                     }
                     continue;
                 }
@@ -1167,6 +1246,7 @@ export class TexParser {
                 }
                 if (meaning.type === "symbol" && meaning.texClass <= 8) {
                     this.symbol(list, meaning.texClass, meaning.family, meaning.codepoint);
+                    this.operatorLimits(list, meaning.codepoint);
                     return list;
                 }
                 if (meaning.type === "primitive" && (meaning.name === "char" || meaning.name === "mathchar" || meaning.name === "Umathchar"
@@ -1205,7 +1285,20 @@ export class TexParser {
             return false;
         }
         this.mathCode(list, value);
+        if (this.state.mathcodes.get(code) === undefined) {
+            // um-code-setchar.dtx: unicode-math makes a big operator character active to the \X_sym of its command.
+            this.operatorLimits(list, code);
+        }
         return true;
+    }
+
+    private operatorLimits(list: TexList, codepoint: number): void {
+        // um-code-setchar.dtx: \X_sym is \Xop, followed by \nolimits when \X is in \l_@@_nolimits_tl at the time it is used.
+        const tail: TexNode | undefined = list[list.length - 1];
+        const symbol: TexSymbol | undefined = this.symbols.character(codepoint);
+        if (symbol !== undefined && tail !== undefined && tail.kind === "atom" && tail.texClass === "op" && this.nolimits.includes("\\" + symbol.name)) {
+            tail.limits = TexParser.NOLIMITS;
+        }
     }
 
     private mathcodeOf(code: number): number {
@@ -1255,26 +1348,22 @@ export class TexParser {
     }
 
     symbol(list: TexList, texClass: number, family: number, codepoint: number): void {
-        // tex.web §1155: class 7 takes the family of \fam when that is a family, and is an ordinary atom.
+        // tex.web §1155: class 7 takes the family of \fam when that is a family, and is an ordinary atom; XeTeX has 256 families,
+        // and unicode-math's \symbfcal, \symbfscr and \symbbit are families 16 to 18 here.
         let atomClass: number = texClass >= 8 ? 0 : texClass;
         let atomFamily: number = family;
         let styled: boolean = false;
         if (atomClass === 7) {
             const current: number = this.state.integer("fam");
-            if (current >= 0 && current < 16) {
+            if (current >= 0 && current < 256) {
                 atomFamily = current;
                 styled = true;
             }
             atomClass = 0;
         }
         const text: string = String.fromCodePoint(codepoint);
-        const atom: TexAtom = { kind: "atom", texClass: CLASS_NAMES[atomClass], nucleus: { kind: "char", text, family: atomFamily, letter: LETTER.test(text),
-            bold: this.bold(), styled } };
-        if (atomClass === 1 && this.isIntegral(codepoint)) {
-            // ltmath.dtx: \def\int{\intop\nolimits}.
-            atom.limits = TexParser.NOLIMITS;
-        }
-        list.push(atom);
+        list.push({ kind: "atom", texClass: CLASS_NAMES[atomClass], nucleus: { kind: "char", text, family: atomFamily, letter: LETTER.test(text),
+            bold: this.bold(), styled } });
     }
 
     private symbolAccent(list: TexList, texClass: number, codepoint: number): void {
@@ -1303,10 +1392,6 @@ export class TexParser {
         }
     }
 
-    private isIntegral(codepoint: number): boolean {
-        return (codepoint >= 0x222B && codepoint <= 0x2233) || (codepoint >= 0x2A0B && codepoint <= 0x2A1C);
-    }
-
     private mathCharCommand(list: TexList, name: string): void {
         switch (name) {
             case "char":
@@ -1332,7 +1417,8 @@ export class TexParser {
     }
 
     scanDelimiter(): string | undefined {
-        // tex.web §1160: a character with a \delcode, \delimiter, or a symbol that can be a delimiter; else "Missing delimiter".
+        // tex.web §1160: a character with a \delcode, \delimiter, or \Udelimiter; else "Missing delimiter". unicode-math's symbol
+        // commands are their characters, so they take the \delcode of their character.
         const token: TexToken | undefined = this.macros.nonBlankNonRelax();
         if (token === undefined) {
             return undefined;
@@ -1341,11 +1427,9 @@ export class TexParser {
         let value: number = -1;
         if (token.category === CONTROL || token.category === ACTIVE) {
             const meaning: TexMeaning | undefined = this.macros.meaning(token);
-            if (meaning !== undefined && meaning.type === "symbol" && (meaning.texClass === 4 || meaning.texClass === 5 || meaning.texClass === 8
-                || DELIMITER_SYMBOLS.has(meaning.codepoint))) {
-                return String.fromCodePoint(meaning.codepoint);
-            }
-            if (meaning !== undefined && meaning.type === "primitive" && meaning.name === "delimiter") {
+            if (meaning !== undefined && meaning.type === "symbol") {
+                code = meaning.codepoint;
+            } else if (meaning !== undefined && meaning.type === "primitive" && meaning.name === "delimiter") {
                 value = this.macros.scanInt();
             } else if (meaning !== undefined && meaning.type === "primitive" && meaning.name === "Udelimiter") {
                 this.macros.scanInt();
@@ -1358,7 +1442,7 @@ export class TexParser {
             code = token.text.codePointAt(0) as number;
         }
         if (code >= 0) {
-            value = this.state.delcodes.get(code) ?? -1;
+            value = this.delcodeOf(code);
         }
         if (value === 0) {
             return undefined;
@@ -1458,9 +1542,9 @@ export class TexParser {
                 list.push({ kind: "atom", texClass: "ord", nucleus: { kind: "enclose", notation: name === "underline" ? "bottom" : "top", body: this.mathField() } });
                 return undefined;
             case "vcenter": {
-                this.boxSpecification();
-                const items: TexHList = this.textGroup(TexParser.VBOX);
-                list.push({ kind: "atom", texClass: "ord", nucleus: { kind: "text", items } });
+                // tex.web §1167 and §736: a \vbox centered on the axis; tex.web §645: "to" gives its height.
+                const height: number | undefined = this.boxSpecification();
+                list.push({ kind: "atom", texClass: "ord", nucleus: this.verticalGroup(height, "center") });
                 return undefined;
             }
             case "mathchoice": {
@@ -1519,10 +1603,6 @@ export class TexParser {
                 this.problem("You can't use `" + this.macros.tokenText(token) + "' in math mode");
                 return undefined;
             case "indent":
-                if (this.parindent !== 0) {
-                    list.push({ kind: "space", width: this.parindent, unit: "rem", fill: false });
-                }
-                return undefined;
             case "noindent":
             case "/":
             case "-":
@@ -1730,7 +1810,7 @@ export class TexParser {
                 this.problem("Extra \\endcsname");
                 return true;
             case "penalty":
-                this.penalty(this.macros.scanInt(), target);
+                this.macros.scanInt();
                 return true;
             case "unskip":
             case "unkern":
@@ -1799,13 +1879,6 @@ export class TexParser {
                 this.macros.backInput(token);
                 return;
             }
-        }
-    }
-
-    private penalty(value: number, target: TexTarget): void {
-        // A penalty of -10000 or less forces a line break in a paragraph.
-        if (target.text !== undefined && target.mode === TexParser.PARAGRAPH && this.macros.mode === 2 && value <= -10000) {
-            target.text.push({ kind: "newline" });
         }
     }
 
@@ -1939,9 +2012,14 @@ export class TexParser {
             case "hbox":
             case "vbox":
             case "vtop": {
-                const width: number | undefined = this.boxSpecification();
-                const items: TexHList = this.textGroup(name === "hbox" ? TexParser.HBOX : TexParser.VBOX);
-                return width === undefined ? items : [{ kind: "box", nucleus: { kind: "padded", text: items, width, phantom: false }, size: this.size() }];
+                // tex.web §645: "to" is the width of an \hbox and the height of a \vbox or \vtop; §1087: a \vtop's baseline is that of its
+                // first box, a \vbox's that of its last.
+                const size: number | undefined = this.boxSpecification();
+                if (name !== "hbox") {
+                    return [{ kind: "box", nucleus: this.verticalGroup(size, name === "vtop" ? "top" : "bottom"), size: this.size() }];
+                }
+                const items: TexHList = this.textGroup(TexParser.HBOX);
+                return size === undefined ? items : [{ kind: "box", nucleus: this.alignment.boxTo(items, size), size: this.size() }];
             }
             case "lastbox":
                 return undefined;
@@ -2005,6 +2083,7 @@ export class TexParser {
                     if (last !== undefined && last.kind !== "par" && last.kind !== "newline") {
                         items.push({ kind: "par" });
                     }
+                    this.macros.mode = 1;
                 } else if (target.mode === TexParser.PARAGRAPH && this.macros.mode === 2) {
                     items.push({ kind: "par" });
                     this.macros.mode = 1;
@@ -2014,14 +2093,12 @@ export class TexParser {
             case "indent":
             case "noindent":
                 if (this.macros.mode === 1) {
-                    this.newParagraph(items, name === "indent");
-                } else if (name === "indent" && this.parindent !== 0) {
-                    items.push({ kind: "hspace", width: this.parindent, unit: "rem", fill: false, breakable: false, glue: false, size: this.size() });
+                    this.newParagraph();
                 }
                 return undefined;
             case " ":
                 if (!this.beginParagraph(token, target)) {
-                    this.textSpace(items, target.mode, true);
+                    this.textSpace(items, target.mode);
                 }
                 return undefined;
             case "/":
@@ -2075,19 +2152,22 @@ export class TexParser {
             case "vfil":
             case "vfill":
             case "vss":
-            case "vfilneg":
-                // tex.web §1094: vertical glue ends the paragraph.
-                if (name === "vskip") {
-                    this.macros.scanGlue(false);
-                }
+            case "vfilneg": {
+                // tex.web §1094: vertical glue ends the paragraph; §1058: \vfil, \vfill, \vss and \vfilneg are glue of infinite stretch.
+                const glue: TexGlue = name === "vskip" ? this.macros.scanGlue(false) : {
+                    width: 0, stretch: name === "vfilneg" ? -UNITY : UNITY, stretchOrder: name === "vfill" ? 2 : 1, shrink: name === "vss" ? UNITY : 0,
+                    shrinkOrder: name === "vss" ? 1 : 0
+                };
                 this.endLines(items);
                 if (target.mode === TexParser.PARAGRAPH && this.macros.mode === 2) {
                     items.push({ kind: "par" });
                     this.macros.mode = 1;
                 } else if (target.mode === TexParser.VBOX) {
-                    items.push({ kind: "par" });
+                    items.push({ kind: "par", glue });
+                    this.macros.mode = 1;
                 }
                 return undefined;
+            }
             case "hrule":
                 this.ruleSpecification(true);
                 if (target.mode === TexParser.PARAGRAPH && this.macros.mode === 2) {
@@ -2117,7 +2197,11 @@ export class TexParser {
                 const index: number = this.macros.scanRegisterIndex();
                 const box: TexHList | undefined = this.boxes.get(index);
                 if (box !== undefined) {
-                    items.push(...box);
+                    // tex.web §1110: \unvbox puts the list of the vertical box back, not the box.
+                    const only: TexHItem | undefined = box.length === 1 ? box[0] : undefined;
+                    const vertical: TexHList | undefined = name.startsWith("unv") && only !== undefined && only.kind === "box" && only.nucleus.kind === "table"
+                        ? only.nucleus.vbox?.items : undefined;
+                    items.push(...(vertical ?? box));
                     if (name === "unhbox" || name === "unvbox") {
                         this.boxes.values.delete(index);
                     }
@@ -2245,13 +2329,12 @@ export class TexParser {
             return;
         }
         const items: TexHList = target.text as TexHList;
-        this.leaveVertical(items);
+        this.leaveVertical();
         items.push({ kind: "hspace", width, unit, fill: false, breakable: false, glue: true, size: this.size() });
     }
 
     resetLigature(): void {
         this.ligature = false;
-        this.spaceFactor = 1000;
     }
 
     lastAtom(list: TexList): TexAtom | undefined {

@@ -67,8 +67,7 @@ export class TexSymbols {
         return this.names.get("mup" + name);
     }
 
-    negation(name: string): TexSymbol | undefined {
-        const target: string | undefined = this.negations.get(name);
-        return target === undefined ? undefined : this.named(target);
+    negation(name: string): string | undefined {
+        return this.negations.get(name);
     }
 }

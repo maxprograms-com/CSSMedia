@@ -78,7 +78,6 @@ export interface ParsedFormula {
     root: SourceElement;
     prefixes: ReadonlyMap<string, string>;
     instructions: ReadonlyArray<string>;
-    lineWidth?: number;
     fontFaces?: ReadonlyArray<FontFaceRule>;
     sharedFonts?: boolean;
 }
@@ -332,8 +331,7 @@ export class MathImage implements ImageFormat {
         let fonts: DocumentFonts = this.input.fonts;
         let palettes: ReadonlyArray<PaletteRule> = setup.palettes;
         let generated: ReadonlyMap<SourceElement, GeneratedBoxes> | undefined;
-        let fixedWidth: number | undefined = available;
-        let lineWidth: number | undefined;
+        const fixedWidth: number | undefined = available;
         // Fonts of a file's own rules serve only that file, so a document with many such files does not keep them all.
         let kept: boolean = true;
         if (source === undefined) {
@@ -347,7 +345,6 @@ export class MathImage implements ImageFormat {
                 return undefined;
             }
             element = parsed.root;
-            lineWidth = parsed.lineWidth;
             const sheet: Stylesheet = this.linkedSheet(parsed.instructions, href);
             this.keep(sheet.diagnostics);
             const borrowed: ReadonlyArray<FontFaceRule> = parsed.fontFaces ?? [];
@@ -367,10 +364,6 @@ export class MathImage implements ImageFormat {
             generated = source.generated;
         }
         const [metrics, text]: DocumentFonts = fonts;
-        if (lineWidth !== undefined) {
-            // A file that sets its own line width gives it in multiples of its root font size, as a TeX length is in rem.
-            fixedWidth = lineWidth * metrics.fontSize(style.values);
-        }
         const [markup, cascade, computer]: Language = language;
         const boxes: MathBoxes = new MathBoxes(markup, cascade, computer, setup.references, generated);
         const box: ElementBox | undefined = boxes.build(element, style, setup.viewport, root);

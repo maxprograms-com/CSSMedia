@@ -731,16 +731,22 @@ export class PagePainter {
                 return this.borders.inner(border, [borders[0] + padding[0], borders[1] + padding[1], borders[2] + padding[2], borders[3] + padding[3]], radii);
             case "margin-box": {
                 const margins: PhysicalSides = whole?.margin ?? this.usedMargins(fragment);
-                const grown: (radius: number, margin: number) => number = (radius: number, margin: number): number =>
-                    margin <= 0 || radius >= margin ? Math.max(radius + margin, 0) : radius + margin * (1 + (radius / margin - 1) ** 3);
-                const outer: Rectangle = { x: border.x - margins[3], y: border.y - margins[0], width: border.width + margins[1] + margins[3],
-                    height: border.height + margins[0] + margins[2] };
-                return [outer, [grown(radii[0], margins[3]), grown(radii[1], margins[0]), grown(radii[2], margins[1]), grown(radii[3], margins[0]),
-                    grown(radii[4], margins[1]), grown(radii[5], margins[2]), grown(radii[6], margins[3]), grown(radii[7], margins[2])]];
+                return this.spread(border, [-margins[0], -margins[1], -margins[2], -margins[3]], radii);
             }
             default:
                 return [border, radii];
         }
+    }
+
+    private spread(border: Rectangle, insets: PhysicalSides, radii: CornerRadii): readonly [Rectangle, CornerRadii] {
+        // CSS Backgrounds 3 §6.1.1: a shape moved out from the border edge by a spread keeps radii grown by it, a radius smaller than the spread
+        // by the spread times 1 + (r - 1)^3 of their ratio r; one moved in has the radii less the distance, never below zero.
+        const grown: (radius: number, distance: number) => number = (radius: number, distance: number): number =>
+            distance <= 0 || radius >= distance ? Math.max(radius + distance, 0) : radius + distance * (1 + (radius / distance - 1) ** 3);
+        const rectangle: Rectangle = { x: border.x + insets[3], y: border.y + insets[0], width: Math.max(0, border.width - insets[1] - insets[3]),
+            height: Math.max(0, border.height - insets[0] - insets[2]) };
+        return [rectangle, [grown(radii[0], -insets[3]), grown(radii[1], -insets[0]), grown(radii[2], -insets[1]), grown(radii[3], -insets[0]),
+            grown(radii[4], -insets[1]), grown(radii[5], -insets[2]), grown(radii[6], -insets[3]), grown(radii[7], -insets[2])]];
     }
 
     private roundedPath(rectangle: Rectangle, radii: CornerRadii): SvgPath {
@@ -1076,22 +1082,53 @@ export class PagePainter {
     }
 
     private clipArea(fragment: BoxFragment, transform: Transform): ClipArea | undefined {
-        // CSS Overflow 3 §3: the content is clipped to the padding box only in the axes that clip.
+        // CSS Overflow 3 §3: the content is clipped only in the axes that clip.
         const values: Readonly<Record<string, CssValue>> = fragment.box.style.values;
         // CSS Containment 2 §3.4: with paint containment "the contents of the element including any ink or scrollable overflow must be clipped to
         // the overflow clip edge of the paint containment box, taking corners into account."
         const contained: boolean = (this.displays.containment(values, fragment.box.display, fragment.box.replaced) & DisplayTypes.PAINT_CONTAINMENT) !== 0;
-        const across: boolean = contained || CLIPPING.has(this.keyword(values["overflow-x"]));
-        const down: boolean = contained || CLIPPING.has(this.keyword(values["overflow-y"]));
+        const horizontal: string = this.keyword(values["overflow-x"]);
+        const vertical: string = this.keyword(values["overflow-y"]);
+        const across: boolean = contained || CLIPPING.has(horizontal);
+        const down: boolean = contained || CLIPPING.has(vertical);
         // An image that is not clipped to its box of its own has only what overflow says, "any overflow of replaced content" being ink overflow.
         if ((!across && !down) || (fragment.box.replaced && !this.images.unclipped(fragment))) {
             return undefined;
         }
+        // MathML Core §3.1.4: the math element is a math box, not a replaced element, though its formula is drawn as an image.
+        const replaced: boolean = fragment.box.replaced && fragment.box.display.inner !== "math";
+        // CSS Overflow 4 §3.1: on a replaced element the used value of any overflow but visible is clip. §3.2: clip cuts at the overflow clip
+        // edge, and hidden, scroll and auto at the padding box.
+        const edgeAcross: boolean = contained || horizontal === "clip" || (replaced && across);
+        const edgeDown: boolean = contained || vertical === "clip" || (replaced && down);
         const area: readonly [number, number, number, number] = this.sizes.mapped(transform, fragment.inline, fragment.block, fragment.inlineSize, fragment.blockSize);
         const rectangle: Rectangle = { x: area[0], y: area[1], width: area[2], height: area[3] };
-        const edges: readonly [PhysicalSides, PhysicalSides] = this.edges(fragment);
-        const inner: readonly [Rectangle, CornerRadii] = this.borders.inner(rectangle, edges[0], this.radii(fragment.box.style, rectangle));
-        return { rectangle: inner[0], radii: inner[1], across, down };
+        const [borders, padding]: readonly [PhysicalSides, PhysicalSides] = this.edges(fragment);
+        const insets: [number, number, number, number] = [borders[0], borders[1], borders[2], borders[3]];
+        for (let side: number = 0; side < 4; side++) {
+            if (side % 2 === 0 ? edgeDown : edgeAcross) {
+                insets[side] = this.clipEdge(values["overflow-clip-margin-" + PHYSICAL_NAMES[side]], borders[side], padding[side], replaced);
+            }
+        }
+        // §3.2: the overflow clip edge "is shaped in the corners exactly the same way as an outer box-shadow with a spread radius of the same
+        // cumulative offset from the box's border edge".
+        const [clip, radii]: readonly [Rectangle, CornerRadii] = this.spread(rectangle, insets, this.radii(fragment.box.style, rectangle));
+        return { rectangle: clip, radii, across, down };
+    }
+
+    private clipEdge(value: CssValue | undefined, border: number, padding: number, replaced: boolean): number {
+        // CSS Overflow 4 §3.2: <visual-box> || <length [0,∞]>, the box "padding-box on non-replaced elements, or content-box on replaced
+        // elements" when omitted; the result is how far inside the border edge the clip edge lies on this side.
+        let box: string = replaced ? "content-box" : "padding-box";
+        let offset: number = 0;
+        for (const item of value === undefined ? [] : (value.kind === "list" ? value.items : [value])) {
+            if (item.kind === "ident") {
+                box = item.lower;
+            } else {
+                offset = Math.max(0, this.sizes.pixels(item, 0));
+            }
+        }
+        return (box === "border-box" ? 0 : (box === "content-box" ? border + padding : border)) - offset;
     }
 
     private veiled(fragment: BoxFragment): boolean {

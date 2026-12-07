@@ -150,9 +150,6 @@ export class TexImage extends MathImage {
             this.images.report(href, "has the TeX error: " + problem);
         }
         const parsed: ParsedFormula = this.withFont({ root: conversion.root, prefixes: conversion.prefixes, instructions: [] }, fonts[0]);
-        if (conversion.lineWidth !== undefined) {
-            parsed.lineWidth = conversion.lineWidth;
-        }
         // A formula is laid out again for each width it is given; the file is converted once.
         this.formulas.set(href, { parsed, owner: href });
         return parsed;
@@ -417,7 +414,8 @@ export class TexImage extends MathImage {
         // The image fills the unit square, y going up from its bottom; the box of TeX has its reference point at the origin,
         // and the form its bottom left corner.
         const depth: number = naturalHeight - (natural.baseline ?? naturalHeight);
-        const intoBox: Matrix = [naturalWidth, 0, 0, naturalHeight, 0, -depth];
+        // A box of no width or height, as \smash makes, still has ink; MathImage maps such a box to a unit of 1 and not to nothing.
+        const intoBox: Matrix = [naturalWidth > 0 ? naturalWidth : 1, 0, 0, naturalHeight > 0 ? naturalHeight : 1, 0, -depth];
         const turned: Matrix = this.compose(transformation.matrix, intoBox);
         const matrix: Matrix = [turned[0], turned[1], turned[2], turned[3], turned[4], turned[5] + transformation.box.depth];
         const form: PdfPage = this.images.document.startForm(width, height, false);

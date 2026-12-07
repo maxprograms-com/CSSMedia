@@ -96,6 +96,7 @@ interface Laid extends Metrics {
     start: number;
     top: number;
     operator?: Operator;
+    advance?: number;
 }
 
 interface StackRow {
@@ -116,6 +117,7 @@ interface TableCell {
     columns: number;
     sizes: UsedSizes;
     content?: Laid;
+    natural?: number;
 }
 
 interface TableRow {
@@ -186,6 +188,15 @@ const ARROWS: ReadonlyMap<string, readonly [number, number, number, number, bool
 
 export class MathLayout {
 
+    static readonly LEADERS: string = "cssmedia-tex-xleaders";
+    static readonly HALF_KERN: string = "cssmedia-tex-halfkern";
+    static readonly AXIS: string = "cssmedia-tex-axis";
+    static readonly STRUT: string = "cssmedia-tex-xstrut";
+    static readonly DEPTH: string = "cssmedia-tex-depth";
+    static readonly VBOX: string = "cssmedia-tex-vbox";
+    static readonly VGLUE: string = "cssmedia-tex-vglue";
+    static readonly MEASURED: string = "cssmedia-tex-measured";
+
     private readonly host: BlockLayout;
     private readonly sizes: BoxSizes;
     private readonly metrics: FontMetrics;
@@ -199,6 +210,7 @@ export class MathLayout {
     readonly graphics: WeakMap<BoxFragment, MathGraphics> = new WeakMap<BoxFragment, MathGraphics>();
     private readonly elements: WeakMap<ElementBox, MathElement>;
     private readonly tables: WeakMap<Typeface, MathTable> = new WeakMap<Typeface, MathTable>();
+    private readonly leaderWidths: WeakMap<ElementBox, number> = new WeakMap<ElementBox, number>();
     private target: number = 0;
 
     constructor(host: BlockLayout, sizes: BoxSizes, metrics: FontMetrics, elements: WeakMap<ElementBox, MathElement>) {
@@ -615,6 +627,11 @@ export class MathLayout {
             inkAscent: this.side(BoxSizes.BLOCK_START, sizes.border) > 0 ? content.ascent + over : content.inkAscent,
             inkDescent: this.side(BoxSizes.BLOCK_END, sizes.border) > 0 ? under : content.inkDescent
         };
+        if (sizes.inlineSize === undefined && content.width < contentInline) {
+            // Negative margins can make the content narrower than nothing, which its box cannot be; a cell aligns the content by its
+            // advance, as CSS Text 3 §6.1 aligns the advance of a line's content.
+            laid.advance = laid.width - contentInline + content.width;
+        }
         if (content.italic !== undefined) {
             laid.italic = content.italic + this.sizes.edges(sizes, BoxSizes.INLINE_END) + end;
         }
@@ -669,6 +686,8 @@ export class MathLayout {
         const columnCount: number = cells.reduce((count: number, cell: TableCell) => Math.max(count, cell.column + cell.columns), 0);
         const columns: Float64Array = this.columnWidths(math, sizes.inlineSize ?? this.target - inlineEdges, sizes.inlineSize !== undefined, cells, columnCount);
         const rows: Array<TableRow> = this.rowHeights(math, cells, rowCount);
+        const vbox: string | undefined = box.element?.getAttributeValue(MathLayout.VBOX);
+        const stacked: readonly [number, number] | undefined = vbox === undefined ? undefined : this.stackLines(box, vbox, rows);
         const starts: Float64Array = new Float64Array(columnCount + 1);
         for (let column: number = 0; column < columnCount; column++) {
             starts[column + 1] = starts[column] + columns[column];
@@ -681,7 +700,7 @@ export class MathLayout {
         const children: Array<BoxFragment | LineFragment> = cells.map((cell: TableCell): BoxFragment =>
             this.cellFragment(cell, starts[cell.column], tops[cell.row], starts[cell.column + cell.columns] - starts[cell.column], tops[cell.row + cell.rows] - tops[cell.row], rows[cell.row]));
         const blockStart: number = this.sizes.edges(sizes, BoxSizes.BLOCK_START);
-        const height: number = blockStart + tops[rowCount] + this.sizes.edges(sizes, BoxSizes.BLOCK_END);
+        const height: number = blockStart + tops[rowCount] + (stacked?.[0] ?? 0) + this.sizes.edges(sizes, BoxSizes.BLOCK_END);
         const fragment: BoxFragment = { kind: "box", box, inline: 0, block: 0, inlineSize: starts[columnCount] + inlineEdges, blockSize: height, children };
         if (sizes.border !== undefined) {
             fragment.border = sizes.border;
@@ -693,11 +712,80 @@ export class MathLayout {
         const top: number = this.sizes.margin(sizes, BoxSizes.BLOCK_START) ?? 0;
         const start: number = this.sizes.margin(sizes, BoxSizes.INLINE_START) ?? 0;
         const whole: number = top + height + (this.sizes.margin(sizes, BoxSizes.BLOCK_END) ?? 0);
-        const ascent: number = this.tableAscent(box, math, top, blockStart, tops, rows, height);
+        const ascent: number = stacked === undefined ? this.tableAscent(box, math, top, blockStart, tops, rows, height) : top + blockStart + stacked[1];
         return {
             box, fragment, start, top, width: start + fragment.inlineSize + (this.sizes.margin(sizes, BoxSizes.INLINE_END) ?? 0), ascent, descent: whole - ascent,
             inkAscent: ascent, inkDescent: whole - ascent
         };
+    }
+
+    private stackLines(box: ElementBox, value: string, rows: Array<TableRow>): readonly [number, number] {
+        // tex.web §679: between two boxes of a vertical list, \baselineskip less the depth of the one and the height of the other, or
+        // \lineskip where that is less than \lineskiplimit; §668 to §678: the glue of the highest order takes what "to" leaves.
+        const em: number = this.metrics.fontSize(box.style.values);
+        const parts: Array<string> = value.trim().split(/\s+/);
+        const [baselineskip, lineskip, limit]: Array<number> = parts.slice(1, 4).map((part: string) => Number(part) * em);
+        const target: number | undefined = parts.length > 4 ? Number(parts[4]) * em : undefined;
+        const glues: Array<Array<number> | undefined> = this.inFlow(box).filter((child: ElementBox) => this.data(child)?.name === "mtr").map((line: ElementBox) =>
+            line.element?.getAttributeValue(MathLayout.VGLUE)?.trim().split(/\s+/).map((part: string) => Number(part)));
+        let previous: number | undefined;
+        for (let index: number = 0; index < rows.length; index++) {
+            const row: TableRow = rows[index];
+            const glue: Array<number> | undefined = glues[index];
+            if (glue !== undefined) {
+                row.height = glue[0] * em;
+                row.baseline = 0;
+                continue;
+            }
+            const depth: number = row.height - row.baseline;
+            if (previous !== undefined) {
+                const skip: number = baselineskip - previous - row.baseline;
+                const gap: number = skip < limit ? lineskip : skip;
+                row.height += gap;
+                row.baseline += gap;
+            }
+            previous = depth;
+        }
+        let total: number = rows.reduce((sum: number, row: TableRow) => sum + row.height, 0);
+        const last: TableRow | undefined = rows[rows.length - 1];
+        const lastDepth: number = last !== undefined && glues[rows.length - 1] === undefined ? last.height - last.baseline : 0;
+        let leftover: number = 0;
+        if (target !== undefined) {
+            const extra: number = target - (total - lastDepth);
+            const at: number = extra >= 0 ? 1 : 3;
+            // tex.web §659 and §665: the highest order whose total is not zero stretches or shrinks.
+            const totals: Array<number> = [0, 0, 0, 0];
+            for (const glue of glues) {
+                if (glue !== undefined) {
+                    totals[glue[at + 1]] += glue[at];
+                }
+            }
+            let order: number = 3;
+            while (order > 0 && totals[order] === 0) {
+                order--;
+            }
+            const sum: number = totals[order];
+            // tex.web §664 and §676: finite shrink goes no further than the total shrink, and infinite glue takes all.
+            const amount: number = sum === 0 ? 0 : (extra < 0 && order === 0 ? Math.max(extra, -sum * em) : extra);
+            glues.forEach((glue: Array<number> | undefined, index: number) => {
+                if (sum !== 0 && glue !== undefined && glue[at] !== 0 && glue[at + 1] === order) {
+                    rows[index].height += amount * glue[at] / sum;
+                }
+            });
+            leftover = extra - amount;
+            total += amount;
+        }
+        const first: TableRow | undefined = rows[0];
+        switch (parts[0]) {
+            case "vtop":
+                // tex.web §1087: a \vtop is as high as its first item if that is a box, and the rest is its depth.
+                return [leftover, first !== undefined && glues[0] === undefined ? first.baseline : 0];
+            case "vcenter":
+                // tex.web §736: the box is centered on the axis.
+                return [leftover, (total + leftover) / 2 + this.constants(box).axisHeight];
+            default:
+                return [leftover, total + leftover - lastDepth];
+        }
     }
 
     private tableCells(box: ElementBox, tableWidth: number | undefined): Array<TableCell> {
@@ -720,6 +808,11 @@ export class MathLayout {
                 const entry: TableCell = { box: cell, row: index, column, rows: rowSpan, columns: spans[0], sizes };
                 if (content !== undefined) {
                     entry.content = this.laid(content);
+                    if (this.inFlow(content).some((child: ElementBox) => this.isLeaders(child))) {
+                        // tex.web §656: the leaders take what the row leaves, and the kerns around them can make the row narrower than
+                        // nothing, which the content box of its anonymous mrow cannot be.
+                        entry.natural = this.content(content).width;
+                    }
                 }
                 cells.push(entry);
                 for (let next: number = column; next < column + spans[0]; next++) {
@@ -738,7 +831,7 @@ export class MathLayout {
         // §3.5.1.2: "an explicit length means that the column is exactly that wide and the contents of that column are made to
         // fit by linewrapping or clipping"; auto columns are as wide as needed.
         const edges: number = this.sizes.edges(cell.sizes, BoxSizes.INLINE_START) + this.sizes.edges(cell.sizes, BoxSizes.INLINE_END);
-        return (cell.sizes.inlineSize ?? cell.content?.width ?? 0) + edges;
+        return (cell.sizes.inlineSize ?? cell.natural ?? cell.content?.advance ?? cell.content?.width ?? 0) + edges;
     }
 
     private columnWidths(math: MathElement, width: number, given: boolean, cells: ReadonlyArray<TableCell>, count: number): Float64Array {
@@ -878,15 +971,26 @@ export class MathLayout {
         if (cell.sizes.padding !== undefined) {
             fragment.padding = cell.sizes.padding;
         }
-        const content: Laid | undefined = cell.content;
+        let content: Laid | undefined = cell.content;
         if (content === undefined) {
             return fragment;
         }
         const startEdge: number = this.sizes.edges(cell.sizes, BoxSizes.INLINE_START);
         const topEdge: number = this.sizes.edges(cell.sizes, BoxSizes.BLOCK_START);
         const innerWidth: number = width - startEdge - this.sizes.edges(cell.sizes, BoxSizes.INLINE_END);
+        if (cell.natural !== undefined && innerWidth > cell.natural) {
+            // tex.web §656: leaders are glue, here \hfill, so they share what the cell's content leaves of its width.
+            const leaders: Array<ElementBox> = this.inFlow(content.box).filter((child: ElementBox) => this.isLeaders(child));
+            for (const leader of leaders) {
+                this.leaderWidths.set(leader, (innerWidth - cell.natural) / leaders.length);
+            }
+            content = this.laid(content.box);
+            for (const leader of leaders) {
+                this.leaderWidths.delete(leader);
+            }
+        }
         const innerHeight: number = height - topEdge - this.sizes.edges(cell.sizes, BoxSizes.BLOCK_END);
-        const across: number = (innerWidth - content.width) * this.cellAlignment(content.box);
+        const across: number = (innerWidth - (content.advance ?? content.width)) * this.cellAlignment(content.box);
         const align: string = this.verticalAlign(cell);
         const raise: number = this.cellAxis(cell) === undefined ? 0 : row.axis - (this.cellAxis(cell) as number);
         let down: number = row.baseline - raise - topEdge - content.ascent;
@@ -958,6 +1062,22 @@ export class MathLayout {
 
     private layoutOf(box: ElementBox, children: ReadonlyArray<ElementBox>, stretch?: Stretch): MathContent {
         const name: string = (this.data(box) as MathElement).name;
+        if (this.isLeaders(box)) {
+            return this.leaders(box, children);
+        }
+        if (this.isHalfKern(box)) {
+            return this.halfKern(children);
+        }
+        const strut: string | undefined = this.isMath(box) ? box.element?.getAttributeValue(MathLayout.STRUT) : undefined;
+        if (strut !== undefined) {
+            return this.strut(box, children, strut);
+        }
+        if (this.isMath(box) && box.element?.getAttributeValue(MathLayout.DEPTH) !== undefined && children.length === 2) {
+            // mathtools.dtx, \MH_nrotarrow:NN: \dp0=\dimen0 gives the first box the depth of the second, which is not set.
+            const content: MathContent = this.rowOf(box, [children[0]]);
+            content.descent = this.laid(children[1]).descent;
+            return content;
+        }
         if (TOKENS.has(name)) {
             return this.token(box);
         }
@@ -997,6 +1117,62 @@ export class MathLayout {
         }
     }
 
+    private isLeaders(box: ElementBox): boolean {
+        return this.isMath(box) && box.element?.getAttributeValue(MathLayout.LEADERS) !== undefined;
+    }
+
+    private strut(box: ElementBox, children: ReadonlyArray<ElementBox>, factors: string): MathContent {
+        // mathtools.dtx, \xmathstrut@do: the box of ( gets the given fractions of its total height added to its height and its depth,
+        // and is set in a \vphantom, so it has no width and no ink.
+        const [up, down]: Array<number> = factors.trim().split(/\s+/).map((value: string) => Number.parseFloat(value));
+        const paren: MathContent = this.rowOf(box, children);
+        const total: number = paren.ascent + paren.descent;
+        const ascent: number = paren.ascent + (Number.isFinite(up) ? up : 0) * total;
+        const descent: number = paren.descent + (Number.isFinite(down) ? down : 0) * total;
+        return { width: 0, ascent, descent, inkAscent: ascent, inkDescent: descent, children: [] };
+    }
+
+    private isHalfKern(box: ElementBox): boolean {
+        return this.isMath(box) && box.element?.getAttributeValue(MathLayout.HALF_KERN) !== undefined;
+    }
+
+    private halfKern(children: ReadonlyArray<ElementBox>): MathContent {
+        // mathtools.dtx, \MT_smop_measure:NNNNN: \@tempdima is half the width of one box less half that of another, and the kern
+        // it gives has neither height nor ink.
+        const width: number = children.length === 2 ? (this.laid(children[0]).width - this.laid(children[1]).width) / 2 : 0;
+        return { width, ascent: 0, descent: 0, inkAscent: 0, inkDescent: 0, children: [] };
+    }
+
+    private leaders(box: ElementBox, children: ReadonlyArray<ElementBox>): MathContent {
+        // tex.web §627, x_leaders: as many copies of the box as fit, the space left over shared equally before, between and after
+        // them; §656: the glue has no natural width, and the box's height and depth count in the list's.
+        const width: number | undefined = this.leaderWidths.get(box);
+        const operator: Operator | undefined = children.length === 1 ? this.operatorFor(children[0]) : undefined;
+        if (operator !== undefined && operator.stretchy && operator.inline) {
+            // plain.tex, \downbracefill and \upbracefill: the ends and the middle of a brace, rule leaders between them taking the glue's
+            // width, which is the brace stretched by that width.
+            const minimum: Laid = this.laid(children[0], { inline: 0 });
+            const brace: Laid = width === undefined ? minimum : this.laid(children[0], { inline: minimum.width + width });
+            const stretched: MathContent = { width: brace.width, ascent: brace.ascent, descent: brace.descent, inkAscent: brace.inkAscent, inkDescent: brace.inkDescent,
+                children: [] };
+            this.place(stretched.children, brace, 0, brace.ascent);
+            return stretched;
+        }
+        const copy: MathContent = this.rowOf(box, children);
+        const content: MathContent = { width: 0, ascent: copy.ascent, descent: copy.descent, inkAscent: copy.ascent, inkDescent: copy.descent, children: [] };
+        if (width === undefined || copy.width <= 0) {
+            return content;
+        }
+        content.width = width;
+        const count: number = Math.floor((width + TOLERANCE) / copy.width);
+        const gap: number = Math.max(0, width - count * copy.width) / (count + 1);
+        for (let index: number = 0; index < count; index++) {
+            const one: MathContent = index === 0 ? copy : this.rowOf(box, children);
+            this.include(content, one, gap + index * (copy.width + gap), 0);
+        }
+        return content;
+    }
+
     private token(box: ElementBox): MathContent {
         // §3.2.1.1: text "without forced line break or soft wrap opportunity" is measured by its ink, with the italic correction
         // and the top accent attachment of a single glyph; other content is laid out as a block box.
@@ -1006,7 +1182,8 @@ export class MathLayout {
         const line: BoxFragment | LineFragment | undefined = children.length === 1 ? children[0] : undefined;
         if (line === undefined || line.kind !== "line" || !this.isPlainText(box)) {
             const ascent: number = laid.firstBaseline ?? laid.blockSize;
-            return { width: inlineSize, ascent, descent: laid.blockSize - ascent, inkAscent: ascent, inkDescent: laid.blockSize - ascent, children };
+            return this.onAxis(box, { width: inlineSize, ascent, descent: laid.blockSize - ascent, inkAscent: ascent, inkDescent: laid.blockSize - ascent,
+                children });
         }
         const text: InlineText = line.sequence.text as InlineText;
         const baseline: number = line.block + line.baseline;
@@ -1045,6 +1222,21 @@ export class MathLayout {
                 content.accent = accent * single[2];
             }
         }
+        return this.onAxis(box, content);
+    }
+
+    private onAxis(box: ElementBox, content: MathContent): MathContent {
+        // tex.web §749, make_op: an operator of one character is shifted down by half its height less its depth, less the axis height,
+        // which centres it on the axis.
+        if (box.element?.getAttributeValue(MathLayout.AXIS) === undefined) {
+            return content;
+        }
+        const shift: number = (content.ascent - content.descent) / 2 - this.constants(box).axisHeight;
+        this.lower(content.children, shift);
+        content.ascent -= shift;
+        content.descent += shift;
+        content.inkAscent -= shift;
+        content.inkDescent += shift;
         return content;
     }
 
@@ -1102,7 +1294,8 @@ export class MathLayout {
             if (shaped === undefined) {
                 return this.token(box);
             }
-            return this.shapedContent(shaped, operator.symmetric ? (shaped.ascent - shaped.descent - 2 * constants.axisHeight) / 2 : 0, text);
+            const centered: boolean = operator.symmetric || box.element?.getAttributeValue(MathLayout.AXIS) !== undefined;
+            return this.shapedContent(shaped, centered ? (shaped.ascent - shaped.descent - 2 * constants.axisHeight) / 2 : 0, text);
         }
         return this.token(box);
     }
@@ -2307,10 +2500,32 @@ export class MathLayout {
         const math: MathElement = this.data(box) as MathElement;
         const inner: MathContent = this.anonymousRow(children, stretch);
         const sizes: UsedSizes = this.sizes.of(box.style, undefined, undefined, 0);
-        const ascent: number = math.height ?? inner.ascent;
-        const descent: number = math.depth ?? inner.descent;
+        let ascent: number = math.height ?? inner.ascent;
+        let descent: number = math.depth ?? inner.descent;
+        let offset: number = math.voffset ?? 0;
+        const measured: string | undefined = box.element?.getAttributeValue(MathLayout.MEASURED);
+        if (measured !== undefined) {
+            // ltboxes.dtx, \raisebox: its lengths are in the \height, \depth and \width of the box; tex.web §656: the \hbox around the
+            // raised box takes its height and depth, and none below zero, unless the optional arguments set them.
+            const parts: Array<string> = measured.trim().split(/\s+/);
+            let at: number = 0;
+            const terms: () => number | undefined = (): number | undefined => {
+                if (parts[at] === "none") {
+                    at++;
+                    return undefined;
+                }
+                const value: number = Number(parts[at]) * inner.ascent + Number(parts[at + 1]) * inner.descent + Number(parts[at + 2]) * inner.width;
+                at += 3;
+                return value;
+            };
+            offset += terms() ?? 0;
+            const height: number | undefined = terms();
+            const depth: number | undefined = terms();
+            ascent = height === undefined ? Math.max(0, inner.ascent + offset) : (math.height ?? 0) + height;
+            descent = depth === undefined ? Math.max(0, inner.descent - offset) : (math.depth ?? 0) + depth;
+        }
         const content: MathContent = { width: sizes.inlineSize ?? inner.width, ascent, descent, inkAscent: ascent, inkDescent: descent, children: [] };
-        this.include(content, inner, math.paddedSpace ?? 0, ascent - (math.voffset ?? 0) - inner.ascent);
+        this.include(content, inner, math.paddedSpace ?? 0, ascent - offset - inner.ascent);
         return content;
     }
 
@@ -2573,6 +2788,23 @@ export class MathLayout {
             }
         }
         const name: string = (this.data(box) as MathElement).name;
+        if (this.isLeaders(box)) {
+            return [0, 0];
+        }
+        if (this.isHalfKern(box)) {
+            if (children.length !== 2) {
+                return [0, 0];
+            }
+            const wider: readonly [number, number] = this.childSizes(children[0]);
+            const narrower: readonly [number, number] = this.childSizes(children[1]);
+            return [(wider[0] - narrower[0]) / 2, (wider[1] - narrower[1]) / 2];
+        }
+        if (box.element?.getAttributeValue(MathLayout.STRUT) !== undefined) {
+            return [0, 0];
+        }
+        if (box.element?.getAttributeValue(MathLayout.DEPTH) !== undefined && children.length === 2) {
+            return this.childSizes(children[0]);
+        }
         if (TOKENS.has(name)) {
             return this.host.blockContentSizes(box);
         }

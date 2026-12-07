@@ -20,14 +20,15 @@
 
 import { XMLAttribute } from "typesxml";
 import type { XMLElement } from "typesxml";
+import { MathLayout } from "../mathml/MathLayout.js";
 import { MathMarkup } from "../mathml/MathMarkup.js";
 import { MathOperators } from "../mathml/MathOperators.js";
 import { SourceDOMBuilder } from "../parse/SourceDOMBuilder.js";
 import { SourceElement } from "../parse/SourceElement.js";
 import { TexMathFonts } from "./TexMathFonts.js";
 import type { TexCharacterFont } from "./TexMathFonts.js";
-import type { TexAccent, TexAtom, TexCell, TexCharacter, TexChars, TexClass, TexDelimiter, TexDocument, TexFenced, TexFormula, TexFraction, TexHList, TexHMath,
-    TexList, TexMultiscripts, TexNode, TexNucleus, TexPadded, TexRow, TexRule, TexStack, TexTable } from "./TexNodes.js";
+import type { TexAccent, TexAtom, TexCell, TexCharacter, TexChars, TexClass, TexDelimiter, TexDocument, TexFenced, TexFormula, TexFraction, TexHalfKern, TexHList,
+    TexHMath, TexList, TexMeasuredBox, TexMultiscripts, TexNode, TexNucleus, TexOverlay, TexPadded, TexRadical, TexRow, TexRule, TexStack, TexTable, TexVBox } from "./TexNodes.js";
 import { TexParser } from "./TexParser.js";
 
 export interface TexMathMLResult {
@@ -71,18 +72,27 @@ interface TexCloseStep {
     kind: "close";
 }
 
-type TexStep = TexAtomStep | TexSpaceStep | TexRuleStep | TexMiddleStep | TexOpenStep | TexCloseStep;
+interface TexHalfKernStep {
+    kind: "halfkern";
+    kern: TexHalfKern;
+    style: number;
+}
+
+type TexStep = TexAtomStep | TexSpaceStep | TexRuleStep | TexMiddleStep | TexOpenStep | TexCloseStep | TexHalfKernStep;
 
 const CLASSES: ReadonlyArray<TexClass> = ["ord", "op", "bin", "rel", "open", "close", "punct", "inner"];
 const SPACING: string = "02340001" + "22*40001" + "33**3**3" + "44*04004" + "00*00000" + "02340001" + "11*11111" + "12341011";
 const LETTER_VARIANTS: ReadonlyArray<readonly [string, string]> = [["normal", "bold"], ["", "bold-italic"], ["script", "bold-script"], ["normal", "bold"],
     ["italic", "bold-italic"], ["bold", "bold"], ["sans-serif", "bold-sans-serif"], ["monospace", "monospace"], ["double-struck", "double-struck"],
     ["fraktur", "bold-fraktur"], ["script", "bold-script"], ["bold-italic", "bold-italic"], ["bold-sans-serif", "bold-sans-serif"],
-    ["sans-serif-italic", "sans-serif-bold-italic"], ["sans-serif-bold-italic", "sans-serif-bold-italic"], ["bold-fraktur", "bold-fraktur"]];
+    ["sans-serif-italic", "sans-serif-bold-italic"], ["sans-serif-bold-italic", "sans-serif-bold-italic"], ["bold-fraktur", "bold-fraktur"],
+    ["bold-script", "bold-script"], ["bold-script", "bold-script"], ["", "bold-italic"]];
 const DIGIT_VARIANTS: ReadonlyArray<readonly [string, string]> = [["", "bold"], ["", "bold"], ["", "bold"], ["", "bold"], ["", "bold"], ["bold", "bold"],
     ["sans-serif", "bold-sans-serif"], ["monospace", "monospace"], ["double-struck", "double-struck"], ["", "bold"], ["", "bold"], ["bold", "bold"],
-    ["bold-sans-serif", "bold-sans-serif"], ["sans-serif", "bold-sans-serif"], ["bold-sans-serif", "bold-sans-serif"], ["bold", "bold"]];
-const VARIATIONS: ReadonlyMap<number, string> = new Map<number, string>([[2, "\u{FE00}"], [10, "\u{FE01}"]]);
+    ["bold-sans-serif", "bold-sans-serif"], ["sans-serif", "bold-sans-serif"], ["bold-sans-serif", "bold-sans-serif"], ["bold", "bold"], ["", "bold"], ["", "bold"],
+    ["", "bold"]];
+const VARIATIONS: ReadonlyMap<number, string> = new Map<number, string>([[2, "\u{FE00}"], [10, "\u{FE01}"], [16, "\u{FE00}"], [17, "\u{FE01}"]]);
+const DOUBLE_STRUCK_ITALIC: number = 18;
 const SPACING_MARKS: ReadonlyMap<string, string> = new Map<string, string>([["\u{300}", "`"], ["\u{301}", "\u{B4}"], ["\u{302}", "^"],
     ["\u{303}", "~"], ["\u{304}", "\u{AF}"], ["\u{306}", "\u{2D8}"], ["\u{307}", "\u{2D9}"], ["\u{308}", "\u{A8}"], ["\u{30A}", "\u{2DA}"], ["\u{30B}", "\u{2DD}"],
     ["\u{30C}", "\u{2C7}"], ["\u{327}", "\u{B8}"], ["\u{328}", "\u{2DB}"], ["\u{331}", "\u{2CD}"], ["\u{332}", "_"], ["\u{20D6}", "\u{2190}"],
@@ -104,9 +114,6 @@ export class TexMathML {
     private builder: SourceDOMBuilder = new SourceDOMBuilder();
     private spacing: readonly [number, number, number] = [3 / 18, 4 / 18, 5 / 18];
     private nullDelimiter: number = 0.12;
-    private lineWidth: number | undefined;
-    private fleqn: boolean = false;
-    private mathIndent: number = 0;
     private math: number = 0;
 
     constructor(graphic: (index: number) => string, image: (source: string) => string, fonts: TexMathFonts, count: number) {
@@ -126,9 +133,6 @@ export class TexMathML {
 
     document(document: TexDocument, source: string): TexMathMLResult {
         // TEX.md 6.4: a file that holds one formula is that formula; text, or several formulas, make an inline formula of their sequence.
-        this.lineWidth = document.lineWidth;
-        this.fleqn = document.fleqn;
-        this.mathIndent = document.mathIndent;
         const only: TexHMath | undefined = this.onlyFormula(document.items);
         this.begin();
         this.start("math", this.root(only !== undefined && only.formula.display ? "block" : "inline"));
@@ -149,16 +153,12 @@ export class TexMathML {
     }
 
     content(items: TexHList): TexMathMLResult {
-        // graphicx.dtx: the box that a transformation turns is an \hbox, one line at its natural width.
-        const lineWidth: number | undefined = this.lineWidth;
-        this.lineWidth = undefined;
         this.begin();
         this.start("math", this.root("inline"));
         this.start("mrow", []);
         this.hlist(items);
         this.end("mrow");
         this.end("math");
-        this.lineWidth = lineWidth;
         return this.finish();
     }
 
@@ -212,10 +212,10 @@ export class TexMathML {
     }
 
     private sized(size: number, color: string | undefined): Attributes {
-        // TeX sizes are in points and 1rem is the 10pt of the formula file; inside a formula a text keeps its own size, which
-        // the script level would otherwise change.
+        // TeX sizes are in points and 1rem is the 10pt of the formula file; inside a formula only a size change is written, so
+        // that the script level scales the rest.
         const attributes: Attributes = [];
-        if (this.math > 0 || size !== TEXT_SIZE) {
+        if (this.math > 0 ? size !== this.points : size !== TEXT_SIZE) {
             attributes.push(["mathsize", this.length(size / 10, "rem")]);
         }
         if (color !== undefined) {
@@ -351,55 +351,28 @@ export class TexMathML {
     }
 
     private display(formula: TexFormula, attributes: Attributes): void {
-        // TEX.md 6.5: without a line width a display is the box of the formula and its number follows a quad away (tex.web
-        // §1202, math_quad); with one, the display is centered in the line, or indented by \mathindent, and the number is flush.
+        // tex.web §1202: the number of a display is a quad (math_quad) from the formula.
         const display: Attributes = [...attributes, ["displaystyle", "true"], ["scriptlevel", "0"]];
         const only: TexNode | undefined = formula.list.length === 1 ? formula.list[0] : undefined;
         if (only !== undefined && only.kind === "atom" && only.nucleus.kind === "table" && only.nucleus.display && only.superscript === undefined
             && only.subscript === undefined) {
             this.start("mrow", display);
-            this.table(only.nucleus, formula.leqno);
+            this.table(only.nucleus, only.nucleus.leqno ?? formula.leqno);
             this.end("mrow");
             return;
         }
         const tag: TexHList | undefined = formula.tag;
-        const lineWidth: number | undefined = this.lineWidth;
-        if (lineWidth === undefined) {
-            this.start("mrow", display);
-            if (tag !== undefined && formula.leqno) {
-                this.text(tag);
-                this.space(1, "em");
-            }
-            this.list(formula.list, 0, true);
-            if (tag !== undefined && !formula.leqno) {
-                this.space(1, "em");
-                this.text(tag);
-            }
-            this.end("mrow");
-            return;
-        }
-        this.start("mtable", [...display, ["style", "width: " + this.length(lineWidth, "rem")]]);
-        this.start("mtr", []);
-        const side: boolean = tag !== undefined && !this.fleqn;
+        this.start("mrow", display);
         if (tag !== undefined && formula.leqno) {
-            this.tagCell(tag, false, true, 0);
-        } else if (side) {
-            this.tagCell(tag, true, true, 0);
+            this.text(tag);
+            this.space(1, "em");
         }
-        const styles: Array<string> = ["padding: 0", "text-align: " + (this.fleqn ? "left" : "center")];
-        if (this.fleqn && this.mathIndent > 0) {
-            styles.push("padding-inline-start: " + this.length(this.mathIndent, "rem"));
-        }
-        this.start("mtd", [["style", styles.join("; ")]]);
-        this.list(formula.list, 0, false);
-        this.end("mtd");
+        this.list(formula.list, 0, true);
         if (tag !== undefined && !formula.leqno) {
-            this.tagCell(tag, false, false, 0);
-        } else if (side) {
-            this.tagCell(tag, true, false, 0);
+            this.space(1, "em");
+            this.text(tag);
         }
-        this.end("mtr");
-        this.end("mtable");
+        this.end("mrow");
     }
 
     private tagCell(tag: TexHList | undefined, phantom: boolean, left: boolean, below: number): void {
@@ -484,7 +457,7 @@ export class TexMathML {
             return [undefined, index];
         }
         const character: TexCharacter = first.nucleus;
-        const letters: boolean = character.letter && character.family !== 1;
+        const letters: boolean = character.letter && character.family !== 1 && character.family !== DOUBLE_STRUCK_ITALIC;
         const digits: boolean = DIGIT.test(character.text);
         if (!letters && !digits) {
             return [undefined, index];
@@ -616,6 +589,9 @@ export class TexMathML {
                 case "rule":
                     steps.push({ kind: "rule", rule: node });
                     break;
+                case "halfkern":
+                    steps.push({ kind: "halfkern", kern: node, style: current });
+                    break;
                 case "middle": {
                     // e-TeX: \middle closes the part before it and opens the part after it.
                     if (previous !== undefined) {
@@ -680,6 +656,13 @@ export class TexMathML {
                 return;
             case "rule":
                 this.rule(step.rule);
+                return;
+            case "halfkern":
+                // The math layout gives this row half the width of its first child less half that of its second, and draws neither.
+                this.start("mrow", [[MathLayout.HALF_KERN, ""]]);
+                this.list(step.kern.wider, step.style, true);
+                this.list(step.kern.narrower, step.style, true);
+                this.end("mrow");
                 return;
             case "middle":
                 if (step.delimiter === undefined) {
@@ -755,7 +738,7 @@ export class TexMathML {
 
     private base(step: TexAtomStep): void {
         if (step.text !== undefined && step.first.nucleus.kind === "char") {
-            this.token(step.text, step.first.nucleus, "ord", step.style);
+            this.token(step.text, step.first.nucleus, "ord", step.style, false);
             return;
         }
         this.nucleus(step.first.nucleus, step.style, step.first.texClass);
@@ -767,17 +750,18 @@ export class TexMathML {
             || operators.category(text, "postfix") !== MathOperators.DEFAULT;
     }
 
-    private token(text: string, character: TexCharacter, texClass: TexClass, style: number): void {
+    private token(text: string, character: TexCharacter, texClass: TexClass, style: number, axis: boolean): void {
         // TEX.md 7.2: letters are mi, digits mn, symbols of the operator classes mo, and an ord symbol mo only when MathML Core's
         // dictionary has it; 7.3: the alphabets apply to letters and digits, and bold to operators by its weight.
-        const family: number = character.family >= 0 && character.family < 16 ? character.family : 0;
+        const family: number = character.family >= 0 && character.family < LETTER_VARIANTS.length ? character.family : 0;
         const font: TexCharacterFont = this.characterFont(text, character, this.version, style);
         const variants: number = font.bold ? 1 : 0;
-        const css: Attributes = font.family === undefined ? [] : [["style", "font-family: " + font.family]];
+        const marker: Attributes = axis ? [[MathLayout.AXIS, ""]] : [];
+        const css: Attributes = font.family === undefined ? marker : [...marker, ["style", "font-family: " + font.family]];
         if (NUMBER.test(text) && DIGIT.test(text.charAt(0))) {
             const variant: string = this.variant(DIGIT_VARIANTS[family][variants], font, "normal");
             if (font.standard) {
-                this.start("mn", this.standardFace(variant, font));
+                this.start("mn", [...marker, ...this.standardFace(variant, font)]);
             } else {
                 this.start("mn", variant === "" ? css : [["mathvariant", variant], ...css]);
             }
@@ -789,13 +773,14 @@ export class TexMathML {
             const implicit: string = [...text].length === 1 ? "italic" : "normal";
             const variant: string = this.variant(LETTER_VARIANTS[family][variants], font, implicit);
             if (font.standard) {
-                this.start("mi", [["mathvariant", "normal"], ...this.standardFace(variant === "" ? implicit : variant, font)]);
+                this.start("mi", [...marker, ["mathvariant", "normal"], ...this.standardFace(variant === "" ? implicit : variant, font)]);
                 this.builder.characters(text);
                 this.end("mi");
                 return;
             }
             const selector: string | undefined = font.changed ? TexMathFonts.selector(font.style) : VARIATIONS.get(family);
-            const letters: string = this.fonts.substitute(font.style, text);
+            // um-code-alphabets.dtx: \symbbit maps D, d, e, i and j to the characters U+2145 to U+2149, whatever the font.
+            const letters: string = this.fonts.substitute(font.style === "" && family === DOUBLE_STRUCK_ITALIC ? "bbit" : font.style, text);
             this.start("mi", variant === "" ? css : [["mathvariant", variant], ...css]);
             this.builder.characters(selector === undefined ? letters : [...letters].map((letter: string) => letter + selector).join(""));
             this.end("mi");
@@ -805,7 +790,7 @@ export class TexMathML {
         if (font.family !== undefined) {
             styles.push("font-family: " + font.family);
         }
-        const attributes: Attributes = styles.length === 0 ? [] : [["style", styles.join("; ")]];
+        const attributes: Attributes = styles.length === 0 ? marker : [...marker, ["style", styles.join("; ")]];
         if (texClass === "ord" && !this.isOperator(text)) {
             this.start("mi", font.standard ? [["mathvariant", "normal"], ...attributes] : attributes);
             this.builder.characters(text);
@@ -858,25 +843,25 @@ export class TexMathML {
     private nucleus(nucleus: TexNucleus, style: number, texClass: TexClass): void {
         switch (nucleus.kind) {
             case "char":
-                this.token(nucleus.text, nucleus, texClass, style);
+                this.token(nucleus.text, nucleus, texClass, style, texClass === "op");
                 return;
-            case "list":
+            case "list": {
+                // tex.web §1186: a group that is one ord atom without scripts gives its character to the nucleus, so \mathop{:} is a
+                // character operator.
+                const only: TexNode | undefined = nucleus.list.length === 1 ? nucleus.list[0] : undefined;
+                if (texClass === "op" && only !== undefined && only.kind === "atom" && only.texClass === "ord" && only.nucleus.kind === "char"
+                    && only.subscript === undefined && only.superscript === undefined) {
+                    this.token(only.nucleus.text, only.nucleus, texClass, style, true);
+                    return;
+                }
                 this.list(nucleus.list, style, true);
                 return;
+            }
             case "fraction":
                 this.fraction(nucleus, style);
                 return;
             case "radical":
-                if (nucleus.index === undefined) {
-                    this.start("msqrt", []);
-                    this.list(nucleus.body, style, false);
-                    this.end("msqrt");
-                } else {
-                    this.start("mroot", []);
-                    this.list(nucleus.body, style, true);
-                    this.list(nucleus.index, 3, true);
-                    this.end("mroot");
-                }
+                this.radical(nucleus, style);
                 return;
             case "accent":
                 this.accent(nucleus, style, texClass === "op");
@@ -897,12 +882,30 @@ export class TexMathML {
                 this.text(nucleus.items);
                 return;
             case "enclose":
-                this.start("menclose", [["notation", nucleus.notation]]);
+                if (nucleus.color === undefined) {
+                    this.start("menclose", [["notation", nucleus.notation]]);
+                    this.list(nucleus.body, style, false);
+                    this.end("menclose");
+                    return;
+                }
+                // cancel.sty: only the stroke takes \CancelColor; it is drawn around a hidden copy of the argument in a box of no
+                // width, over the argument in its own color.
+                this.start("mrow", []);
+                this.start("mpadded", [["width", "0"]]);
+                this.start("menclose", [["notation", nucleus.notation], ["mathcolor", nucleus.color]]);
+                this.start("mphantom", []);
                 this.list(nucleus.body, style, false);
+                this.end("mphantom");
                 this.end("menclose");
+                this.end("mpadded");
+                this.list(nucleus.body, style, false);
+                this.end("mrow");
                 return;
             case "padded":
                 this.padded(nucleus, style);
+                return;
+            case "overlay":
+                this.overlay(nucleus, style);
                 return;
             case "graphic":
                 this.empty("mglyph", [["src", this.graphic(nucleus.index)]]);
@@ -929,6 +932,19 @@ export class TexMathML {
             case "multiscripts":
                 this.multiscripts(nucleus, style);
                 return;
+            case "strut":
+                // The math layout gives this row the height and depth of its ( grown by the fractions of its total height, no width and no ink.
+                this.start("mrow", [[MathLayout.STRUT, nucleus.up + " " + nucleus.down]]);
+                this.operator("(", this.symbolFont("(", style));
+                this.end("mrow");
+                return;
+            case "depthof":
+                // The math layout gives this row the first child with the depth of the second, which it does not draw.
+                this.start("mrow", [[MathLayout.DEPTH, ""]]);
+                this.list(nucleus.body, style, true);
+                this.list(nucleus.reference, style, true);
+                this.end("mrow");
+                return;
             default:
                 this.start("mrow", [["style", nucleus.style]]);
                 if (nucleus.body !== undefined) {
@@ -940,6 +956,79 @@ export class TexMathML {
                 this.end("mrow");
                 return;
         }
+    }
+
+    private radical(radical: TexRadical, style: number): void {
+        // bm.dtx, \bm@radical: \bm\sqrtsign makes the sign bold and not the radicand; MathML draws the sign in the font of the msqrt,
+        // so the parts inside it go back to the font of the formula.
+        const [sign, reset]: readonly [Attributes, Attributes] = radical.version === undefined ? [[], []] : this.boldSign(style, radical.version);
+        const part: (draw: () => void) => void = (draw: () => void): void => {
+            if (reset.length === 0) {
+                draw();
+                return;
+            }
+            this.start("mrow", reset);
+            draw();
+            this.end("mrow");
+        };
+        if (radical.index === undefined) {
+            this.start("msqrt", sign);
+            part(() => this.list(radical.body, style, false));
+            this.end("msqrt");
+            return;
+        }
+        this.start("mroot", sign);
+        part(() => this.list(radical.body, style, true));
+        part(() => this.rootIndex(radical.index as TexList, radical.up ?? 0, radical.left ?? 0));
+        this.end("mroot");
+    }
+
+    private boldSign(style: number, version: string): readonly [Attributes, Attributes] {
+        const bold: TexCharacterFont = this.fonts.character(0x221A, 0, false, true, version, this.count, this.points, style);
+        const normal: TexCharacterFont = this.fonts.character(0x221A, 0, false, false, this.version, this.count, this.points, style);
+        const signStyles: Array<string> = [];
+        const resetStyles: Array<string> = [];
+        const family: string | undefined = normal.family ?? this.fonts.rootFamily;
+        if (bold.family !== undefined && bold.family !== family && family !== undefined) {
+            signStyles.push("font-family: " + bold.family);
+            resetStyles.push("font-family: " + family);
+        }
+        if (bold.bold) {
+            // As boldMark does for a mark: a version without a bold font of its own is drawn bold.
+            signStyles.push("font-weight: bold");
+            resetStyles.push("font-weight: normal");
+        }
+        return [signStyles.length === 0 ? [] : [["style", signStyles.join("; ")]], resetStyles.length === 0 ? [] : [["style", resetStyles.join("; ")]]];
+    }
+
+    private boldMark(text: string, style: number, version: string): Attributes {
+        // bm.dtx: the mark comes from the font of the bold version; where that version has no bold font, MathML makes it bold.
+        const font: TexCharacterFont = this.fonts.character(text.codePointAt(0) ?? 0, 0, false, true, version, this.count, this.points, style);
+        const attributes: Attributes = font.bold ? [["mathvariant", "bold"]] : [];
+        if (font.family !== undefined) {
+            attributes.push(["style", "font-family: " + font.family]);
+        }
+        return attributes;
+    }
+
+    private rootIndex(index: TexList, up: number, left: number): void {
+        // amsmath.dtx, \r@@t: the index rises by .6 of 1.667 times \uproot@ mu and moves left by \leftroot@ mu of the radical's
+        // style; MathML Core sets the index two script levels smaller, at 0.71 squared of the radical's font size.
+        if (up === 0 && left === 0) {
+            this.list(index, 3, true);
+            return;
+        }
+        const mu: number = 1 / 18 / (0.71 * 0.71);
+        const attributes: Attributes = [];
+        if (up !== 0) {
+            attributes.push(["voffset", this.length(0.6 * 1.667 * up * mu, "em")]);
+        }
+        this.start("mpadded", attributes);
+        // \r@@t moves the root box with kerns on both sides of it, so the width of the index stays as it was.
+        this.space(-left * mu, "em");
+        this.list(index, 3, false);
+        this.space(left * mu, "em");
+        this.end("mpadded");
     }
 
     private fraction(fraction: TexFraction, style: number): void {
@@ -1012,7 +1101,8 @@ export class TexMathML {
         this.start(element, [[accent.under ? "accentunder" : "accent", operator ? "false" : "true"]]);
         this.list(accent.body, style, true);
         const mark: string = SPACING_MARKS.get(accent.mark) ?? accent.mark;
-        this.operator(mark, [["stretchy", accent.stretchy ? "true" : "false"], ...this.symbolFont(accent.mark, style)]);
+        const font: Attributes = accent.version === undefined ? this.symbolFont(accent.mark, style) : this.boldMark(accent.mark, style, accent.version);
+        this.operator(mark, [["stretchy", accent.stretchy ? "true" : "false"], ...font]);
         this.end(element);
     }
 
@@ -1030,7 +1120,14 @@ export class TexMathML {
             this.list(stack.base, style, true);
             return;
         }
-        this.start(element, []);
+        const attributes: Attributes = [];
+        if (stack.align !== undefined) {
+            attributes.push(["align", stack.align]);
+        }
+        if (stack.accent === true) {
+            attributes.push([stack.over !== undefined ? "accent" : "accentunder", "true"]);
+        }
+        this.start(element, attributes);
         this.list(stack.base, style, true);
         if (stack.under !== undefined) {
             this.list(stack.under, script, true);
@@ -1066,6 +1163,13 @@ export class TexMathML {
             return;
         }
         const font: Attributes = this.symbolFont(delimiter.text, style);
+        if (delimiter.fill === true) {
+            // The math layout stretches the brace across the room that a cell or a box of a given width leaves to its leaders.
+            this.start("mrow", [[MathLayout.LEADERS, ""]]);
+            this.operator(delimiter.text, [["stretchy", "true"], ...font]);
+            this.end("mrow");
+            return;
+        }
         if (!delimiter.inline) {
             const size: string = this.length(delimiter.size, "em");
             this.operator(delimiter.text, [["stretchy", "true"], ["symmetric", "true"], ["minsize", size], ["maxsize", size], ...font]);
@@ -1096,14 +1200,29 @@ export class TexMathML {
         if (padded.voffset !== undefined && padded.voffset !== 0) {
             attributes.push(["voffset", this.length(padded.voffset, "rem")]);
         }
+        const measured: TexMeasuredBox | undefined = padded.measured;
+        if (measured !== undefined) {
+            // The math layout adds these multiples of the content's own height, depth and width to the attributes, as \raisebox does.
+            const terms: (values: readonly [number, number, number] | undefined) => string = (values: readonly [number, number, number] | undefined): string =>
+                values === undefined ? "none" : values.map((value: number) => String(Math.round(value * 10000) / 10000)).join(" ");
+            attributes.push([MathLayout.MEASURED, terms(measured.raise) + " " + terms(measured.height) + " " + terms(measured.depth)]);
+        }
         const element: string = attributes.length > 0 ? "mpadded" : "mrow";
         const shifted: boolean = padded.shift !== undefined && padded.shift !== 0;
+        const styles: Array<string> = [];
+        if (shifted) {
+            styles.push("transform: translateX(" + padded.shift + "%)");
+        }
+        if (padded.cramped === true) {
+            // TeX's cramped styles raise superscripts less, which is MathML Core's math-shift: compact.
+            styles.push("math-shift: compact");
+        }
         this.start(element, attributes);
         if (padded.phantom) {
             this.start("mphantom", []);
         }
-        if (shifted) {
-            this.start("mrow", [["style", "transform: translateX(" + padded.shift + "%)"]]);
+        if (styles.length > 0) {
+            this.start("mrow", [["style", styles.join("; ")]]);
         }
         if (padded.body !== undefined) {
             this.list(padded.body, style, false);
@@ -1111,13 +1230,60 @@ export class TexMathML {
         if (padded.text !== undefined) {
             this.hlist(padded.text);
         }
-        if (shifted) {
+        if (styles.length > 0) {
             this.end("mrow");
         }
         if (padded.phantom) {
             this.end("mphantom");
         }
         this.end(element);
+    }
+
+    private overlay(overlay: TexOverlay, style: number): void {
+        // ltboxes.dtx, \makebox with the width of another formula: the reference is hidden and gives the width, the body is drawn
+        // over it flush left, flush right, or centered by an munder whose base has no width and whose script has no height.
+        this.start("mrow", []);
+        if (overlay.align === "right") {
+            this.hidden(overlay.reference, style);
+        }
+        if (overlay.align === "center") {
+            this.start("mpadded", [["height", "0"], ["depth", "0"]]);
+            this.start("munder", [["accentunder", "false"]]);
+            this.lapped(overlay.body, style, -50);
+            this.start("mpadded", [["height", "0"], ["depth", "0"], ["displaystyle", style === 0 ? "true" : "false"],
+                ["scriptlevel", String(Math.max(0, style - 1))]]);
+            this.hidden(overlay.reference, style);
+            this.end("mpadded");
+            this.end("munder");
+            this.end("mpadded");
+            this.start("mpadded", [["width", "0"]]);
+            this.hidden(overlay.body, style);
+            this.end("mpadded");
+        } else {
+            this.lapped(overlay.body, style, overlay.align === "right" ? -100 : 0);
+        }
+        if (overlay.align === "left") {
+            this.hidden(overlay.reference, style);
+        }
+        this.end("mrow");
+    }
+
+    private lapped(list: TexList, style: number, shift: number): void {
+        this.start("mpadded", [["width", "0"]]);
+        if (shift !== 0) {
+            this.start("mrow", [["style", "transform: translateX(" + shift + "%)"]]);
+        }
+        this.list(list, style, false);
+        if (shift !== 0) {
+            this.end("mrow");
+        }
+        this.end("mpadded");
+    }
+
+    private hidden(list: TexList, style: number): void {
+        this.start("mphantom", []);
+        this.list(list, style, false);
+        this.end("mphantom");
     }
 
     private multiscripts(scripts: TexMultiscripts, style: number): void {
@@ -1146,11 +1312,10 @@ export class TexMathML {
     }
 
     private table(table: TexTable, leqno: boolean): void {
-        // TEX.md 7.9: every alignment is an mtable whose cells carry the column alignment, the spacing, the rules and the struts;
-        // the numbers of a display take a column of their own.
+        // TEX.md 7.9: every alignment is an mtable whose cells carry the column alignment, the column spacing and the rules; the
+        // numbers of a display take a column of their own.
         const tagged: boolean = table.display && table.rows.some((row: TexRow) => row.tag !== undefined);
-        const lineWidth: number | undefined = table.display ? this.lineWidth : table.width;
-        const side: boolean = table.display && tagged && this.lineWidth !== undefined && !this.fleqn;
+        const lineWidth: number | undefined = table.width;
         const attributes: Attributes = [];
         if (table.vertical === "top" || table.vertical === "baseline") {
             attributes.push(["align", "baseline 1"]);
@@ -1160,8 +1325,18 @@ export class TexMathML {
         if (lineWidth !== undefined) {
             attributes.push(["style", "width: " + this.length(lineWidth, "rem")]);
         }
+        const vbox: TexVBox | undefined = table.vbox;
+        // The math layout stacks the rows of a vertical box as TeX stacks its boxes; the lengths are in ems of the box's own size.
+        const em: (rem: number) => string = (rem: number): string => String(vbox === undefined ? 0 : Math.round(rem * 10 / vbox.size * 10000) / 10000);
+        if (vbox !== undefined) {
+            const kind: string = table.vertical === "top" ? "vtop" : (table.vertical === "center" ? "vcenter" : "vbox");
+            attributes.push(["mathsize", this.length(vbox.size / 10, "rem")], [MathLayout.VBOX, kind + " " + em(vbox.baselineskip) + " " + em(vbox.lineskip) + " "
+                + em(vbox.lineskiplimit) + (vbox.height === undefined ? "" : " " + em(vbox.height))]);
+        }
         this.start("mtable", attributes);
-        const total: number = table.columns + (tagged ? 1 : 0) + (side ? 1 : 0);
+        // lttab.dtx, \@array: \baselineskip and \lineskip are zero, so the rows of an array touch and \@arstrut sets their height.
+        const strut: boolean = table.strut === true;
+        const total: number = table.columns + (tagged ? 1 : 0);
         let lastRow: number = -1;
         for (let index: number = 0; index < table.rows.length; index++) {
             if (table.rows[index].intertext === undefined) {
@@ -1170,7 +1345,9 @@ export class TexMathML {
         }
         for (let index: number = 0; index < table.rows.length; index++) {
             const row: TexRow = table.rows[index];
-            this.start("mtr", []);
+            const glue: TexRow["glue"] = vbox === undefined ? undefined : row.glue;
+            this.start("mtr", glue === undefined ? [] : [[MathLayout.VGLUE, em(glue.width) + " " + em(glue.stretch) + " " + glue.stretchOrder + " " + em(glue.shrink) + " "
+                + glue.shrinkOrder]]);
             if (row.intertext !== undefined) {
                 this.start("mtd", [["columnspan", String(Math.max(1, total))], ["style", "padding: 0; text-align: left"]]);
                 this.hlist(row.intertext);
@@ -1179,31 +1356,45 @@ export class TexMathML {
                 continue;
             }
             const below: number = row.depth + (index < lastRow ? row.gap : 0);
+            // mathtools.dtx, \MTFlushSpaceAbove and \MTFlushSpaceBelow: no row gap between a tight row and its neighbours.
+            const next: TexRow | undefined = table.rows[index + 1];
+            const tightNext: boolean = next !== undefined && next.tight === true;
+            const flush: Array<string> = [];
+            if (row.tight === true) {
+                flush.push("padding-block-start: 0");
+            }
+            if (tightNext) {
+                flush.push("padding-block-end: 0");
+            }
+            let end: string | undefined;
+            if (below > 0) {
+                // The space below the row adds to the 0.5ex padding that MathML Core's user agent stylesheet gives mtd.
+                end = strut || tightNext ? this.length(below, "rem") : "calc(0.5ex + " + this.length(below, "rem") + ")";
+            }
             if (tagged && leqno) {
                 this.tagCell(row.tag, false, true, below);
-            } else if (side) {
-                this.tagCell(row.tag, true, true, below);
             }
             let columns: number = 0;
             for (let cell: number = 0; cell < row.cells.length; cell++) {
-                const first: boolean = cell === 0 && table.display && this.fleqn && this.lineWidth !== undefined;
-                this.cell(row.cells[cell], table.strut, below, first ? this.mathIndent : 0);
+                this.cell(row.cells[cell], end, strut, flush);
                 columns += row.cells[cell].span;
             }
+            const filler: Array<string> = strut ? ["padding-block: 0", ...flush] : [...flush];
+            if (end !== undefined) {
+                filler.push("padding-block-end: " + end);
+            }
             for (; columns < table.columns; columns++) {
-                this.empty("mtd", [["style", "padding: 0" + (below > 0 ? "; padding-block-end: " + this.length(below, "rem") : "")]]);
+                this.empty("mtd", filler.length > 0 ? [["style", filler.join("; ")]] : []);
             }
             if (tagged && !leqno) {
                 this.tagCell(row.tag, false, false, below);
-            } else if (side) {
-                this.tagCell(row.tag, true, false, below);
             }
             this.end("mtr");
         }
         this.end("mtable");
     }
 
-    private cell(cell: TexCell, strut: readonly [number, number] | undefined, below: number, indent: number): void {
+    private cell(cell: TexCell, end: string | undefined, strut: boolean, flush: ReadonlyArray<string>): void {
         const attributes: Attributes = [];
         if (cell.span > 1) {
             attributes.push(["columnspan", String(cell.span)]);
@@ -1211,10 +1402,14 @@ export class TexMathML {
         if (cell.style >= 0) {
             attributes.push(["displaystyle", cell.style === 0 ? "true" : "false"], ["scriptlevel", String(Math.max(0, cell.style - 1))]);
         }
-        const styles: Array<string> = ["text-align: " + cell.align, "padding-block: 0", "padding-inline-start: " + this.length(cell.paddingStart + indent, "rem"),
+        const styles: Array<string> = ["text-align: " + cell.align, "padding-inline-start: " + this.length(cell.paddingStart, "rem"),
             "padding-inline-end: " + this.length(cell.paddingEnd, "rem")];
-        if (below > 0) {
-            styles.push("padding-block-end: " + this.length(below, "rem"));
+        if (strut) {
+            styles.push("padding-block: 0");
+        }
+        styles.push(...flush);
+        if (end !== undefined) {
+            styles.push("padding-block-end: " + end);
         }
         if (cell.width !== undefined) {
             styles.push("width: " + this.length(cell.width, "rem"));
@@ -1233,13 +1428,13 @@ export class TexMathML {
         }
         attributes.push(["style", styles.join("; ")]);
         this.start("mtd", attributes);
-        if (strut !== undefined) {
-            this.empty("mspace", [["height", this.length(strut[0], "rem")], ["depth", this.length(strut[1], "rem")]]);
-        }
         const version: string = this.version;
         const count: number = this.count;
         this.version = cell.version ?? version;
         this.count = cell.fonts ?? count;
+        if (cell.dots !== undefined) {
+            this.leaders(cell.dots);
+        }
         if (cell.list !== undefined) {
             this.list(cell.list, cell.style >= 0 ? cell.style : 1, false);
         }
@@ -1249,5 +1444,19 @@ export class TexMathML {
         this.version = version;
         this.count = count;
         this.end("mtd");
+    }
+
+    private leaders(factor: number): void {
+        // amsmath, \hdots@for: \mkern-k \xleaders\hbox{$\mkern k.\mkern k$}\hfill \mkern-k, k being factor times 1.5mu; the box is a
+        // formula in text style, and the math layout repeats it across the cell as tex.web §627 does.
+        const kern: number = factor * 1.5 / 18;
+        const box: TexList = [{ kind: "space", width: kern, unit: "em", fill: false },
+            { kind: "atom", texClass: "ord", nucleus: { kind: "char", text: ".", family: 1, letter: false, bold: false, styled: false } },
+            { kind: "space", width: kern, unit: "em", fill: false }];
+        this.space(-kern, "em");
+        this.start("mrow", [["displaystyle", "false"], ["scriptlevel", "0"], [MathLayout.LEADERS, ""]]);
+        this.list(box, 1, false);
+        this.end("mrow");
+        this.space(-kern, "em");
     }
 }
