@@ -57,7 +57,7 @@ export class BorderPainter {
                 continue;
             }
             pdf.content.save();
-            this.region(rectangle, widths, side, pdf);
+            this.region(rectangle, widths, radii, side, pdf);
             this.line(rectangle, widths, radii, side, line, colors[side], style, pdf);
             pdf.content.restore();
         }
@@ -90,20 +90,29 @@ export class BorderPainter {
         }
     }
 
-    private region(rectangle: Rectangle, widths: PhysicalSides, side: number, pdf: PdfPage): void {
+    private region(rectangle: Rectangle, widths: PhysicalSides, radii: CornerRadii, side: number, pdf: PdfPage): void {
         const x: number = rectangle.x;
         const y: number = rectangle.y;
         const right: number = x + rectangle.width;
         const bottom: number = y + rectangle.height;
-        const top: number = y + widths[TOP];
-        const end: number = right - widths[RIGHT];
-        const low: number = bottom - widths[BOTTOM];
-        const start: number = x + widths[LEFT];
+        // A curve reaches deeper than the border widths, so the transition line goes on to the far side of the corner's curve.
+        const reach: (corner: number, across: number, down: number) => number = (corner: number, across: number, down: number): number => {
+            const factor: number = Math.min(across > 0 ? radii[corner * 2] / across : Infinity, down > 0 ? radii[corner * 2 + 1] / down : Infinity);
+            return Number.isFinite(factor) ? Math.max(1, factor) : 1;
+        };
+        const first: number = reach(0, widths[LEFT], widths[TOP]);
+        const second: number = reach(1, widths[RIGHT], widths[TOP]);
+        const third: number = reach(2, widths[RIGHT], widths[BOTTOM]);
+        const fourth: number = reach(3, widths[LEFT], widths[BOTTOM]);
+        const topLeft: readonly [number, number] = [x + widths[LEFT] * first, y + widths[TOP] * first];
+        const topRight: readonly [number, number] = [right - widths[RIGHT] * second, y + widths[TOP] * second];
+        const bottomRight: readonly [number, number] = [right - widths[RIGHT] * third, bottom - widths[BOTTOM] * third];
+        const bottomLeft: readonly [number, number] = [x + widths[LEFT] * fourth, bottom - widths[BOTTOM] * fourth];
         const corners: ReadonlyArray<ReadonlyArray<readonly [number, number]>> = [
-            [[x, y], [right, y], [end, top], [start, top]],
-            [[right, y], [right, bottom], [end, low], [end, top]],
-            [[right, bottom], [x, bottom], [start, low], [end, low]],
-            [[x, bottom], [x, y], [start, top], [start, low]]
+            [[x, y], [right, y], topRight, topLeft],
+            [[right, y], [right, bottom], bottomRight, topRight],
+            [[right, bottom], [x, bottom], bottomLeft, bottomRight],
+            [[x, bottom], [x, y], topLeft, bottomLeft]
         ];
         const points: ReadonlyArray<readonly [number, number]> = corners[side];
         pdf.content.moveTo(points[0][0], points[0][1]);

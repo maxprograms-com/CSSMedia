@@ -126,6 +126,22 @@
                     <!-- TODO: border-image and its longhands, border-clip and its variants, border-limit and border-shape have no effect in the PDF -->
                 </info>
             </step>
+            <step id="outline-a-box">
+                <cmd>Outline a box</cmd>
+                <info>
+                    <p>An outline is a line outside the border. It takes no space, so adding it does not move anything, and it is drawn over what is near the box:</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">warning {
+    outline: 2pt solid red;
+    outline-offset: 3pt;
+}
+</pre>
+                </stepxmp>
+                <info>
+                    <p>The <codeph>outline</codeph> property takes a width, a style and a color, and it is the same on all four sides. <codeph>outline-offset</codeph> sets the distance from the border edge. The outline follows the rounded corners of the box. An inline box that is broken across lines has an outline around each of its parts.</p>
+                </info>
+            </step>
         </steps>
     </taskbody>
 </task>

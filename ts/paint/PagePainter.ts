@@ -130,7 +130,8 @@ const SIDE_NAMES: ReadonlyArray<string> = ["block-start", "inline-end", "block-e
 const PHYSICAL_NAMES: ReadonlyArray<string> = ["top", "right", "bottom", "left"];
 const RULE_WIDTHS: ReadonlyMap<string, number> = new Map<string, number>([["thin", 1], ["medium", 3], ["thick", 5]]);
 const HIDDEN: ReadonlySet<string> = new Set<string>(["hidden", "collapse", "force-hidden"]);
-const UNPAINTED: ReadonlyArray<string> = ["filter", "backdrop-filter", "mask-image", "mask-border-source", "box-shadow-offset", "outline-style", "border-image-source"];
+const UNPAINTED: ReadonlyArray<string> = ["filter", "backdrop-filter", "mask-image", "mask-border-source", "box-shadow-offset", "border-image-source"];
+const OUTLINE_MEDIUM: number = 3;
 const REGION_FLATNESS: number = 0.05;
 const PIECE_TOLERANCE: number = 0.001;
 const AREA_TOLERANCE: number = Math.pow(10, -PdfSyntax.DECIMALS);
@@ -168,6 +169,7 @@ export class PagePainter {
     private space?: Space;
     private footprint?: Box;
     private moved: boolean = false;
+    private outlined: number = 0;
     private base: Matrix = PathGeometry.IDENTITY;
     private page: Rectangle = { x: 0, y: 0, width: 0, height: 0 };
     private pageOffset: number = 0;
@@ -604,6 +606,7 @@ export class PagePainter {
         const walk: (fragment: BoxFragment, transform: Transform, frame: number) => void = (fragment: BoxFragment, transform: Transform, frame: number): void => {
             const area: readonly [number, number, number, number] = this.sizes.mapped(transform, fragment.inline, fragment.block, fragment.inlineSize, fragment.blockSize);
             box = this.geometry.union(box, [area[0], area[1], area[2], area[3]]);
+            box = this.geometry.union(box, this.outlineInk(fragment, transform));
             const inner: Transform = this.sizes.compose(transform, this.sizes.inside(fragment, frame));
             const own: number = this.sizes.frame(fragment.box.style);
             for (const child of fragment.children ?? []) {
@@ -966,6 +969,7 @@ export class PagePainter {
         const layers: Array<Layer> = [];
         const clips: ReadonlyArray<Clip> = inside ? entry.clips : [];
         this.collect(entry.fragment, entry.transform, entry.frame, layers, true, inside ? entry.held ?? [] : [], undefined, undefined);
+        const outlined: number = this.outlined;
         if (own) {
             this.enter(clips, pdf);
             this.box(entry.fragment, entry.transform, entry.frame, pdf, root);
@@ -983,11 +987,124 @@ export class PagePainter {
                 this.context(layer, pdf, false);
             } else {
                 this.atomically(layer, pdf);
+                this.layerOutlines(layer, pdf);
             }
         }
         for (const layer of layers.filter((candidate: Layer) => candidate.context && candidate.z > 0).sort(order)) {
             this.context(layer, pdf, false);
         }
+        // CSS UI 4 §3.1: "the outline is always on top", so those of the context's own boxes come after all it paints.
+        if (this.outlined !== outlined) {
+            this.enter(clips, pdf);
+            this.outlines(entry.fragment, entry.transform, entry.frame, pdf, own);
+            this.sliceOutlines(entry, pdf);
+            this.leave(clips, pdf);
+        }
+    }
+
+    private layerOutlines(entry: Layer, pdf: PdfPage): void {
+        if (this.veiled(entry.fragment)) {
+            return;
+        }
+        this.enter(entry.clips, pdf);
+        this.outlines(entry.fragment, entry.transform, entry.frame, pdf, true);
+        this.sliceOutlines(entry, pdf);
+        this.leave(entry.clips, pdf);
+    }
+
+    private sliceOutlines(entry: Layer, pdf: PdfPage): void {
+        const slice: InlineSlice | undefined = entry.line;
+        if (slice === undefined) {
+            return;
+        }
+        const owners: Map<TextPiece | BoxFragment, BoxFragment> = this.owners(slice.line);
+        const local: Transform = this.lineTransform(slice.transform, slice.line);
+        for (const piece of slice.line.pieces) {
+            if (piece.kind === "box" && owners.get(piece) === entry.fragment && !this.isLayered(piece.box)) {
+                this.outlines(piece, local, entry.frame, pdf, true);
+            }
+        }
+    }
+
+    private outlines(fragment: BoxFragment, transform: Transform, frame: number, pdf: PdfPage, own: boolean): void {
+        // The boxes that have layers of their own are left to them, and a box's clip holds its contents and not its outline.
+        if (this.veiled(fragment)) {
+            return;
+        }
+        if (own) {
+            this.outline(fragment, transform, pdf);
+        }
+        if (fragment.box.replaced) {
+            return;
+        }
+        const clipped: boolean = this.clip(fragment, transform, pdf);
+        const inner: Transform = this.sizes.compose(transform, this.sizes.inside(fragment, frame));
+        const within: number = this.sizes.frame(fragment.box.style);
+        for (const child of fragment.children ?? []) {
+            if (child.kind === "box") {
+                if (!this.isLayered(child.box)) {
+                    this.outlines(child, inner, within, pdf, true);
+                }
+                continue;
+            }
+            const owners: Map<TextPiece | BoxFragment, BoxFragment> = this.owners(child);
+            const local: Transform = this.lineTransform(inner, child);
+            for (const piece of child.pieces) {
+                if (piece.kind === "box" && !owners.has(piece) && !this.isLayered(piece.box)) {
+                    this.outlines(piece, local, within, pdf, true);
+                }
+            }
+        }
+        if (clipped) {
+            pdf.content.restore();
+        }
+    }
+
+    private outline(fragment: BoxFragment, transform: Transform, pdf: PdfPage): void {
+        const shape: readonly [Rectangle, CornerRadii, number] | undefined = this.outlineShape(fragment, transform);
+        if (shape === undefined) {
+            return;
+        }
+        const style: ComputedStyle = fragment.box.style;
+        const line: string = this.keyword(style.values["outline-style"]);
+        let color: CssValue | undefined = style.values["outline-color"];
+        // CSS UI 4 §3.4: auto is the accent color with the style auto, and currentcolor otherwise.
+        if (color === undefined || (color.kind === "ident" && color.lower === "auto")) {
+            color = line === "auto" ? this.setup.colors.accent() : style.values["color"];
+        }
+        const [rectangle, radii, width]: readonly [Rectangle, CornerRadii, number] = shape;
+        const drawn: string = line === "auto" ? "solid" : line;
+        this.borders.paint(rectangle, [width, width, width, width], [drawn, drawn, drawn, drawn], [color, color, color, color], style, pdf, radii);
+    }
+
+    private outlineShape(fragment: BoxFragment, transform: Transform): readonly [Rectangle, CornerRadii, number] | undefined {
+        const box: ElementBox = fragment.box;
+        const values: Readonly<Record<string, CssValue>> = box.style.values;
+        const line: string = this.keyword(values["outline-style"]);
+        if (line === "none" || line === "" || HIDDEN.has(this.keyword(values["visibility"])) || box.placement === "running" || box.placement === "footnote"
+            || box.placement === "page-float" || (fragment.resumed === true && fragment.inlineSize === 0 && fragment.blockSize === 0)) {
+            return undefined;
+        }
+        // CSS UI 4 §3.3: "The outline-width property is ignored when outline-style is auto", so it takes the medium width.
+        const given: CssValue | undefined = values["outline-width"];
+        const width: number = line === "auto" ? OUTLINE_MEDIUM : (given === undefined ? OUTLINE_MEDIUM : this.sizes.pixels(given, 0));
+        if (width <= 0) {
+            return undefined;
+        }
+        const area: readonly [number, number, number, number] = this.sizes.mapped(transform, fragment.inline, fragment.block, fragment.inlineSize, fragment.blockSize);
+        const border: Rectangle = { x: area[0], y: area[1], width: area[2], height: area[3] };
+        const offset: CssValue | undefined = values["outline-offset"];
+        const distance: number = offset === undefined ? 0 : this.sizes.pixels(offset, 0);
+        // CSS UI 4 §3.5: the outside of the outline is no smaller than twice its width, "independently in each dimension".
+        const across: number = Math.max(distance, -border.width / 2) + width;
+        const down: number = Math.max(distance, -border.height / 2) + width;
+        const [rectangle, radii]: readonly [Rectangle, CornerRadii] = this.spread(border, [-down, -across, -down, -across], this.radii(box.style, border));
+        return [rectangle, radii, width];
+    }
+
+    private outlineInk(fragment: BoxFragment, transform: Transform): Box | undefined {
+        const shape: readonly [Rectangle, CornerRadii, number] | undefined = this.outlineShape(fragment, transform);
+        return shape === undefined ? undefined : [shape[0].x, shape[0].y, shape[0].width, shape[0].height];
     }
 
     private atomically(entry: Layer, pdf: PdfPage): void {
@@ -1348,6 +1465,8 @@ export class PagePainter {
                 bounds = this.geometry.union(bounds, shared);
             }
             ink = bounds;
+        } else {
+            ink = this.geometry.union(ink, this.outlineInk(fragment, transform));
         }
         const matrix: Matrix4 | undefined = this.matrixOf(fragment, transform, view);
         return ink === undefined || matrix === undefined ? ink : this.projectedBox(ink, matrix);
@@ -1775,6 +1894,10 @@ export class PagePainter {
         const rectangle: Rectangle = { x: area[0], y: area[1], width: area[2], height: area[3] };
         const hidden: boolean = HIDDEN.has(this.keyword(style.values["visibility"]));
         this.anchor(fragment, rectangle, hidden);
+        const outline: string = this.keyword(style.values["outline-style"]);
+        if (outline !== "none" && outline !== "") {
+            this.outlined++;
+        }
         // An empty fragment that continues a box, as the overflow-only fragment of CSS Fragmentation 4 §5.5, has no area to paint.
         if (hidden || (fragment.resumed === true && fragment.inlineSize === 0 && fragment.blockSize === 0)) {
             return;

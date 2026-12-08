@@ -18,6 +18,7 @@
  * or in the LICENSE file provided in the root of this repository.
  *******************************************************************************/
 
+import { ColorKeywords } from "../css/values/ColorKeywords.js";
 import { ColorParser } from "../css/values/ColorParser.js";
 import { ColorSpaces } from "../css/values/ColorSpaces.js";
 import type { ColorSpace, ColorValue, CssValue, DeviceCmykValue, ProfileColorValue } from "../css/values/CssValue.js";
@@ -82,6 +83,11 @@ export class ColorOutput {
     colorValue(value: CssValue | undefined, style: ComputedStyle): ColorValue | undefined {
         const resolved: ColorValue | DeviceCmykValue | ProfileColorValue | undefined = this.resolve(value, style);
         return resolved === undefined ? undefined : (resolved.kind === "color" ? resolved : this.currentColor(resolved));
+    }
+
+    accent(): ColorValue | undefined {
+        const hex: string | undefined = new ColorKeywords().systemColorHex("accentcolor");
+        return hex === undefined ? undefined : this.parser.parseHex(hex);
     }
 
     interpolation(method: CssValue): readonly [ColorSpace, string] | undefined {

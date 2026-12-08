@@ -766,6 +766,51 @@
                 </tgroup>
             </table>
         </section>
+        <section id="box-outlines">
+            <title>Outlines</title>
+            <table id="box-outlines__table">
+                <tgroup cols="5">
+                    <thead conkeyref="ref-headers/head-properties"><row><entry/><entry/><entry/><entry/><entry/></row></thead>
+                    <tbody>
+                        <row>
+                            <entry><codeph>outline</codeph></entry>
+                            <entry>Sets the width, style and color of the outline.</entry>
+                            <entry>A width, a style and a color, in any order</entry>
+                            <entry>See the individual properties</entry>
+                            <entry><xref href="https://www.w3.org/TR/css-ui-4/#propdef-outline" scope="external" format="html">CSS UI 4 §3.1</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>outline-width</codeph></entry>
+                            <entry>Sets the thickness of the outline.</entry>
+                            <entry>A non-negative length, <codeph>thin</codeph>, <codeph>medium</codeph> or <codeph>thick</codeph></entry>
+                            <entry><codeph>medium</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-ui-4/#propdef-outline-width" scope="external" format="html">CSS UI 4 §3.2</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>outline-style</codeph></entry>
+                            <entry>Sets the line pattern of the outline. <codeph>auto</codeph> is a solid line of medium width.</entry>
+                            <entry><codeph>auto</codeph>, <codeph>none</codeph>, <codeph>solid</codeph>, <codeph>dotted</codeph>, <codeph>dashed</codeph>, <codeph>double</codeph>, <codeph>groove</codeph>, <codeph>ridge</codeph>, <codeph>inset</codeph> or <codeph>outset</codeph></entry>
+                            <entry><codeph>none</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-ui-4/#propdef-outline-style" scope="external" format="html">CSS UI 4 §3.3</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>outline-color</codeph></entry>
+                            <entry>Sets the color of the outline. <codeph>auto</codeph> is the color of the text, or the accent color with the style <codeph>auto</codeph>.</entry>
+                            <entry>A color or <codeph>auto</codeph></entry>
+                            <entry><codeph>auto</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-ui-4/#propdef-outline-color" scope="external" format="html">CSS UI 4 §3.4</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>outline-offset</codeph></entry>
+                            <entry>Moves the outline away from the border edge. A negative value moves it inside the box.</entry>
+                            <entry>A length</entry>
+                            <entry><codeph>0</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-ui-4/#propdef-outline-offset" scope="external" format="html">CSS UI 4 §3.5</xref></entry>
+                        </row>
+                    </tbody>
+                </tgroup>
+            </table>
+        </section>
         <!-- TODO: border-image and its longhands, border-clip and its variants, border-limit and border-shape have no rows until CSSMedia paints them -->
     </refbody>
 </reference>

@@ -1309,11 +1309,11 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 - [-] nav-left
 - [-] nav-right
 - [-] nav-up
-- [ ] outline
-- [ ] outline-color
-- [ ] outline-offset
-- [ ] outline-style
-- [ ] outline-width
+- [x] outline
+- [x] outline-color
+- [x] outline-offset
+- [x] outline-style
+- [x] outline-width
 - [-] pointer-events
 - [-] resize
 - [-] user-select
