@@ -25,6 +25,7 @@ import type { HyphenationLimits } from "./Hyphenator.js";
 import { LineBreaker } from "./LineBreaker.js";
 import type { WrapStyle } from "./LineBreakTailoring.js";
 import { LineBreakTailoring } from "./LineBreakTailoring.js";
+import { WritingSystem } from "./WritingSystem.js";
 
 const DEEPEST: number = 255;
 
@@ -32,6 +33,7 @@ export class BreakOpportunities {
 
     private readonly breaker: LineBreaker;
     private readonly tailoring: LineBreakTailoring;
+    private readonly writing: WritingSystem = new WritingSystem();
 
     constructor(breaker: LineBreaker) {
         this.breaker = breaker;
@@ -145,11 +147,10 @@ export class BreakOpportunities {
     private wrapStyle(style: ComputedStyle, language?: string): WrapStyle {
         const values: Readonly<Record<string, CssValue>> = style.values;
         const known: string | undefined = language !== undefined && language.length > 0 ? language : undefined;
-        const primary: string = known === undefined ? "" : known.toLowerCase().split("-")[0];
         const wrap: WrapStyle = {
             lineBreak: this.keyword("auto", values["line-break"]),
             wordBreak: this.keyword("normal", values["word-break"]),
-            chineseOrJapanese: primary === "zh" || primary === "yue" || primary === "ja",
+            chineseOrJapanese: known !== undefined && (this.writing.isChinese(known) || this.writing.isJapanese(known)),
             wrap: this.wraps(style),
             whiteSpaceCollapse: this.keyword("collapse", values["white-space-collapse"]),
             hyphens: this.keyword("manual", values["hyphens"]),

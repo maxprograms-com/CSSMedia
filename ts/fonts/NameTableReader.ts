@@ -104,6 +104,10 @@ export class NameTableReader {
         return (english ?? list[0]).text;
     }
 
+    localizations(identifier: number): Array<string> {
+        return this.records.get(identifier)?.map((record: NameRecord) => record.text) ?? [];
+    }
+
     private decode(platform: number, encoding: number, bytes: Buffer): string | undefined {
         if (platform === UNICODE_PLATFORM || (platform === WINDOWS_PLATFORM && (encoding === 0 || encoding === 1 || encoding === 10))) {
             return this.utf16.decode(bytes);

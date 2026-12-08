@@ -755,7 +755,7 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 - [x] list-style-image
 - [x] list-style-position
 - [x] list-style-type
-- [ ] marker-side
+- [x] marker-side
 
 ### CSS Generated Content for Paged Media 3 (css-gcpm-3)
 

@@ -112,7 +112,7 @@ export interface VariationAxis {
 }
 
 export interface NamedInstance {
-    name: string;
+    names: ReadonlyArray<string>;
     coordinates: ReadonlyArray<number>;
 }
 

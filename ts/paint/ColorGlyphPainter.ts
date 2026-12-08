@@ -23,6 +23,7 @@ import type { DeclaredValue, DescriptorRule } from "../css/Stylesheet.js";
 import type { ColorValue, CssValue } from "../css/values/CssValue.js";
 import { CssValueSerializer } from "../css/values/CssValueSerializer.js";
 import { CaseFolder } from "../fonts/CaseFolder.js";
+import { FontCatalog } from "../fonts/FontCatalog.js";
 import type { OutlineBounds } from "../fonts/CompactOutlines.js";
 import type { Bitmap, ColorStop, Paint } from "../fonts/ColorFont.js";
 import { ColorFont } from "../fonts/ColorFont.js";
@@ -119,6 +120,11 @@ export class ColorGlyphPainter {
         const families: Array<string> = [];
         const family: CssValue | undefined = values["font-family"];
         for (const item of family === undefined ? [] : (family.kind === "list" && family.separator === "comma" ? family.items : [family])) {
+            // §9.2.1: a generic family in the list is a syntax error, and the descriptor then matches no family.
+            if (item.kind === "ident" && FontCatalog.GENERIC_FAMILIES.has(item.lower)) {
+                families.length = 0;
+                break;
+            }
             if (item.kind === "string" || item.kind === "ident") {
                 families.push(item.kind === "string" ? item.value : item.name);
             } else if (item.kind === "list" && item.items.every((part: CssValue) => part.kind === "ident")) {

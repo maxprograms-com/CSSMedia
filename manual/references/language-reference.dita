@@ -27,7 +27,7 @@
                         <row>
                             <entry><codeph>hyphenate-character</codeph></entry>
                             <entry>Sets the string that CSSMedia writes at the end of a line that it breaks inside a word.</entry>
-                            <entry><codeph>auto</codeph> or a string. <codeph>auto</codeph> is U+2010 when the font has it, and U+002D otherwise.</entry>
+                            <entry><codeph>auto</codeph> or a string. <codeph>auto</codeph> is U+2010, U+058A in Armenian text or U+1400 in <codeph>Cans</codeph> text. A font that lacks the character gives U+2010 or U+002D.</entry>
                             <entry><codeph>auto</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-hyphenate-character" scope="external" format="html">CSS Text 4 §6.3.2</xref></entry>
                         </row>

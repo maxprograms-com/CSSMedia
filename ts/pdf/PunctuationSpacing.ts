@@ -18,6 +18,8 @@
  * or in the LICENSE file provided in the root of this repository.
  *******************************************************************************/
 
+import { WritingSystem } from "./WritingSystem.js";
+
 const EDGE: number = -1;
 const SPACE: number = 0x20;
 const NO_BREAK_SPACE: number = 0xA0;
@@ -31,10 +33,12 @@ const AFTER_MARK: RegExp = /^[\p{Z}\s\p{Pe}\p{Pf}"';!?:]$/u;
 
 export class PunctuationSpacing {
 
+    private readonly writing: WritingSystem = new WritingSystem();
+
     isFrench(language?: string): boolean {
         // CSS Text 4 §8.4: "In this level, if the element's content language is French, narrow no-break space (U+202F) and
         // no-break space (U+00A0) is inserted where required by French typographic guidelines. Otherwise this value has no effect."
-        return language !== undefined && language.toLowerCase().split("-")[0] === "fr";
+        return language !== undefined && this.writing.languageOf(language) === "fr";
     }
 
     apply(codepoints: Array<number>, from: number, collapsedSpaces: Array<number>, replace: boolean, after: number): void {

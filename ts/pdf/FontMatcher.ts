@@ -20,6 +20,7 @@
 
 import type { CssValue } from "../css/values/CssValue.js";
 import { CssUnits } from "../css/values/CssUnits.js";
+import { CaseFolder } from "../fonts/CaseFolder.js";
 import { CharacterMapLookup } from "../fonts/CharacterMapLookup.js";
 import { ColorFont } from "../fonts/ColorFont.js";
 import { FontCatalog } from "../fonts/FontCatalog.js";
@@ -134,6 +135,7 @@ export class FontMatcher {
     private readonly lookup: CharacterMapLookup = new CharacterMapLookup();
     private readonly builder: InstanceBuilder = new InstanceBuilder();
     private readonly units: CssUnits = new CssUnits();
+    private readonly caseFolder: CaseFolder = new CaseFolder();
     private readonly families: Map<string, Array<Candidate>> = new Map<string, Array<Candidate>>();
     private readonly slants: Map<Candidate, number> = new Map<Candidate, number>();
     private readonly instances: Map<string, FontInstance> = new Map<string, FontInstance>();
@@ -269,12 +271,19 @@ export class FontMatcher {
     }
 
     private installed(request: FontRequest, codes: ReadonlyArray<number>, color?: boolean): FontInstance | undefined {
-        // CSS Fonts 4 §5.2: after the list, the default font and the standard symbol fonts; §5.4 forbids it for private use.
+        // CSS Fonts 4 §5.2: after the list, the default font, the standard symbol fonts and then the fonts of the folder;
+        // §5.4 forbids it for private use.
         if (codes.some((code: number) => this.isPrivateUse(code))) {
             return undefined;
         }
         for (const family of FALLBACK_FONTS) {
             const found: FontInstance | undefined = this.withCharacters(request, codes, this.match(family, request), color);
+            if (found !== undefined) {
+                return found;
+            }
+        }
+        for (const name of this.catalog.installedNames()) {
+            const found: FontInstance | undefined = this.withCharacters(request, codes, this.match({ name, generic: false }, request), color);
             if (found !== undefined) {
                 return found;
             }
@@ -778,9 +787,10 @@ export class FontMatcher {
         const named: CssValue | undefined = descriptors?.["font-named-instance"];
         const variations: FontVariations | undefined = typeface.variations;
         if (named !== undefined && named.kind === "string" && variations !== undefined) {
-            // §5.1: names are matched without regard to case.
-            const wanted: string = named.value.toLowerCase();
-            const preset: NamedInstance | undefined = variations.instances.find((entry: NamedInstance) => entry.name.toLowerCase() === wanted);
+            // CSS Fonts 4 §4.7 and §5.1: any localized name, compared by Unicode default caseless matching.
+            const wanted: string = this.caseFolder.fold(named.value);
+            const preset: NamedInstance | undefined = variations.instances.find((entry: NamedInstance) =>
+                entry.names.some((name: string) => this.caseFolder.fold(name) === wanted));
             if (preset !== undefined) {
                 for (const [index, axis] of variations.axes.entries()) {
                     axes[axis.tag] = preset.coordinates[index];

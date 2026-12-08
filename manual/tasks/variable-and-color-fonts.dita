@@ -29,7 +29,7 @@
 </pre>
                 </stepxmp>
                 <info>
-                    <p>CSSMedia clamps a number to the range of the axis. It ignores an axis that the font does not have, and if a tag occurs more than once, the last value wins. This property does not take part in the choice of the face. The <codeph>font-variation-settings</codeph> descriptor of <codeph>@font-face</codeph> sets the same values as the defaults of a face. The values of the property come last, so they win.</p>
+                    <p>A tag has exactly four printable ASCII characters. With any other tag, CSSMedia ignores the whole declaration. CSSMedia clamps a number to the range of the axis. It ignores an axis that the font does not have, and if a tag occurs more than once, the last value wins. This property does not take part in the choice of the face. The <codeph>font-variation-settings</codeph> descriptor of <codeph>@font-face</codeph> sets the same values as the defaults of a face. The values of the property come last, so they win.</p>
                 </info>
             </step>
             <step id="choose-a-palette">
@@ -60,7 +60,7 @@
                 <info>
                     <p>Use the <codeph>@font-palette-values</codeph> rule to give a name to a palette. The name starts with two hyphens. Three descriptors define the palette:</p>
                     <ul>
-                        <li><codeph>font-family</codeph> lists the families that the palette is for. It is required. Generic families are not allowed.</li>
+                        <li><codeph>font-family</codeph> lists the families that the palette is for. It is required. Generic families are not allowed. A list that includes one applies the palette to no family.</li>
                         <li><codeph>base-palette</codeph> is the palette that you start from: <codeph>light</codeph>, <codeph>dark</codeph> or a palette number. If you omit it, or the font has no such palette, it is palette 0.</li>
                         <li><codeph>override-colors</codeph> replaces colors of the base palette. The value is a comma-separated list of pairs of a palette number and a color. An index that the palette does not have is ignored, and if an index occurs more than once, the last color wins.</li>
                     </ul>

@@ -46,8 +46,9 @@ import type {
     PageSelector, PositionTryRule, PropertyRule, Scope, StyleRule, Stylesheet, TocRule
 } from "./Stylesheet.js";
 import { SupportsEvaluator } from "./SupportsEvaluator.js";
+import { CalcSimplifier } from "./values/CalcSimplifier.js";
 import { ColorParser } from "./values/ColorParser.js";
-import type { CssValue } from "./values/CssValue.js";
+import type { CalcNode, CssValue } from "./values/CssValue.js";
 import { CssUnits } from "./values/CssUnits.js";
 import { CssValueParser } from "./values/CssValueParser.js";
 
@@ -142,6 +143,15 @@ const FONT_TECHNOLOGIES: ReadonlySet<string> = new Set<string>([
 
 const VARIATIONS_SUFFIX: string = "-variations";
 
+const SYSTEM_FONTS: ReadonlySet<string> = new Set<string>(["caption", "icon", "menu", "message-box", "small-caption", "status-bar"]);
+
+const DESCRIPTOR_RANGES: ReadonlyMap<string, readonly [number, number]> = new Map<string, readonly [number, number]>([
+    ["font-weight", [1, 1000]], ["font-style", [-90, 90]], ["font-width", [0, Number.MAX_VALUE]], ["font-size", [0, Number.MAX_VALUE]],
+    ["font-feature-settings", [0, Number.MAX_VALUE]], ["size-adjust", [0, Number.MAX_VALUE]], ["ascent-override", [0, Number.MAX_VALUE]],
+    ["descent-override", [0, Number.MAX_VALUE]], ["line-gap-override", [0, Number.MAX_VALUE]],
+    ["superscript-size-override", [0, Number.MAX_VALUE]], ["subscript-size-override", [0, Number.MAX_VALUE]]
+]);
+
 const FEATURE_BLOCKS: ReadonlySet<string> = new Set<string>(["stylistic", "historical-forms", "styleset", "character-variant", "swash", "ornaments", "annotation"]);
 
 const UNLAYERED: string = "";
@@ -157,6 +167,7 @@ export class StylesheetReader {
     private readonly conditions: ConditionEvaluator = new ConditionEvaluator(DEFAULT_PAGE_SIZE);
     private readonly supports: SupportsEvaluator;
     private readonly values: CssValueParser = new CssValueParser();
+    private readonly calculations: CalcSimplifier = new CalcSimplifier();
     private readonly colors: ColorParser = new ColorParser(undefined);
     private readonly asciiCase: AsciiCase = new AsciiCase();
     private readonly escaping: CssIdentifierEscaping = new CssIdentifierEscaping();
@@ -1178,12 +1189,36 @@ export class StylesheetReader {
             }
             const value: CssValue | undefined = this.values.parse(child.value);
             if (value !== undefined) {
-                descriptors[name] = value;
+                descriptors[name] = this.resolvedDescriptor(name, value);
             }
         }
         if (family !== undefined && sources !== undefined) {
             this.fontFaces.push({ kind: "font-face", family, sources, descriptors, order: this.order++ });
         }
+    }
+
+    private resolvedDescriptor(name: string, value: CssValue): CssValue {
+        if (value.kind === "list") {
+            return { ...value, items: value.items.map((item: CssValue) => this.resolvedDescriptor(name, item)) };
+        }
+        if (value.kind !== "calc") {
+            return value;
+        }
+        const root: CalcNode = this.calculations.simplify(value.root, this.calculations.specifiedContext());
+        if (root.kind !== "leaf") {
+            return value;
+        }
+        // CSS Values 4 §10.12: the result of a math function is clamped to the range that the descriptor allows.
+        const range: readonly [number, number] = DESCRIPTOR_RANGES.get(name) ?? [-Number.MAX_VALUE, Number.MAX_VALUE];
+        const clamped: number = Number.isNaN(root.value) ? 0 : Math.min(Math.max(root.value, range[0]), range[1]);
+        if (root.unit === "%") {
+            return { kind: "percentage", value: clamped };
+        }
+        if (root.unit !== "") {
+            return { kind: "dimension", value: clamped, unit: root.unit };
+        }
+        const integer: boolean = name === "font-feature-settings";
+        return { kind: "number", value: integer ? Math.round(clamped) : clamped, integer };
     }
 
     private fontSources(nodes: ReadonlyArray<CssNode>, baseUrl: string): Array<FontFaceSource> {
@@ -1275,7 +1310,13 @@ export class StylesheetReader {
         if (nodes.length === 0 || !nodes.every((node: CssNode) => node.type === "Identifier")) {
             return undefined;
         }
-        return nodes.map((node: CssNode) => this.escaping.unescape((node as { name: string }).name)).join(" ");
+        const words: Array<string> = nodes.map((node: CssNode) => this.escaping.unescape((node as { name: string }).name));
+        // CSS Fonts 4 §2.1.1: an unquoted name that could be read as a keyword of font-family is not a family name.
+        if (words.some((word: string) => DeclarationReader.RESERVED_IDENTIFIERS.has(this.asciiCase.foldLower(word)))
+            || (words.length === 1 && FontCatalog.GENERIC_FAMILIES.has(this.asciiCase.foldLower(words[0])))) {
+            return undefined;
+        }
+        return words.join(" ");
     }
 
     private readFontFeatureValues(atrule: Atrule): void {
@@ -1287,7 +1328,8 @@ export class StylesheetReader {
         const families: Array<string> = [];
         for (const group of this.splitNodes(prelude, ",")) {
             const family: string | undefined = this.familyName(group);
-            if (family === undefined || (group.length === 1 && group[0].type === "Identifier" && FontCatalog.GENERIC_FAMILIES.has(this.asciiCase.foldLower(family)))) {
+            // §6.9.1: an unquoted system font name in the list is a syntax error, as a generic one is.
+            if (family === undefined || (group.length === 1 && group[0].type === "Identifier" && SYSTEM_FONTS.has(this.asciiCase.foldLower(family)))) {
                 return;
             }
             families.push(family);

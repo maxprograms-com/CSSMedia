@@ -64,6 +64,7 @@ export interface ElementBox {
     spans?: readonly [number, number];
     rubyWhiteSpace?: RubyWhiteSpace;
     alternativeText?: string;
+    markerSide?: ComputedStyle;
     namedStrings?: ReadonlyArray<NamedString>;
     trailingStrings?: ReadonlyArray<NamedString>;
     runningName?: string;
@@ -166,6 +167,7 @@ export interface InlineText {
     breaks: Uint8Array;
     avoidance: Uint8Array;
     marks?: Array<Hyphen | undefined>;
+    originals?: Map<number, string>;
 }
 
 export interface RubyBase {

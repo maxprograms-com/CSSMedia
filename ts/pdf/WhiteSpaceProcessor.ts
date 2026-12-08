@@ -35,6 +35,8 @@ const ZERO_WIDTH_SPACE: number = 0x200B;
 const CONTROL_PICTURES: number = 0x2400;
 const DELETE_PICTURE: number = 0x2421;
 const REPLACEMENT_CHARACTER: number = 0xFFFD;
+const NEXT_LINE: number = 0x85;
+const LINE_SEPARATOR: string = "\u2028";
 const OBJECT: number = 0xFFFC;
 
 const NO_TEXT: number = -1;
@@ -680,7 +682,9 @@ export class WhiteSpaceProcessor {
                 const mark: number = this.marks[base + offset];
                 const unit: number = this.units[base + offset];
                 if (mark === REMOVED || unit !== source.charCodeAt(offset)) {
-                    result += source.substring(copied, offset) + (mark === REMOVED ? "" : String.fromCharCode(unit));
+                    // §4 and §5.1: U+0085 is a visible control character and, of the class NL, a forced line break too.
+                    const broken: string = source.charCodeAt(offset) === NEXT_LINE ? LINE_SEPARATOR : "";
+                    result += source.substring(copied, offset) + (mark === REMOVED ? "" : String.fromCharCode(unit) + broken);
                     copied = offset + 1;
                 }
                 if (mark === COLLAPSED) {

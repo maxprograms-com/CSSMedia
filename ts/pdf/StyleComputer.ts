@@ -1179,6 +1179,11 @@ export class StyleComputer {
             }
         }
         switch (property) {
+            case "color": {
+                // CSS Color 4 §15.5: in the color property currentcolor is the inherited color.
+                const inherited: CssValue | undefined = resolution.input.parent?.values[property] ?? this.initialValue(property, resolution.input);
+                return this.computeGeneric(inherited === undefined ? value : this.colors.withCurrentColor(value, inherited), units, true);
+            }
             case "font-size":
                 return this.computeFontSize(value, units, resolution);
             case "math-depth":

@@ -1698,7 +1698,11 @@ export class TextPainter {
             let x: number = pen + (reversed ? after : before) + (piece.shifts?.[index] ?? 0);
             const content: string = this.clusterText(text, position, firsts, index, to - from);
             const count: number = firsts[index + 1] - firsts[index];
-            const cluster: number | undefined = count > 1 && content.length > 0 ? this.clusters++ : undefined;
+            const original: string = text.originals === undefined ? content : this.originalText(text.originals, content, position);
+            // A glyph that stands for no source text, the second S of a ß, shares the span of the one before.
+            const joins: boolean = original.length === 0 && content.length > 0 && placed[placed.length - 1]?.cluster !== undefined;
+            const cluster: number | undefined = joins ? placed[placed.length - 1].cluster
+                : (count > 0 && ((count > 1 && content.length > 0) || original !== content) ? this.clusters++ : undefined);
             for (let order: number = 0; order < count; order++) {
                 const current: number = reversed ? firsts[index + 1] - 1 - order : firsts[index] + order;
                 const location: readonly [number, number] = frame.at(x, current, text.xOffsets?.[current] ?? 0, text.yOffsets?.[current] ?? 0);
@@ -1710,7 +1714,7 @@ export class TextPainter {
                 }
                 if (cluster !== undefined) {
                     glyph.cluster = cluster;
-                    glyph.actual = content;
+                    glyph.actual = original;
                 }
                 placed.push(glyph);
                 x += text.advances[current];
@@ -1751,6 +1755,15 @@ export class TextPainter {
             end++;
         }
         return String.fromCodePoint(...text.codepoints.slice(position, position + end - index));
+    }
+
+    private originalText(originals: ReadonlyMap<number, string>, content: string, position: number): string {
+        let result: string = "";
+        let at: number = position;
+        for (const character of content) {
+            result += originals.get(at++) ?? character;
+        }
+        return result;
     }
 
     private hyphen(hyphen: Hyphen, reversed: boolean, left: number, frame: Frame, placed: Array<PlacedGlyph>): void {

@@ -99,6 +99,12 @@ export class FontCatalog {
         return standard === undefined ? undefined : this.common.standardFamily(this.caseFolder.fold(standard));
     }
 
+    installedNames(): ReadonlyArray<string> {
+        // In the order of the file names, so that the same folder always gives the same fallback.
+        const names: Set<string> = new Set<string>(this.common.installed?.list().map((face: InstalledFace) => face.names.family) ?? []);
+        return Array.from(names);
+    }
+
     defaultFaces(): ReadonlyArray<CatalogFace> {
         // CSS Fonts 4 §5.2: the font of last resort is the user agent's own, and the standard fonts of PDF are part of the
         // package, so this family always has its faces.

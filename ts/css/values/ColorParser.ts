@@ -517,7 +517,7 @@ export class ColorParser {
         return parsed !== undefined && parsed !== "unresolved" && parsed.kind === "color" ? parsed : undefined;
     }
 
-    private withCurrentColor(value: CssValue, current: ColorValue): CssValue {
+    withCurrentColor(value: CssValue, current: CssValue): CssValue {
         switch (value.kind) {
             case "ident":
                 return value.lower === "currentcolor" ? current : value;

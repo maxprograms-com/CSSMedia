@@ -157,7 +157,7 @@ export class VariationReader {
         const instanceCount: number = fvar.readUInt16BE(12);
         const instanceSize: number = fvar.readUInt16BE(14);
         const instances: Array<NamedInstance> = [];
-        const seen: Set<string> = new Set<string>();
+        const seen: Map<string, Array<string>> = new Map<string, Array<string>>();
         for (let index: number = 0; index < instanceCount; index++) {
             const record: number = axesOffset + axisCount * axisSize + index * instanceSize;
             if (record + instanceSize > fvar.length) {
@@ -167,13 +167,16 @@ export class VariationReader {
             for (let axis: number = 0; axis < axisCount; axis++) {
                 coordinates.push(fvar.readInt32BE(record + 4 + axis * 4) / 65536);
             }
-            // OpenType fvar: of instances that share coordinates, all but the first can be ignored.
+            // Instances that share coordinates are one instance, which any of their names finds.
             const key: string = coordinates.join(",");
-            if (seen.has(key)) {
+            const localizations: Array<string> = names.localizations(fvar.readUInt16BE(record));
+            const known: Array<string> | undefined = seen.get(key);
+            if (known !== undefined) {
+                known.push(...localizations);
                 continue;
             }
-            seen.add(key);
-            instances.push({ name: names.name(fvar.readUInt16BE(record)) ?? "", coordinates });
+            seen.set(key, localizations);
+            instances.push({ names: localizations, coordinates });
         }
         return instances;
     }

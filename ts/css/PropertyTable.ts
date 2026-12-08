@@ -70,7 +70,8 @@ const SIZING_TYPES: Readonly<Record<string, string>> = {
 
 const MAXIMUM_SIZES: ReadonlySet<string> = new Set<string>(["max-width", "max-height", "max-inline-size", "max-block-size"]);
 
-const ORIGIN_COLOR: RegExp = /\[\s*from <color>\s*\]\??/;
+const OPENTYPE_TAG: RegExp = /^[ -~]{4}$/;
+const ORIGIN_COLOR: RegExp =/\[\s*from <color>\s*\]\??/;
 const COLOR_PARAMETERS: string = "<colorspace-params>";
 const DEPRECATED_COLOR: string = "deprecated-color";
 const HDR_COLOR: string = "color-hdr()";
@@ -208,7 +209,7 @@ export class PropertyTable {
         // A grammar that refers to a production no specification defines cannot be matched; the value then does not match.
         try {
             const result: LexerMatchResult = this.lexer.matchProperty(name, value);
-            return result.matched === null ? undefined : result;
+            return result.matched === null || !this.validTags(name, value) ? undefined : result;
         } catch {
             return undefined;
         }
@@ -226,10 +227,18 @@ export class PropertyTable {
         }
         try {
             const result: LexerMatchResult = this.lexer.matchAtruleDescriptor(atRule, descriptor, value);
-            return result.matched === null ? undefined : result;
+            return result.matched === null || !this.validTags(descriptor, value) ? undefined : result;
         } catch {
             return undefined;
         }
+    }
+
+    private validTags(name: string, value: CssNode | string): boolean {
+        // CSS Fonts 4 §6.12 and §8.2: a tag string that is not four characters from U+20 to U+7E is invalid.
+        if ((name !== "font-feature-settings" && name !== "font-variation-settings") || typeof value === "string" || value.type !== "Value") {
+            return true;
+        }
+        return value.children.toArray().every((node: CssNode) => node.type !== "String" || OPENTYPE_TAG.test(node.value));
     }
 
     zeroLengths(matched: MatchNode | null | undefined): void {

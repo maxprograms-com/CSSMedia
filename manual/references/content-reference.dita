@@ -404,7 +404,21 @@
                                 <xref href="https://www.w3.org/TR/css-lists-3/#propdef-list-style-type" scope="external" format="html">CSS Lists 3 §3.4</xref>
                             </entry>
                         </row>
-                        <!-- TODO: marker-side -->
+                        <row valign="middle">
+                            <entry>
+                                <codeph>marker-side</codeph>
+                            </entry>
+                            <entry>Chooses whose text direction puts an outside marker on its side. With <codeph>match-self</codeph>, the marker is where the list item’s text starts. With <codeph>match-parent</codeph>, it is where the text of the parent element starts, so the markers of a list with mixed directions line up. Set it on the list, since it is inherited.</entry>
+                            <entry>
+                                <codeph>match-self</codeph> or <codeph>match-parent</codeph>
+                            </entry>
+                            <entry>
+                                <codeph>match-self</codeph>
+                            </entry>
+                            <entry>
+                                <xref href="https://www.w3.org/TR/css-lists-3/#marker-side" scope="external" format="html">CSS Lists 3 §3.7</xref>
+                            </entry>
+                        </row>
                         <row valign="middle">
                             <entry>
                                 <codeph>@counter-style</codeph>

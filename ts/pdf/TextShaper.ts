@@ -38,6 +38,7 @@ import { LineBreaker } from "./LineBreaker.js";
 import { ScriptRuns } from "./ScriptRuns.js";
 import { TextTransformer } from "./TextTransformer.js";
 import type { UnicodeBidi } from "./UnicodeBidi.js";
+import { WritingSystem } from "./WritingSystem.js";
 
 type Values = Readonly<Record<string, CssValue>>;
 
@@ -60,6 +61,8 @@ const FEATURE_PROPERTIES: ReadonlyArray<string> = [
 ];
 const HYPHEN: number = 0x2010;
 const HYPHEN_MINUS: number = 0x2D;
+const ARMENIAN_HYPHEN: number = 0x58A;
+const SYLLABICS_HYPHEN: number = 0x1400;
 const JOINS_NEXT: ReadonlySet<string> = new Set<string>(["D", "L", "C"]);
 const JOINS_PREVIOUS: ReadonlySet<string> = new Set<string>(["D", "R", "C"]);
 const WHITE_SPACE: RegExp = /^[\p{Zs}\t\n]$/u;
@@ -83,6 +86,7 @@ export class TextShaper {
     private readonly scripts: ScriptTags = new ScriptTags();
     private readonly languages: LanguageSystems = new LanguageSystems();
     private readonly joining: ArabicJoining = new ArabicJoining();
+    private readonly writing: WritingSystem = new WritingSystem();
     private readonly sets: Map<string, Map<FontInstance, FontFeatureSet>> = new Map<string, Map<FontInstance, FontFeatureSet>>();
     private readonly styles: Map<GlyphOrientation, WeakMap<Values, Map<FontInstance, FontFeatureSet>>> = new Map<GlyphOrientation, WeakMap<Values, Map<FontInstance, FontFeatureSet>>>();
 
@@ -257,12 +261,15 @@ export class TextShaper {
     }
 
     private shapedHyphen(run: TextRun, node: TextSequence): Hyphen {
-        // §6.3.2: with auto "the user agent should find an appropriate string"; it is U+2010 HYPHEN when the font of the
-        // text has it, and U+002D otherwise.
+        // §6.3.2: with auto the string follows "the content language's typographic conventions"; Armenian and
+        // Canadian Syllabics have hyphens of their own.
         const values: Values = node.style.values;
         const value: CssValue | undefined = values["hyphenate-character"];
         const covers: (code: number) => boolean = (code: number): boolean => this.lookup.covers(run.font.typeface.characters, code);
-        const text: string = value !== undefined && value.kind === "string" ? value.value : String.fromCodePoint(covers(HYPHEN) ? HYPHEN : HYPHEN_MINUS);
+        const language: string = node.language ?? "";
+        const own: number = this.writing.isArmenian(language) ? ARMENIAN_HYPHEN : (this.writing.isCanadianSyllabics(language) ? SYLLABICS_HYPHEN : HYPHEN);
+        const text: string = value !== undefined && value.kind === "string" ? value.value
+            : String.fromCodePoint(covers(own) ? own : (covers(HYPHEN) ? HYPHEN : HYPHEN_MINUS));
         const parts: Array<GlyphRun> = [];
         let advance: number = 0;
         let request: FontRequest | undefined;

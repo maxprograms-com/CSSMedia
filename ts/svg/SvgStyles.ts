@@ -1537,13 +1537,10 @@ export class SvgStyles {
         if (declared.kind !== "value") {
             return undefined;
         }
-        const value: CssValue = declared.value;
+        const value: CssValue = property === "color" ? this.colorParser().withCurrentColor(declared.value, parent.values["color"]) : declared.value;
         const root: boolean = parent === this.initial() && node.element === this.root;
         if (property === "font-size") {
             return { kind: "length", px: this.fontSize(value, parent.values, root) };
-        }
-        if (property === "color" && value.kind === "ident" && value.lower === "currentcolor") {
-            return parent.values["color"];
         }
         if (property === "font-weight" && value.kind === "ident") {
             return { kind: "number", value: this.fontWeight(value.lower, parent.values["font-weight"]), integer: true };

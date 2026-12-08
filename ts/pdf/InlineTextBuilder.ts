@@ -50,6 +50,7 @@ interface Controls {
 }
 
 const SPACE: number = 0x20;
+const INSERTED: ReadonlySet<number> = new Set<number>([0xA0, 0x202F, 0xFE0E, 0xFE0F]);
 const OBJECT: number = 0xFFFC;
 const LEFT_TO_RIGHT_MARK: number = 0x200E;
 const RIGHT_TO_LEFT_MARK: number = 0x200F;
@@ -172,7 +173,7 @@ export class InlineTextBuilder {
     }
 
     private characters(items: ReadonlyArray<InlineItem>, count: number, codepoints: Array<number>, starts: Array<number>, collapsedSpaces: Array<number>,
-        cut?: number): void {
+        cut?: number, originals?: Map<number, string>): void {
         // CSS Text 4 Appendix A: text transformation comes after the first phase of white space processing and before the
         // text is wrapped and reordered. An atomic inline stands in the text as U+FFFC.
         let word: string = "";
@@ -197,7 +198,10 @@ export class InlineTextBuilder {
                 if (autospace !== undefined && autospace.includes("punctuation") && this.punctuation.isFrench(node.language)) {
                     this.punctuation.apply(codepoints, from, collapsedSpaces, autospace.includes("replace"), after);
                 }
-                word = this.wordAfter(word, source);
+                if (originals !== undefined) {
+                    this.keepOriginals(node, source, codepoints, from, originals);
+                }
+                word =this.wordAfter(word, source);
             } else if (item.kind === "object") {
                 codepoints.push(OBJECT);
                 word = "";
@@ -222,7 +226,8 @@ export class InlineTextBuilder {
         const codepoints: Array<number> = [];
         const starts: Array<number> = [];
         const collapsedSpaces: Array<number> = [];
-        this.characters(items, items.length, codepoints, starts, collapsedSpaces);
+        const originals: Map<number, string> = new Map<number, string>();
+        this.characters(items, items.length, codepoints, starts, collapsedSpaces, undefined, originals);
         starts.push(codepoints.length);
         const trimmed: Array<number> = [];
         const combinations: Array<Combination> = this.combination.find(items, starts, codepoints, collapsedSpaces, trimmed);
@@ -268,6 +273,9 @@ export class InlineTextBuilder {
         };
         if (marks !== undefined) {
             text.marks = marks;
+        }
+        if (originals.size > 0) {
+            text.originals = originals;
         }
         let at: number = 0;
         for (const run of runs) {
@@ -346,6 +354,37 @@ export class InlineTextBuilder {
             }
         }
         return copied === 0 ? text : result + text.substring(copied);
+    }
+
+    private keepOriginals(node: TextSequence, source: string, codepoints: ReadonlyArray<number>, from: number, originals: Map<number, string>): void {
+        // CSS Text 4 §2.1 and §2.2: the transformations "must not affect the content of a plain text copy & paste operation".
+        const transform: CssValue | undefined = node.style.values["text-transform"];
+        const unchanged: boolean = transform === undefined || (transform.kind === "ident" && transform.lower === "none");
+        if (unchanged && source === node.text) {
+            return;
+        }
+        const characters: Array<string> = Array.from(node.text);
+        let position: number = from;
+        for (const character of characters) {
+            const width: number = unchanged ? 1 : Array.from(this.transformer.apply(character, "", transform, node.language, "")).length;
+            while (position < codepoints.length && INSERTED.has(codepoints[position]) && !INSERTED.has(character.codePointAt(0) as number)) {
+                originals.set(position++, "");
+            }
+            if (position < codepoints.length && (width !== 1 || codepoints[position] !== character.codePointAt(0))) {
+                originals.set(position, character);
+            }
+            for (let extra: number = 1; extra < width; extra++) {
+                originals.set(position + extra, "");
+            }
+            position += width;
+        }
+        if (position !== codepoints.length) {
+            // A mapping that depends on its context removed or added characters, so the whole text stands for the whole source.
+            originals.set(from, node.text);
+            for (let rest: number = from + 1; rest < codepoints.length; rest++) {
+                originals.set(rest, "");
+            }
+        }
     }
 
     private characterAfter(items: ReadonlyArray<InlineItem>, index: number): number {

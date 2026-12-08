@@ -19,7 +19,7 @@
                         </row>
                         <row>
                             <entry><codeph>font-family</codeph></entry>
-                            <entry>Lists the font families to try, in order. A family name with spaces needs quotes.</entry>
+                            <entry>Lists the font families to try, in order. A family name with spaces needs quotes. <codeph>serif</codeph> is Times, <codeph>sans-serif</codeph> is Helvetica and <codeph>monospace</codeph> is Courier. <codeph>math</codeph> is a font of the fonts folder that has a MATH table, or Times without one. The other generic keywords match no font, so list one of these after them.</entry>
                             <entry>Family names, and <codeph>serif</codeph>, <codeph>sans-serif</codeph>, <codeph>monospace</codeph>, <codeph>system-ui</codeph>, <codeph>cursive</codeph>, <codeph>fantasy</codeph>, <codeph>math</codeph>, <codeph>ui-serif</codeph>, <codeph>ui-sans-serif</codeph>, <codeph>ui-monospace</codeph>, <codeph>ui-rounded</codeph> or <codeph>generic()</codeph> keywords</entry>
                             <entry><codeph>sans-serif</codeph>, which is Helvetica</entry>
                             <entry><xref href="https://www.w3.org/TR/css-fonts-4/#propdef-font-family" scope="external" format="html">CSS Fonts 4 §2.1</xref></entry>
@@ -246,7 +246,7 @@
                         </row>
                         <row>
                             <entry><codeph>text-wrap-style</codeph></entry>
-                            <entry>Chooses how lines are broken. <codeph>balance</codeph> makes the lines of a block similar in length.</entry>
+                            <entry>Chooses how lines are broken. <codeph>balance</codeph> makes the lines of a block similar in length. <codeph>avoid-short-last-line</codeph> and <codeph>pretty</codeph> break the lines a little earlier when the last one would fill a quarter of the width or less. <codeph>auto</codeph> and <codeph>stable</codeph> fill each line in turn.</entry>
                             <entry><codeph>auto</codeph>, <codeph>balance</codeph>, <codeph>stable</codeph>, <codeph>pretty</codeph> or <codeph>avoid-short-last-line</codeph></entry>
                             <entry><codeph>auto</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-text-wrap-style" scope="external" format="html">CSS Text 4 §5.4</xref></entry>
@@ -298,8 +298,8 @@
                         </row>
                         <row>
                             <entry><codeph>text-transform</codeph></entry>
-                            <entry>Changes the case of the text when it is drawn, without changing your XML. <codeph>full-width</codeph> replaces the letters and digits by their full-width forms, which CJK text uses.</entry>
-                            <entry><codeph>none</codeph>, or <codeph>capitalize</codeph>, <codeph>uppercase</codeph> or <codeph>lowercase</codeph>, with <codeph>full-width</codeph></entry>
+                            <entry>Changes the case of the text when it is drawn, without changing your XML. Text copied from the PDF is the text of your XML.<codeph>full-width</codeph> replaces the letters and digits by their full-width forms, which CJK text uses. <codeph>full-size-kana</codeph> replaces the small kana by the full-size ones. <codeph>math-auto</codeph> sets an element that holds a single letter in mathematical italic.</entry>
+                            <entry><codeph>none</codeph>, <codeph>math-auto</codeph>, or at least one of: one of <codeph>capitalize</codeph>, <codeph>uppercase</codeph> and <codeph>lowercase</codeph>; <codeph>full-width</codeph>; <codeph>full-size-kana</codeph></entry>
                             <entry><codeph>none</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-text-4/#text-transform-property" scope="external" format="html">CSS Text 4 §2.1</xref></entry>
                         </row>

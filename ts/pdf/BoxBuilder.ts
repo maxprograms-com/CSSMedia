@@ -1303,6 +1303,10 @@ export class BoxBuilder {
         if (alternative !== undefined) {
             box.alternativeText = alternative;
         }
+        const side: CssValue | undefined = context.style.values["marker-side"];
+        if (outside && side !== undefined && side.kind === "ident" && side.lower === "match-parent" && context.parent !== undefined) {
+            box.markerSide = context.parent.style;
+        }
         if (referenced !== undefined && fallback !== undefined) {
             this.elementMarkers.push([box, referenced, fallback]);
         }

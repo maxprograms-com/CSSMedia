@@ -89,7 +89,7 @@ code { font-variant-ligatures: none; }
                         <li><codeph>ornaments(name)</codeph>: an ornament.</li>
                         <li><codeph>annotation(name)</codeph>: an annotation form, such as a circled digit.</li>
                     </ul>
-                    <p>The names are yours. You define each name for a font family with <codeph>@font-feature-values</codeph>. The prelude of the rule lists one or more family names, which cannot be generic families. Inside the block, a rule for each kind of alternate maps names to numbers:</p>
+                    <p>The names are yours. You define each name for a font family with <codeph>@font-feature-values</codeph>. The prelude of the rule lists one or more family names, which cannot be generic families. A family named like a system font, such as <codeph>caption</codeph> or <codeph>menu</codeph>, needs quotation marks. Inside the block, a rule for each kind of alternate maps names to numbers:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">@font-feature-values "Example Serif" {
@@ -162,7 +162,7 @@ table { font-variant: lining-nums tabular-nums; }
 </pre>
                 </stepxmp>
                 <info>
-                    <p>Tags are case-sensitive. A tag that the font does not have is ignored. If a tag occurs more than once, the last value wins. The settings of this property come after the settings of the other properties, so they win. Prefer a higher-level property, such as <codeph>font-variant-ligatures</codeph>, when it describes the feature.</p>
+                    <p>Tags are case-sensitive. CSSMedia ignores the whole declaration when a tag does not have exactly four printable ASCII characters. A tag that the font does not have is ignored. If a tag occurs more than once, the last value wins. The settings of this property come after the settings of the other properties, so they win. Prefer a higher-level property, such as <codeph>font-variant-ligatures</codeph>, when it describes the feature.</p>
                 </info>
             </step>
         </steps>

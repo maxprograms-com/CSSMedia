@@ -24,6 +24,7 @@ import type { FontInstance } from "../fonts/Typeface.js";
 import { VerticalMetrics } from "../fonts/VerticalMetrics.js";
 import type { InlineItem, ShapedRun, TextSequence } from "./BoxTree.js";
 import type { LineBreaker } from "./LineBreaker.js";
+import { WritingSystem } from "./WritingSystem.js";
 
 const OPENING_MARK: RegExp = /^\p{Ps}$/u;
 const CLOSING_MARK: RegExp = /^\p{Pe}$/u;
@@ -33,7 +34,6 @@ const MIDDLE_DOTS: ReadonlySet<number> = new Set<number>([0xB7, 0x2027, 0x30FB])
 const COLONS: ReadonlySet<number> = new Set<number>([0xFF1A, 0xFF1B]);
 const DOTS: ReadonlySet<number> = new Set<number>([0x3001, 0x3002, 0xFF0C, 0xFF0E]);
 const SAMPLE_IDEOGRAPHS: ReadonlyArray<number> = [0x6C34, 0x535C, 0x4E00];
-const TRADITIONAL_REGIONS: ReadonlySet<string> = new Set<string>(["tw", "hk", "mo"]);
 
 export class TextSpacingTrim {
 
@@ -43,6 +43,7 @@ export class TextSpacingTrim {
     static readonly MIDDLE_DOT: number = 3;
 
     private readonly breaker: LineBreaker;
+    private readonly writing: WritingSystem = new WritingSystem();
     private readonly lookup: CharacterMapLookup = new CharacterMapLookup();
     private readonly verticalMetrics: VerticalMetrics = new VerticalMetrics();
     private readonly widths: Map<FontInstance, number | null> = new Map<FontInstance, number | null>();
@@ -119,13 +120,11 @@ export class TextSpacingTrim {
         }
         // §8.5.2: the colons and the dots are closing or middle dot punctuation by "language conventions": closing in
         // Simplified Chinese, middle dots in Traditional Chinese, and in Japanese and Korean only the dots are closing.
-        const subtags: Array<string> = (language ?? "").toLowerCase().split("-");
-        const chinese: boolean = subtags[0] === "zh" || subtags[0] === "yue";
-        const traditional: boolean = chinese && !subtags.includes("hans") && (subtags.includes("hant") || subtags[0] === "yue" || subtags.some((subtag: string) => TRADITIONAL_REGIONS.has(subtag)));
-        if (traditional) {
+        const tag: string = language ?? "";
+        if (this.writing.isTraditionalChinese(tag)) {
             return TextSpacingTrim.MIDDLE_DOT;
         }
-        return chinese || DOTS.has(code) ? TextSpacingTrim.CLOSING : TextSpacingTrim.MIDDLE_DOT;
+        return this.writing.isChinese(tag) || DOTS.has(code) ? TextSpacingTrim.CLOSING : TextSpacingTrim.MIDDLE_DOT;
     }
 
     private fullAdvance(font: FontInstance, upright: boolean): number | undefined {

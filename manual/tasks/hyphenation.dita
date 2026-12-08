@@ -44,7 +44,7 @@
             <step id="choose-the-hyphen">
                 <cmd>Choose the hyphen</cmd>
                 <info>
-                    <p>Use <codeph>hyphenate-character</codeph> to choose the string that CSSMedia writes at the end of a broken line. The value <codeph>auto</codeph> is the hyphen U+2010 when the font of the text has it, and the hyphen-minus U+002D otherwise. You can also write your own string:</p>
+                    <p>Use <codeph>hyphenate-character</codeph> to choose the string that CSSMedia writes at the end of a broken line. The value <codeph>auto</codeph> is the hyphen U+2010. In Armenian text (<codeph>hy</codeph>) it is U+058A, and in text tagged with the script <codeph>Cans</codeph> it is U+1400. When the font of the text lacks that character, <codeph>auto</codeph> is U+2010, or else the hyphen-minus U+002D. You can also write your own string:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">article {

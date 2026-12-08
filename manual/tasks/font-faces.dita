@@ -25,7 +25,7 @@ chapter {
             <step id="name-the-family-and-source">
                 <cmd>Name the family and the sources</cmd>
                 <info>
-                    <p>The <codeph>font-family</codeph> descriptor gives the name that the <codeph>font-family</codeph> property uses. It replaces the names that are stored in the font file. Write the name as a string, or as one or more identifiers.</p>
+                    <p>The <codeph>font-family</codeph> descriptor gives the name that the <codeph>font-family</codeph> property uses. It replaces the names that are stored in the font file. Write the name as a string, or as one or more identifiers. Use a string when a word of the name is <codeph>inherit</codeph>, <codeph>initial</codeph>, <codeph>unset</codeph>, <codeph>revert</codeph>, <codeph>revert-layer</codeph> or <codeph>default</codeph>, or when the whole name is a generic family keyword, such as <codeph>serif</codeph>. Without the quotation marks, <xref href="../glossaries/CSS.dita">CSS</xref> reads the word as a keyword and not as a name, so CSSMedia ignores the declaration. The same applies to the name inside <codeph>local()</codeph>.</p>
                     <p>The <codeph>src</codeph> descriptor is a comma-separated list of sources. CSSMedia tries them in order and uses the first that it can load:</p>
                 </info>
                 <stepxmp>
@@ -77,7 +77,7 @@ chapter {
                         <li><codeph>font-style</codeph> takes <codeph>normal</codeph>, <codeph>italic</codeph>, <codeph>left</codeph>, <codeph>right</codeph>, or <codeph>oblique</codeph> with no angle, one angle or two angles from -90deg to 90deg.</li>
                     </ul>
                     <p>The <codeph>font-size</codeph> descriptor limits the sizes for which the face is used. It takes one number, or two numbers for a range. The numbers are font sizes in CSS pixels, without a unit. Use it for fonts that have a face for each size, such as a text face and a display face.</p>
-                    <p>The <codeph>font-named-instance</codeph> descriptor selects a named instance of a variable font, such as <codeph>"Condensed Bold"</codeph>. The value is a string that CSSMedia compares with the names of the instances, without regard to case. If no instance has the name, the descriptor has no effect. The weight, width and style that you request are applied first, and the axes of the named instance replace them.</p>
+                    <p>The <codeph>font-named-instance</codeph> descriptor selects a named instance of a variable font, such as <codeph>"Condensed Bold"</codeph>. The value is a string that CSSMedia compares with the names of the instances, without regard to case. A font can name an instance in several languages, and any of those names matches. If no instance has the name, the descriptor has no effect. The weight, width and style that you request are applied first, and the axes of the named instance replace them.</p>
                 </info>
             </step>
             <step id="limit-the-face-to-characters">

@@ -2423,8 +2423,20 @@ export class BlockLayout {
                 // be placed on the inline-start side of the box"; its first line sits on the first line of the list item.
                 const placed: readonly [BoxFragment, number] = this.atomic(node, inlineSize, sizes.blockSize);
                 const marker: BoxFragment = placed[0];
-                marker.inline -= this.sizes.edges(sizes, BoxSizes.INLINE_START) + placed[1];
-                marker.block = firstBaseline !== undefined && marker.firstBaseline !== undefined ? firstBaseline - marker.firstBaseline : 0;
+                const side: number = node.markerSide === undefined ? BoxSizes.INLINE_START
+                    : this.sizes.side(this.sizes.frame(node.markerSide), this.sizes.frame(box.style), BoxSizes.INLINE_START);
+                const aligned: number = firstBaseline !== undefined && marker.firstBaseline !== undefined ? firstBaseline - marker.firstBaseline : 0;
+                if (side === BoxSizes.INLINE_START) {
+                    marker.inline -= this.sizes.edges(sizes, side) + placed[1];
+                    marker.block = aligned;
+                } else if (side === BoxSizes.INLINE_END) {
+                    marker.inline += inlineSize + this.sizes.edges(sizes, side);
+                    marker.block = aligned;
+                } else {
+                    // The parent's writing mode is orthogonal, so its inline-start is a block side of the item.
+                    marker.block = side === BoxSizes.BLOCK_START ? -(this.sizes.edges(sizes, side) + marker.blockSize)
+                        : (sizes.blockSize ?? offset) + this.sizes.edges(sizes, side);
+                }
                 children.push(marker);
                 markerSize = firstBaseline === undefined ? Math.max(markerSize, marker.blockSize) : markerSize;
             }

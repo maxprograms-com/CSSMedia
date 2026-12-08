@@ -192,6 +192,11 @@ const TAB: number = 0x09;
 const OGHAM_SPACE: number = 0x1680;
 const COLLAPSIBLE: number = 1;
 const HANGING: number = 2;
+const GRAPHEME_CONTEXT: number = 32;
+const SHORT_LAST_LINE: number = 0.25;
+const NARROWING_STEP: number = 0.01;
+const NARROWING_STEPS: number = 20;
+const SEGMENT_BREAKS: ReadonlySet<number> = new Set<number>([0x0A, 0x2028, 0x2029]);
 const ANYWHERE: number = 4;
 const MINIMUM_ANYWHERE: number = 8;
 const SPARE_TIER: number = 256;
@@ -241,6 +246,7 @@ export class InlineLayout {
     private readonly sizes: BoxSizes;
     private readonly text: InlineTextBuilder;
     private readonly host: BlockLayout;
+    private readonly graphemes: Intl.Segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
     private readonly scripts: ScriptTags = new ScriptTags();
     private readonly emphasis: EmphasisMarks = new EmphasisMarks();
     private readonly spans: PieceSpans = new PieceSpans();
@@ -296,7 +302,9 @@ export class InlineLayout {
         const limitLast: string = this.keyword("none", values["hyphenate-limit-last"]);
         const keepsLast: boolean = limitLast === "always";
         const later: number = indent[1] ? indent[0] : 0;
-        const balances: boolean = this.keyword("auto", values["text-wrap-style"]) === "balance";
+        const wrapStyle: string = this.keyword("auto", values["text-wrap-style"]);
+        const balances: boolean = wrapStyle === "balance";
+        const lengthens: boolean = wrapStyle === "pretty" || wrapStyle === "avoid-short-last-line";
         const lines: Array<LineFragment> = [];
         let main: Measured | undefined = lined === sequence ? measured : undefined;
         const mainText: () => Measured = (): Measured => {
@@ -326,6 +334,8 @@ export class InlineLayout {
             if (fresh && balances) {
                 // §5.4: "Groups of lines separated by a forced line break are processed separately."
                 wrap = this.balanced(measured, mainText(), start, offset, later, inlineSize, first, hyphenated, limit);
+            } else if (fresh && lengthens) {
+                wrap = this.lengthened(measured, mainText(), start, offset, later, inlineSize, first, hyphenated, limit);
             }
             const beside: boolean = measured.floats !== undefined || this.host.hasExclusions();
             let lineTop: number = block;
@@ -533,7 +543,7 @@ export class InlineLayout {
         limit: number): number {
         // CSS Text 4 §5.4: balance must not change the number of line boxes "in the case of 5 or fewer lines", and "UAs may
         // treat this value as auto if there are more than ten lines to balance"; the narrowest width with as many lines is used.
-        const lines: number = this.groupLines(measured, main, start, offset, later, inlineSize, first, hyphenated, limit);
+        const lines: number = this.groupLines(measured, main, start, offset, later, inlineSize, first, hyphenated, limit)[0];
         if (lines < 2 || lines > BALANCED_LINES) {
             return inlineSize;
         }
@@ -541,7 +551,7 @@ export class InlineLayout {
         let high: number = inlineSize;
         // The narrowest width is found to the precision of doubles, where no width lies between the two ends.
         for (let middle: number = (low + high) / 2; middle !== low && middle !== high; middle = (low + high) / 2) {
-            if (this.groupLines(measured, main, start, offset, later, middle, first, hyphenated, limit) <= lines) {
+            if (this.groupLines(measured, main, start, offset, later, middle, first, hyphenated, limit)[0] <= lines) {
                 high = middle;
             } else {
                 low = middle;
@@ -550,8 +560,30 @@ export class InlineLayout {
         return high;
     }
 
-    private groupLines(measured: Measured, main: Measured, start: number, offset: number, later: number, width: number, first: boolean, hyphenated: number,
+    private lengthened(measured: Measured, main: Measured, start: number, offset: number, later: number, inlineSize: number, first: boolean, hyphenated: number,
         limit: number): number {
+        // CSS Text 4 §5.4 leaves what is "excessively short" to the UA, which may keep a short last line rather than make
+        // "some prior line(s) substantially unbalanced"; so the width gives up a fifth at most, with as many lines.
+        const short: number = inlineSize * SHORT_LAST_LINE;
+        const whole: readonly [number, boolean] = this.groupLines(measured, main, start, offset, later, inlineSize, first, hyphenated, limit, short);
+        if (whole[0] < 2 || !whole[1]) {
+            return inlineSize;
+        }
+        for (let step: number = 1; step <= NARROWING_STEPS; step++) {
+            const width: number = inlineSize * (1 - step * NARROWING_STEP);
+            const narrowed: readonly [number, boolean] = this.groupLines(measured, main, start, offset, later, width, first, hyphenated, limit, short);
+            if (narrowed[0] > whole[0]) {
+                break;
+            }
+            if (!narrowed[1]) {
+                return width;
+            }
+        }
+        return inlineSize;
+    }
+
+    private groupLines(measured: Measured, main: Measured, start: number, offset: number, later: number, width: number, first: boolean, hyphenated: number,
+        limit: number, short?: number): readonly [number, boolean] {
         let current: Measured = measured;
         let position: number = start;
         let indent: number = offset;
@@ -560,14 +592,15 @@ export class InlineLayout {
             const count: number = current.text.codepoints.length;
             const end: number = this.lineEnd(current, position, indent, width - indent, count + 1, lines === 1, first && lines === 1, run < limit);
             if (end >= count || end <= position || current.text.breaks[end] === LineBreaker.MANDATORY) {
-                return lines;
+                // The last line is short when all of it still fits in the short width.
+                return [lines, short !== undefined && this.lineEnd(current, position, indent, short, end + 1, lines === 1, first && lines === 1, false, true) >= end];
             }
-            run = this.isHyphenated(current, end) ? run + 1 : 0;
+            run =this.isHyphenated(current, end) ? run + 1 : 0;
             position = current === main ? end : this.text.position(main.sequence, end);
             current = main;
             indent = later;
             if (position >= main.text.codepoints.length) {
-                return lines;
+                return [lines, false];
             }
         }
     }
@@ -1125,15 +1158,21 @@ export class InlineLayout {
             if (code === SPACE || (code === OGHAM_SPACE && collapsible)) {
                 measured.flags[position] |= flag;
             } else if (code === TAB) {
-                // §4.4.1: tab-size is a number of spaces, or a length.
+                // §4.4: a number counts the space of the block container, "including its associated letter-spacing and word-spacing".
                 const size: CssValue | undefined = values["tab-size"];
-                const space: number = this.metrics.spaceAdvance(values);
+                const block: Values = measured.sequence.style.values;
+                const space: number = this.metrics.spaceAdvance(block) + this.spacingLength(block, "letter-spacing") + this.spacingLength(block, "word-spacing");
                 const width: number = size === undefined ? DEFAULT_TAB_SIZE * space : (size.kind === "number" ? size.value * space : this.sizes.pixels(size, 0));
                 measured.tabs = measured.tabs ?? new Map<number, readonly [number, number]>();
                 measured.tabs.set(position, [width, this.metrics.zeroAdvance(values) / 2]);
                 measured.flags[position] |= flag === HANGING ? HANGING : 0;
             }
         }
+    }
+
+    private spacingLength(values: Values, property: string): number {
+        const value: CssValue | undefined = values[property];
+        return value === undefined || value.kind === "ident" ? 0 : this.sizes.pixels(value, this.metrics.fontSize(values));
     }
 
     private pairsBefore(measured: Measured, position: number): boolean {
@@ -1295,7 +1334,14 @@ export class InlineLayout {
         // A typographic character unit is not split, so text is cut only where a glyph cluster starts.
         const runs: ReadonlyArray<TextRun> = measured.text.runs;
         const run: TextRun | undefined = runs[this.firstRun(runs, position)];
-        return run === undefined || run.start >= position || this.startsGlyph(measured.text, run, position);
+        if (run !== undefined && run.start < position && !this.startsGlyph(measured.text, run, position)) {
+            return false;
+        }
+        // CSS Text 4 §6.4: "grapheme clusters must stay together as one unit", though a mark can have a glyph cluster of its own.
+        const codepoints: ReadonlyArray<number> = measured.text.codepoints;
+        const before: string = String.fromCodePoint(...codepoints.slice(Math.max(0, position - GRAPHEME_CONTEXT), position));
+        const after: string = String.fromCodePoint(...codepoints.slice(position, position + 1));
+        return after.length === 0 || this.graphemes.segment(before + after).containing(before.length)?.index === before.length;
     }
 
     private contentStart(measured: Measured, start: number, end: number): number {
@@ -1316,8 +1362,16 @@ export class InlineLayout {
         return to;
     }
 
+    private beforeBreak(measured: Measured, from: number, end: number): number {
+        let stop: number = end;
+        while (stop > from && SEGMENT_BREAKS.has(measured.text.codepoints[stop - 1])) {
+            stop--;
+        }
+        return stop;
+    }
+
     private hang(measured: Measured, from: number, end: number): number {
-        const to: number = this.contentEnd(measured, from, end);
+        const to: number = this.contentEnd(measured, from, this.beforeBreak(measured, from, end));
         let width: number = to > from ? measured.text.spacingAfter[to - 1] : 0;
         for (let position: number = to; position < end; position++) {
             width += measured.advances[position];
@@ -1426,6 +1480,21 @@ export class InlineLayout {
         }
         // §7.1: content that does not fill the line is aligned, and content that is too long "overflows the line box's
         // end edge". The indent is at the start edge.
+        // §4.3.2: preserved spaces before a forced break "conditionally hang", so they take part in the alignment as far as they fit.
+        if (forced) {
+            const stop: number = this.beforeBreak(measured, from, end);
+            const solid: number = this.contentEnd(measured, from, stop);
+            let hung: number = 0;
+            for (let position: number = solid; position < stop; position++) {
+                hung += (measured.flags[position] & HANGING) !== 0 ? measured.advances[position] : 0;
+            }
+            // Spaces before a newline are part of the content of the line, and those at the end of the block are not.
+            if (to > solid) {
+                used -= Math.min(hung, Math.max(0, used - available));
+            } else {
+                used += Math.min(hung, Math.max(0, available - used));
+            }
+        }
         const free: number = available - used;
         let shift: number = lineReversed ? free : 0;
         if (free > 0) {

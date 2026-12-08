@@ -19,6 +19,7 @@
  *******************************************************************************/
 
 import { COMBINING_CLASSES, CONDITIONAL_CASING } from "./generated/CaseMappings.js";
+import { WritingSystem } from "./WritingSystem.js";
 
 interface Conditional {
     lower: ReadonlyArray<number>;
@@ -44,9 +45,10 @@ const NOT_REORDERED: number = 0;
 export class CaseMapper {
 
     private readonly active: Map<string, Active> = new Map<string, Active>();
+    private readonly writing: WritingSystem = new WritingSystem();
 
     map(text: string, before: string, after: string, upper: boolean, locale?: string): string {
-        const language: string = locale === undefined ? "" : locale.split("-")[0].toLowerCase();
+        const language: string = locale === undefined ? "" : this.writing.languageOf(locale) ?? "";
         const known: Active = this.mappingsFor(language);
         known.pattern.lastIndex = 0;
         if (!known.pattern.test(text)) {
