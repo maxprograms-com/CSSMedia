@@ -21,17 +21,24 @@
 import { PdfSyntax } from "./PdfSyntax.js";
 
 const KAPPA: number = 0.5522847498;
+const DEFAULT_INTENT: string = "RelativeColorimetric";
 
 export class ContentStream {
 
     private readonly syntax: PdfSyntax = new PdfSyntax();
     private readonly operations: Array<string> = [];
+    private readonly saved: Array<readonly [string | undefined, string | undefined, string]> = [];
+    private fillIntent: string | undefined;
+    private strokeIntent: string | undefined;
+    private intent: string = DEFAULT_INTENT;
 
     save(): void {
+        this.saved.push([this.fillIntent, this.strokeIntent, this.intent]);
         this.operations.push("q");
     }
 
     restore(): void {
+        [this.fillIntent, this.strokeIntent, this.intent] = this.saved.pop() ?? [undefined, undefined, DEFAULT_INTENT];
         this.operations.push("Q");
     }
 
@@ -63,13 +70,17 @@ export class ContentStream {
         this.operations.push(this.syntax.name(name) + " gs");
     }
 
-    fillSpace(name: string): void {
+    fillSpace(name: string, intent?: string): void {
         // ISO 32000-2 §8.6.8: cs sets the colour space for nonstroking operations, and its initial colour.
         this.operations.push(this.syntax.name(name) + " cs");
+        this.fillIntent = intent;
+        this.renderingIntent(intent ?? this.strokeIntent);
     }
 
-    strokeSpace(name: string): void {
+    strokeSpace(name: string, intent?: string): void {
         this.operations.push(this.syntax.name(name) + " CS");
+        this.strokeIntent = intent;
+        this.renderingIntent(intent ?? this.fillIntent);
     }
 
     fillColor(components: ReadonlyArray<number>): void {
@@ -83,10 +94,14 @@ export class ContentStream {
 
     fillPattern(name: string): void {
         // ISO 32000-2 §8.7.3.1: a colored pattern is selected by its name as the only operand of scn in the Pattern space.
+        this.fillIntent = undefined;
+        this.renderingIntent(this.strokeIntent);
         this.operations.push("/Pattern cs " + this.syntax.name(name) + " scn");
     }
 
     strokePattern(name: string): void {
+        this.strokeIntent = undefined;
+        this.renderingIntent(this.fillIntent);
         this.operations.push("/Pattern CS " + this.syntax.name(name) + " SCN");
     }
 
@@ -140,11 +155,14 @@ export class ContentStream {
         this.operations.push((evenOdd ? "W*" : "W") + " n");
     }
 
-    shade(name: string): void {
+    shade(name: string, intent?: string): void {
+        this.renderingIntent(intent);
         this.operations.push(this.syntax.name(name) + " sh");
     }
 
     paintXObject(name: string): void {
+        // ISO 32000-2 §8.10.1: a form inherits the graphics state, and the intent of a color painted before is not its own.
+        this.renderingIntent();
         this.operations.push(this.syntax.name(name) + " Do");
     }
 
@@ -192,5 +210,12 @@ export class ContentStream {
 
     bytes(): Buffer {
         return Buffer.from(this.operations.join("\n") + "\n", "latin1");
+    }
+
+    private renderingIntent(intent: string = DEFAULT_INTENT): void {
+        if (intent !== this.intent) {
+            this.intent = intent;
+            this.operations.push(this.syntax.name(intent) + " ri");
+        }
     }
 }

@@ -1251,10 +1251,10 @@ export class SvgPainter {
     private setColor(space: ColorSpaceResource, components: ReadonlyArray<number>, stroking: boolean): void {
         const name: string = this.pdf.useColorSpace(space);
         if (stroking) {
-            this.pdf.content.strokeSpace(name);
+            this.pdf.content.strokeSpace(name, space.intent);
             this.pdf.content.strokeColor(components);
         } else {
-            this.pdf.content.fillSpace(name);
+            this.pdf.content.fillSpace(name, space.intent);
             this.pdf.content.fillColor(components);
         }
     }

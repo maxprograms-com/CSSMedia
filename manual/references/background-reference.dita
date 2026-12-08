@@ -168,5 +168,43 @@
                 </tgroup>
             </table>
         </section>
+        <section id="color-profiles-rule">
+            <title>The @color-profile rule</title>
+            <table id="color-profiles-rule__table">
+                <tgroup cols="5">
+                    <thead conkeyref="ref-headers/head-properties"><row><entry/><entry/><entry/><entry/><entry/></row></thead>
+                    <tbody>
+                        <row>
+                            <entry><codeph>@color-profile</codeph></entry>
+                            <entry>Declares an ICC color profile. Use its name in <codeph>color()</codeph>, or give <codeph>device-cmyk()</codeph> a profile. The last rule of a name wins.</entry>
+                            <entry>A name that starts with <codeph>--</codeph>, or <codeph>device-cmyk</codeph>, and a block of the descriptors below</entry>
+                            <entry/>
+                            <entry><xref href="https://www.w3.org/TR/css-color-5/#at-profile" scope="external" format="html">CSS Color 5 §5.3</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>src</codeph> descriptor</entry>
+                            <entry>Points to the profile. It must be an input, display, output or color space profile.</entry>
+                            <entry><codeph>url()</codeph></entry>
+                            <entry>Required</entry>
+                            <entry><xref href="https://www.w3.org/TR/css-color-5/#descdef-color-profile-src" scope="external" format="html">CSS Color 5 §5.3</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>components</codeph> descriptor</entry>
+                            <entry>Names the components of the profile, for colors that start with <codeph>from</codeph>.</entry>
+                            <entry>Names separated by commas, other than <codeph>none</codeph></entry>
+                            <entry/>
+                            <entry><xref href="https://www.w3.org/TR/css-color-5/#descdef-color-profile-components" scope="external" format="html">CSS Color 5 §5.3</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>rendering-intent</codeph> descriptor</entry>
+                            <entry>Chooses how the profile converts colors.</entry>
+                            <entry><codeph>relative-colorimetric</codeph>, <codeph>absolute-colorimetric</codeph>, <codeph>perceptual</codeph> or <codeph>saturation</codeph></entry>
+                            <entry><codeph>relative-colorimetric</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-color-5/#descdef-color-profile-rendering-intent" scope="external" format="html">CSS Color 5 §5.3</xref></entry>
+                        </row>
+                    </tbody>
+                </tgroup>
+            </table>
+        </section>
     </refbody>
 </reference>

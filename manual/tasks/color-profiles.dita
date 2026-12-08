@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE task PUBLIC "-//OASIS//DTD DITA Task//EN" "task.dtd">
+<task id="color-profiles">
+    <title>Use color profiles</title>
+    <shortdesc>A color profile is an ICC file that describes the colors of a device, such as a printing press. With it, you write colors as the amounts that the device uses, and the PDF keeps those amounts.</shortdesc>
+    <taskbody>
+        <context>
+            <p>Your printer or your design team gives you the profile. It is usually a file with the extension <filepath>.icc</filepath> or <filepath>.icm</filepath>.</p>
+        </context>
+        <steps>
+            <step id="declare-profile">
+                <cmd>Name the profile</cmd>
+                <info>
+                    <p>Write an <codeph>@color-profile</codeph> rule. Give it a name that starts with <codeph>--</codeph>, and point its <codeph>src</codeph> descriptor to the file. A relative <codeph>url()</codeph> is found from the location of the stylesheet.</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">@color-profile --press {
+    src: url("press.icc");
+}
+</pre>
+                </stepxmp>
+            </step>
+            <step id="use-profile">
+                <cmd>Write colors in the profile</cmd>
+                <info>
+                    <p>In <codeph>color()</codeph>, write the name of the profile and one value for each of its components, as numbers from 0 to 1 or as percentages. A CMYK profile takes cyan, magenta, yellow and black. Components that you leave out are zero, and extra values are ignored. The PDF holds the profile and the values that you wrote.</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">title {
+    color: color(--press 0% 70% 20% 0%);
+}
+</pre>
+                </stepxmp>
+                <info>
+                    <p>If the file cannot be read, or it is not a profile that CSSMedia can use, you get a warning and the colors of that profile are black. A color with a name that no rule declares is black too.</p>
+                </info>
+            </step>
+            <step id="mix-in-profile">
+                <cmd>Mix colors and build gradients in the profile</cmd>
+                <info>
+                    <p>Write the name of the profile after <codeph>in</codeph> in <codeph>color-mix()</codeph> or in a gradient. The values of the profile are mixed.</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">note {
+    background-image: linear-gradient(to right in --press,
+        color(--press 1 0 0 0), color(--press 0 0 1 0));
+}
+</pre>
+                </stepxmp>
+            </step>
+            <step id="name-components">
+                <cmd>Name the components to change a color</cmd>
+                <info>
+                    <p>The <codeph>components</codeph> descriptor gives a name to each component of the profile, in the order of the profile. You can then start from another color and use those names. Without the descriptor, a color that starts with <codeph>from</codeph> is not valid in that profile. The name <codeph>none</codeph> makes the descriptor invalid.</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">@color-profile --press {
+    src: url("press.icc");
+    components: c, m, y, k;
+}
+
+subtitle {
+    color: color(from color(--press 0 1 1 0) --press c m y 0.2);
+}
+</pre>
+                </stepxmp>
+            </step>
+            <step id="rendering-intent">
+                <cmd>Choose the rendering intent</cmd>
+                <info>
+                    <p>A profile can hold more than one way to convert colors that the device cannot reproduce. The <codeph>rendering-intent</codeph> descriptor chooses one: <codeph>relative-colorimetric</codeph>, which is the initial value, <codeph>absolute-colorimetric</codeph>, <codeph>perceptual</codeph> or <codeph>saturation</codeph>. The PDF records your choice for the colors that you write in the profile.</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">@color-profile --photo {
+    src: url("press.icc");
+    rendering-intent: perceptual;
+}
+</pre>
+                </stepxmp>
+            </step>
+            <step id="device-cmyk-profile">
+                <cmd>Give a profile to device-cmyk()</cmd>
+                <info>
+                    <p>The <codeph>device-cmyk()</codeph> function writes CMYK ink values in the PDF without a profile. To say which press those values are for, write the rule with the name <codeph>device-cmyk</codeph>. Its file must be a CMYK profile.</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">@color-profile device-cmyk {
+    src: url("press.icc");
+}
+
+warning {
+    color: device-cmyk(0 81% 81% 30%);
+}
+</pre>
+                </stepxmp>
+            </step>
+        </steps>
+    </taskbody>
+    <related-links>
+        <link href="../references/box-chapter-reference.dita"/>
+    </related-links>
+</task>

@@ -7,9 +7,10 @@ An item is documented when a table row in a DITA topic of the manual ([CSSMedia.
 - `[x]` This item is documented. Its grammar acceptance, computed-value path, downstream consumers, and PDF applicability have each been checked for this item alone, and the code does what the topic says.
 - `[~]` This item is documented, but at least one of those checks has not been done for this item alone, or it found that the code does not do what the topic says.
 - `[ ]` This item is not documented.
-- `[-]` This item does not apply to PDF output (it needs time or interaction), so it is not documented and does not count in the percentages.
 
-The inventory has 113 selectors, 785 properties, 41 at-rules, and 104 descriptors.
+Features that do not apply to PDF output (those that need time, interaction, scrolling or speech) are not listed.
+
+The inventory has 113 selectors, 649 properties, 37 at-rules, and 94 descriptors.
 
 The inventory follows the code. When a selector, property, at-rule, or descriptor is added to or removed from the code, its line is added to or removed from this file.
 
@@ -23,7 +24,7 @@ The inventory follows the code. When a selector, property, at-rule, or descripto
 - [x] @bottom-right
 - [x] @bottom-right-corner
 - [x] @charset
-- [ ] @color-profile
+- [x] @color-profile
 - [x] @container
 - [x] @counter-style
 - [x] @custom-media
@@ -34,7 +35,6 @@ The inventory follows the code. When a selector, property, at-rule, or descripto
 - [x] @footnote
 - [x] @function
 - [x] @import
-- [-] @keyframes
 - [x] @layer
 - [x] @left-bottom
 - [x] @left-middle
@@ -47,7 +47,6 @@ The inventory follows the code. When a selector, property, at-rule, or descripto
 - [x] @right-middle
 - [x] @right-top
 - [x] @scope
-- [-] @starting-style
 - [x] @supports
 - [x] @supports-condition
 - [x] @top-center
@@ -55,17 +54,15 @@ The inventory follows the code. When a selector, property, at-rule, or descripto
 - [x] @top-left-corner
 - [x] @top-right
 - [x] @top-right-corner
-- [-] @view-transition
-- [-] @viewport
 - [x] @when
 
 ## Descriptors
 
 ### @color-profile
 
-- [ ] @color-profile / components
-- [ ] @color-profile / rendering-intent
-- [ ] @color-profile / src
+- [x] @color-profile / components
+- [x] @color-profile / rendering-intent
+- [x] @color-profile / src
 
 ### @container
 
@@ -75,10 +72,6 @@ The inventory follows the code. When a selector, property, at-rule, or descripto
 - [x] @container / height
 - [x] @container / inline-size
 - [x] @container / orientation
-- [-] @container / scrollable
-- [-] @container / scrolled
-- [-] @container / snapped
-- [-] @container / stuck
 - [x] @container / width
 
 ### @counter-style
@@ -89,7 +82,6 @@ The inventory follows the code. When a selector, property, at-rule, or descripto
 - [x] @counter-style / pad
 - [x] @counter-style / prefix
 - [x] @counter-style / range
-- [-] @counter-style / speak-as
 - [x] @counter-style / suffix
 - [x] @counter-style / symbols
 - [x] @counter-style / system
@@ -148,7 +140,6 @@ The inventory follows the code. When a selector, property, at-rule, or descripto
 - [x] @media / device-height
 - [x] @media / device-width
 - [x] @media / display-mode
-- [-] @media / display-state
 - [x] @media / dynamic-range
 - [x] @media / environment-blending
 - [x] @media / forced-colors
@@ -168,7 +159,6 @@ The inventory follows the code. When a selector, property, at-rule, or descripto
 - [x] @media / prefers-reduced-data
 - [x] @media / prefers-reduced-motion
 - [x] @media / prefers-reduced-transparency
-- [-] @media / resizable
 - [x] @media / resolution
 - [x] @media / scan
 - [x] @media / scripting
@@ -191,15 +181,6 @@ The inventory follows the code. When a selector, property, at-rule, or descripto
 - [x] @property / inherits
 - [x] @property / initial-value
 - [x] @property / syntax
-
-### @view-transition
-
-- [-] @view-transition / navigation
-- [-] @view-transition / types
-
-### @viewport
-
-- [-] @viewport / viewport-fit
 
 ## Selectors
 
@@ -354,55 +335,6 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 - [x] position-try-fallbacks
 - [x] position-try-order
 - [x] position-visibility
-
-### CSS Animations 1 (css-animations-1)
-
-- [-] animation
-- [-] animation-delay
-- [-] animation-direction
-- [-] animation-fill-mode
-- [-] animation-iteration-count
-- [-] animation-name
-- [-] animation-play-state
-- [-] animation-timing-function
-
-### CSS Animations 2 (css-animations-2)
-
-- [-] animation-composition
-- [-] animation-duration
-- [-] animation-timeline
-
-### CSS Animation Triggers 1 (animation-triggers-1)
-
-- [-] animation-trigger
-- [-] event-trigger
-- [-] event-trigger-name
-- [-] event-trigger-source
-- [-] timeline-trigger
-- [-] timeline-trigger-activation-range
-- [-] timeline-trigger-activation-range-end
-- [-] timeline-trigger-activation-range-start
-- [-] timeline-trigger-active-range
-- [-] timeline-trigger-active-range-end
-- [-] timeline-trigger-active-range-start
-- [-] timeline-trigger-name
-- [-] timeline-trigger-range
-- [-] timeline-trigger-source
-- [-] trigger-scope
-
-### Scroll-driven Animations 1 (scroll-animations-1)
-
-- [-] animation-range
-- [-] animation-range-end
-- [-] animation-range-start
-- [-] scroll-timeline
-- [-] scroll-timeline-axis
-- [-] scroll-timeline-name
-- [-] timeline-scope
-- [-] view-timeline
-- [-] view-timeline-axis
-- [-] view-timeline-inset
-- [-] view-timeline-name
 
 ### CSS Backgrounds 4 (css-backgrounds-4)
 
@@ -649,21 +581,9 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 
 ### CSS 2 (CSS2)
 
-- [-] azimuth
-- [-] elevation
 - [ ] page-break-after
 - [ ] page-break-before
 - [ ] page-break-inside
-- [-] pitch
-- [-] pitch-range
-- [-] play-during
-- [-] richness
-- [-] speak-header
-- [-] speak-numeral
-- [-] speak-punctuation
-- [-] speech-rate
-- [-] stress
-- [-] volume
 - [x] z-index
 
 ### CSS Display 4 (css-display-4)
@@ -895,10 +815,6 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 ### CSS Image Animation 1 (css-image-animation-1)
 
 - [x] image-animation
-
-### CSS Values 5 (css-values-5)
-
-- [-] interpolate-size
 
 ### CSS Masking 1 (css-masking-1)
 
@@ -1172,8 +1088,6 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 - [ ] overflow-inline
 - [ ] overflow-x
 - [ ] overflow-y
-- [-] scroll-behavior
-- [-] scrollbar-gutter
 
 ### CSS Overflow 4 (css-overflow-4)
 
@@ -1194,59 +1108,6 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 - [ ] overflow-clip-margin-right
 - [ ] overflow-clip-margin-top
 
-### CSS Overflow 5 (css-overflow-5)
-
-- [-] scroll-marker-group
-
-### CSS Scroll Anchoring 1 (css-scroll-anchoring-1)
-
-- [-] overflow-anchor
-
-### CSS Overscroll Behavior 1 (css-overscroll-1)
-
-- [-] overscroll-behavior
-- [-] overscroll-behavior-block
-- [-] overscroll-behavior-inline
-- [-] overscroll-behavior-x
-- [-] overscroll-behavior-y
-
-### CSS Scroll Snap 1 (css-scroll-snap-1)
-
-- [-] scroll-margin
-- [-] scroll-margin-block
-- [-] scroll-margin-block-end
-- [-] scroll-margin-block-start
-- [-] scroll-margin-bottom
-- [-] scroll-margin-inline
-- [-] scroll-margin-inline-end
-- [-] scroll-margin-inline-start
-- [-] scroll-margin-left
-- [-] scroll-margin-right
-- [-] scroll-margin-top
-- [-] scroll-padding
-- [-] scroll-padding-block
-- [-] scroll-padding-block-end
-- [-] scroll-padding-block-start
-- [-] scroll-padding-bottom
-- [-] scroll-padding-inline
-- [-] scroll-padding-inline-end
-- [-] scroll-padding-inline-start
-- [-] scroll-padding-left
-- [-] scroll-padding-right
-- [-] scroll-padding-top
-- [-] scroll-snap-align
-- [-] scroll-snap-stop
-- [-] scroll-snap-type
-
-### CSS Scroll Snap 2 (css-scroll-snap-2)
-
-- [-] scroll-start-target
-
-### CSS Scrollbars 1 (css-scrollbars-1)
-
-- [-] scrollbar-color
-- [-] scrollbar-width
-
 ### CSS Transforms 1 (css-transforms-1)
 
 - [x] transform
@@ -1263,27 +1124,6 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 - [x] transform-style
 - [x] translate
 
-### CSS Transitions 1 (css-transitions-1)
-
-- [-] transition
-- [-] transition-delay
-- [-] transition-duration
-- [-] transition-property
-- [-] transition-timing-function
-
-### CSS Transitions 2 (css-transitions-2)
-
-- [-] transition-behavior
-
-### CSS View Transitions 1 (css-view-transitions-1)
-
-- [-] view-transition-name
-
-### CSS View Transitions 2 (css-view-transitions-2)
-
-- [-] view-transition-class
-- [-] view-transition-group
-
 ### CSS Viewport 1 (css-viewport-1)
 
 - [x] zoom
@@ -1294,61 +1134,11 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 
 ### CSS Basic User Interface 4 (css-ui-4)
 
-- [-] accent-color
-- [-] appearance
-- [-] caret
-- [-] caret-animation
-- [-] caret-color
-- [-] caret-shape
-- [-] cursor
-- [-] interactivity
-- [-] interest-delay
-- [-] interest-delay-end
-- [-] interest-delay-start
-- [-] nav-down
-- [-] nav-left
-- [-] nav-right
-- [-] nav-up
 - [x] outline
 - [x] outline-color
 - [x] outline-offset
 - [x] outline-style
 - [x] outline-width
-- [-] pointer-events
-- [-] resize
-- [-] user-select
-
-### CSS Forms 1 (css-forms-1)
-
-- [-] slider-orientation
-
-### CSS Spatial Navigation 1 (css-nav-1)
-
-- [-] spatial-navigation-action
-- [-] spatial-navigation-contain
-- [-] spatial-navigation-function
-
-### CSS Speech 1 (css-speech-1)
-
-- [-] cue
-- [-] cue-after
-- [-] cue-before
-- [-] pause
-- [-] pause-after
-- [-] pause-before
-- [-] rest
-- [-] rest-after
-- [-] rest-before
-- [-] speak
-- [-] speak-as
-- [-] voice-balance
-- [-] voice-duration
-- [-] voice-family
-- [-] voice-pitch
-- [-] voice-range
-- [-] voice-rate
-- [-] voice-stress
-- [-] voice-volume
 
 ### CSSMedia extensions
 

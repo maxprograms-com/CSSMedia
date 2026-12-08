@@ -37,6 +37,9 @@ const LAB_SPACES: ReadonlySet<string> = new Set<string>(["lab", "lch"]);
 const LAB_RANGE: number = 128;
 const LAB_OUTPUTS: number = 3;
 const SHADE: number = 0.5;
+const PDF_INTENTS: ReadonlyMap<string, string> = new Map<string, string>([
+    ["relative-colorimetric", "RelativeColorimetric"], ["absolute-colorimetric", "AbsoluteColorimetric"], ["perceptual", "Perceptual"], ["saturation", "Saturation"]
+]);
 
 export class ColorOutput {
 
@@ -151,10 +154,10 @@ export class ColorOutput {
         }
         const name: string = pdf.useColorSpace(color[0]);
         if (stroking) {
-            pdf.content.strokeSpace(name);
+            pdf.content.strokeSpace(name, color[0].intent);
             pdf.content.strokeColor(color[1]);
         } else {
-            pdf.content.fillSpace(name);
+            pdf.content.fillSpace(name, color[0].intent);
             pdf.content.fillColor(color[1]);
         }
         if (alpha < 1 && translucent) {
@@ -224,7 +227,9 @@ export class ColorOutput {
     private profileSpace(profile: ColorProfile): ColorSpaceResource {
         let space: ColorSpaceResource | undefined = this.profileSpaces.get(profile.name);
         if (space === undefined) {
-            space = ColorProfiles.namesInks(profile.space) ? this.deviceN(profile) : this.document.colors.icc(profile.data, profile.channels);
+            const resource: ColorSpaceResource = ColorProfiles.namesInks(profile.space) ? this.deviceN(profile) : this.document.colors.icc(profile.data, profile.channels);
+            // Profiles of the same file share one PDF colour space, and each keeps the intent of its own rule.
+            space = { ...resource, intent: PDF_INTENTS.get(profile.intent) as string };
             this.profileSpaces.set(profile.name, space);
         }
         return space;

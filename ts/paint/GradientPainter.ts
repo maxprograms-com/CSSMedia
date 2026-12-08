@@ -370,7 +370,7 @@ export class GradientPainter {
                 pdf.content.transform(matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5]);
             }
             clip?.();
-            pdf.content.shade(pdf.useShading(shading(space, color)));
+            pdf.content.shade(pdf.useShading(shading(space, color)), space.intent);
             pdf.content.restore();
         }
     }

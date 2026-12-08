@@ -26,6 +26,7 @@ export interface ColorSpaceResource {
     key: string;
     value: string;
     components: number;
+    intent?: string;
 }
 
 const DEVICE_SPACES: ReadonlyArray<string> = ["", "DeviceGray", "", "DeviceRGB", "DeviceCMYK"];
