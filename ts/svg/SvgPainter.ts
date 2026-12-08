@@ -295,6 +295,13 @@ export class SvgPainter {
         if (this.keyword(style.values["display"]) === "none" || this.keyword(style.values["visibility"]) === "force-hidden") {
             return;
         }
+        if (name !== "use" && this.boxless(style)) {
+            this.children(node, style, name === "switch");
+            if (name === "a") {
+                this.anchor(node, style);
+            }
+            return;
+        }
         switch (name) {
             case "g":
             case "switch":
@@ -328,6 +335,16 @@ export class SvgPainter {
                     this.effects(node, style, SvgGeometry.IDENTITY, () => this.shape(node, style));
                 }
         }
+    }
+
+    private boxless(style: ComputedStyle): boolean {
+        // CSS Display 3 Appendix B: the attributes and properties that lay out or format a stripped element are ignored.
+        return this.keyword(style.values["display"]) === "contents";
+    }
+
+    private offset(style: ComputedStyle): Matrix {
+        return this.boxless(style) ? SvgGeometry.IDENTITY
+            : this.geometry.translation(this.styles.pixels(style.values["x"], this.width), this.styles.pixels(style.values["y"], this.height));
     }
 
     private children(node: SvgNode, style: ComputedStyle, first: boolean): void {
@@ -817,7 +834,7 @@ export class SvgPainter {
     private spatial(node: SvgNode, style: ComputedStyle): Matrix4 {
         // CSS Transforms 2 §11: on clipPath, the gradients and pattern a transform with three-dimensional functions is ignored.
         const values: Readonly<Record<string, CssValue>> = style.values;
-        if (["transform", "translate", "rotate", "scale"].every((property: string) => values[property] === undefined || this.keyword(values[property]) === "none")) {
+        if (this.boxless(style) || ["transform", "translate", "rotate", "scale"].every((property: string) => values[property] === undefined || this.keyword(values[property]) === "none")) {
             return SvgGeometry.IDENTITY4;
         }
         const matrix: Matrix4 = this.geometry.spatial(values, this.reference(node, style));
@@ -844,7 +861,7 @@ export class SvgPainter {
         }
         const style: ComputedStyle = this.styles.style(parent);
         const distance: CssValue | undefined = style.values["perspective"];
-        if (distance === undefined || this.keyword(distance) === "none") {
+        if (distance === undefined || this.keyword(distance) === "none" || this.boxless(style)) {
             return SvgGeometry.IDENTITY4;
         }
         return this.geometry.perspectiveOf(this.styles.pixels(distance, 0), style.values, this.reference(parent, style));
@@ -865,9 +882,9 @@ export class SvgPainter {
         const [element, styles]: readonly [XMLElement, SvgStyles] = target;
         const instance: SvgNode = { element };
         const name: string = styles.localName(element);
-        const translation: Matrix = this.geometry.translation(this.styles.pixels(style.values["x"], this.width), this.styles.pixels(style.values["y"], this.height));
+        const translation: Matrix = this.offset(style);
         const size: readonly [number, number] = [this.styles.pixels(style.values["width"], this.width), this.styles.pixels(style.values["height"], this.height)];
-        this.guarded(element, () => this.effects(node, style, translation, () => this.inDocument(styles, this.width, this.height, this.context, this.contextBox, () => {
+        const instanced: () => void = () => this.inDocument(styles, this.width, this.height, this.context, this.contextBox, () => {
             if (name !== "symbol" && name !== "svg") {
                 this.render(instance, style);
                 return;
@@ -875,7 +892,8 @@ export class SvgPainter {
             const instanceStyle: ComputedStyle = styles.style(instance, style);
             const [box, reference]: readonly [Box, readonly [number | undefined, number | undefined] | undefined] = this.usedViewport(instance, instanceStyle, style, size);
             this.effects(instance, instanceStyle, SvgGeometry.IDENTITY, () => this.viewport(instance, instanceStyle, box, reference));
-        })));
+        });
+        this.guarded(element, this.boxless(style) ? instanced : () => this.effects(node, style, translation, instanced));
     }
 
     private usedViewport(instance: SvgNode, style: ComputedStyle, useStyle: ComputedStyle, size: readonly [number, number]): readonly [Box, readonly [number | undefined, number | undefined] | undefined] {
@@ -2026,8 +2044,7 @@ export class SvgPainter {
                 if (target === undefined || !target[1].isSvg(target[0])) {
                     continue;
                 }
-                matrix = this.geometry.multiply4(matrix, this.geometry.lift(this.geometry.translation(this.styles.pixels(childStyle.values["x"], this.width),
-                    this.styles.pixels(childStyle.values["y"], this.height))));
+                matrix = this.geometry.multiply4(matrix, this.geometry.lift(this.offset(childStyle)));
                 shapeStyles = target[1];
                 shape = { element: target[0] };
                 shapeStyle = shapeStyles.style(shape, childStyle);
@@ -2036,7 +2053,7 @@ export class SvgPainter {
             if ((!SHAPES.has(name) && name !== "text") || this.hidden(shapeStyle)) {
                 continue;
             }
-            const use: Array<Array<readonly [SvgPath, boolean]>> | null | undefined = shape === node ? undefined : this.regionFrom(childStyle.values["clip-path"],
+            const use: Array<Array<readonly [SvgPath, boolean]>> | null | undefined = shape === node || this.boxless(childStyle) ? undefined : this.regionFrom(childStyle.values["clip-path"],
                 (kind: string): Box | undefined => this.ownBox(node, childStyle, kind), this.keyword(childStyle.values["direction"]) === "rtl");
             if (use === null) {
                 continue;
@@ -2203,7 +2220,7 @@ export class SvgPainter {
                 if (target === undefined || !target[1].isSvg(target[0])) {
                     continue;
                 }
-                after = this.geometry.translation(this.styles.pixels(childStyle.values["x"], this.width), this.styles.pixels(childStyle.values["y"], this.height));
+                after = this.offset(childStyle);
                 styles = target[1];
                 shape = { element: target[0] };
                 shapeStyle = styles.style(shape, childStyle);
@@ -2230,7 +2247,7 @@ export class SvgPainter {
             this.pdf.content.save();
             this.within(outer, () => {
                 // §6.1: the child is clipped by its own clip-path; a use child is the element of SVG 2 §5.5, and the element it renders keeps its own.
-                const own: ImageResource | null | undefined = clipped === child ? undefined : this.clipMask(childStyle.values["clip-path"], child, childStyle);
+                const own: ImageResource | null | undefined = clipped === child || this.boxless(childStyle) ? undefined : this.clipMask(childStyle.values["clip-path"], child, childStyle);
                 if (own === null) {
                     return;
                 }
@@ -2467,7 +2484,7 @@ export class SvgPainter {
             const half: number = stroke ? this.strokeWidth(style) / 2 : 0;
             return box === undefined ? undefined : [box[0] - half, box[1] - half, box[2] + 2 * half, box[3] + 2 * half];
         }
-        if (name === "svg") {
+        if (name === "svg" && !this.boxless(style)) {
             return this.viewportBox(node, style, this.rectangle(style), undefined, kind);
         }
         if (name === "use") {
@@ -2490,7 +2507,7 @@ export class SvgPainter {
                 const content: Box | undefined = this.viewportBox(instance, instanceStyle, box, reference, kind);
                 inner = content === undefined ? undefined : this.geometry.projectBox(this.spatial(instance, instanceStyle), content);
             }));
-            const translation: Matrix = this.geometry.translation(styles.pixels(style.values["x"], this.width), styles.pixels(style.values["y"], this.height));
+            const translation: Matrix = this.offset(style);
             return inner === undefined ? undefined : this.geometry.transformBox(translation, inner);
         }
         return this.childrenBox(node, style, kind);
@@ -2500,7 +2517,7 @@ export class SvgPainter {
         // SVG 2 §5.5.2: the translation by x and y ends the transform of a use element, so its own user space, where its clipping paths, masks
         // and transform-origin are taken, lies inside it, and its box there is the one its parent sees less that translation.
         const box: Box | undefined = this.bbox(node, style, kind);
-        if (box === undefined || this.styles.localName(node.element) !== "use") {
+        if (box === undefined || this.styles.localName(node.element) !== "use" || this.boxless(style)) {
             return box;
         }
         return [box[0] - this.styles.pixels(style.values["x"], this.width), box[1] - this.styles.pixels(style.values["y"], this.height), box[2], box[3]];

@@ -112,6 +112,170 @@
                 </tgroup>
             </table>
         </section>
+        <section id="text-spacing-and-wrapping">
+            <title>Spacing, alignment and wrapping</title>
+            <table id="text-spacing-and-wrapping__table">
+                <tgroup cols="5">
+                    <thead conkeyref="ref-headers/head-properties"><row><entry/><entry/><entry/><entry/><entry/></row></thead>
+                    <tbody>
+                        <row>
+                            <entry><codeph>letter-spacing</codeph></entry>
+                            <entry>Adds space after each letter.</entry>
+                            <entry><codeph>normal</codeph>, a length or a percentage of the font size</entry>
+                            <entry><codeph>normal</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-letter-spacing" scope="external" format="html">CSS Text 4 §8.2</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>word-spacing</codeph></entry>
+                            <entry>Adds space to the spaces between words.</entry>
+                            <entry><codeph>normal</codeph>, a length or a percentage of the font size</entry>
+                            <entry><codeph>normal</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-word-spacing" scope="external" format="html">CSS Text 4 §8.1</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>text-indent</codeph></entry>
+                            <entry>Indents the first line of a block. <codeph>hanging</codeph> indents all the other lines instead. <codeph>each-line</codeph> also indents the line after each forced break.</entry>
+                            <entry>A length or percentage, with <codeph>hanging</codeph> and <codeph>each-line</codeph></entry>
+                            <entry><codeph>0</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-text-indent" scope="external" format="html">CSS Text 4 §9.1</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>text-align-all</codeph></entry>
+                            <entry>Aligns every line of a block except the last one.</entry>
+                            <entry><codeph>start</codeph>, <codeph>end</codeph>, <codeph>left</codeph>, <codeph>right</codeph>, <codeph>center</codeph>, <codeph>justify</codeph> or <codeph>match-parent</codeph></entry>
+                            <entry><codeph>start</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-text-align-all" scope="external" format="html">CSS Text 4 §7.3</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>text-align-last</codeph></entry>
+                            <entry>Aligns the last line of a block and the lines before a forced break.</entry>
+                            <entry><codeph>auto</codeph>, <codeph>start</codeph>, <codeph>end</codeph>, <codeph>left</codeph>, <codeph>right</codeph>, <codeph>center</codeph>, <codeph>justify</codeph> or <codeph>match-parent</codeph></entry>
+                            <entry><codeph>auto</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-text-align-last" scope="external" format="html">CSS Text 4 §7.4</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>text-justify</codeph></entry>
+                            <entry>Chooses where justified lines take their extra space.</entry>
+                            <entry><codeph>auto</codeph>, <codeph>none</codeph>, <codeph>inter-word</codeph> or <codeph>inter-character</codeph></entry>
+                            <entry><codeph>auto</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-text-justify" scope="external" format="html">CSS Text 4 §7.5</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>text-group-align</codeph></entry>
+                            <entry>Moves all the lines of a block together, so that they stay aligned with each other.</entry>
+                            <entry><codeph>none</codeph>, <codeph>start</codeph>, <codeph>end</codeph>, <codeph>left</codeph>, <codeph>right</codeph> or <codeph>center</codeph></entry>
+                            <entry><codeph>none</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-text-group-align" scope="external" format="html">CSS Text 4 §7.6</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>tab-size</codeph></entry>
+                            <entry>Sets the distance between tab stops when tabs are preserved.</entry>
+                            <entry>A number of spaces or a length</entry>
+                            <entry><codeph>8</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-tab-size" scope="external" format="html">CSS Text 4 §4.4</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>hanging-punctuation</codeph></entry>
+                            <entry>Lets punctuation hang outside the line.</entry>
+                            <entry><codeph>none</codeph>, or <codeph>first</codeph>, <codeph>last</codeph> and one of <codeph>force-end</codeph> or <codeph>allow-end</codeph></entry>
+                            <entry><codeph>none</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-hanging-punctuation" scope="external" format="html">CSS Text 4 §9.2.1</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>line-padding</codeph></entry>
+                            <entry>Adds space inside an inline box at the start and the end of each line.</entry>
+                            <entry>A length</entry>
+                            <entry><codeph>0</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-line-padding" scope="external" format="html">CSS Text 4 §8.3</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>text-autospace</codeph></entry>
+                            <entry>Controls the space added between East Asian text and letters or digits of other scripts.</entry>
+                            <entry><codeph>normal</codeph>, <codeph>no-autospace</codeph>, <codeph>auto</codeph>, <codeph>ideograph-alpha</codeph>, <codeph>ideograph-numeric</codeph>, <codeph>punctuation</codeph> and <codeph>insert</codeph></entry>
+                            <entry><codeph>normal</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-text-autospace" scope="external" format="html">CSS Text 4 §8.4</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>text-spacing</codeph></entry>
+                            <entry>Sets <codeph>text-spacing-trim</codeph> and <codeph>text-autospace</codeph> together.</entry>
+                            <entry><codeph>none</codeph>, <codeph>auto</codeph>, or the values of both properties</entry>
+                            <entry>See each property</entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-text-spacing" scope="external" format="html">CSS Text 4 §8.6</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>white-space-collapse</codeph></entry>
+                            <entry>Chooses what happens to the spaces and line breaks of your document.</entry>
+                            <entry><codeph>collapse</codeph>, <codeph>discard</codeph>, <codeph>preserve</codeph>, <codeph>preserve-breaks</codeph>, <codeph>preserve-spaces</codeph> or <codeph>break-spaces</codeph></entry>
+                            <entry><codeph>collapse</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-white-space-collapse" scope="external" format="html">CSS Text 4 §3</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>white-space-trim</codeph></entry>
+                            <entry>Removes white space around or inside an element.</entry>
+                            <entry><codeph>none</codeph>, or <codeph>discard-before</codeph>, <codeph>discard-after</codeph> and <codeph>discard-inner</codeph></entry>
+                            <entry><codeph>none</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-white-space-trim" scope="external" format="html">CSS Text 4 §3</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>word-space-transform</codeph></entry>
+                            <entry>Shows a space where the text has a zero width space.</entry>
+                            <entry><codeph>none</codeph>, <codeph>space</codeph> or <codeph>ideographic-space</codeph></entry>
+                            <entry><codeph>none</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-word-space-transform" scope="external" format="html">CSS Text 4 §2.2</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>word-break</codeph></entry>
+                            <entry>Chooses where a line can break inside words. CSSMedia does not detect phrases, so <codeph>auto-phrase</codeph> breaks as <codeph>normal</codeph> does.</entry>
+                            <entry><codeph>normal</codeph>, <codeph>break-all</codeph>, <codeph>keep-all</codeph>, <codeph>manual</codeph>, <codeph>auto-phrase</codeph> or <codeph>break-word</codeph></entry>
+                            <entry><codeph>normal</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-word-break" scope="external" format="html">CSS Text 4 §6.1</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>text-wrap</codeph></entry>
+                            <entry>Sets <codeph>text-wrap-mode</codeph> and <codeph>text-wrap-style</codeph> together.</entry>
+                            <entry>The values of both properties</entry>
+                            <entry><codeph>wrap</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-text-wrap" scope="external" format="html">CSS Text 4 §5</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>text-wrap-mode</codeph></entry>
+                            <entry>Allows or forbids line wrapping.</entry>
+                            <entry><codeph>wrap</codeph> or <codeph>nowrap</codeph></entry>
+                            <entry><codeph>wrap</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-text-wrap-mode" scope="external" format="html">CSS Text 4 §5.1</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>text-wrap-style</codeph></entry>
+                            <entry>Chooses how lines are broken. <codeph>balance</codeph> makes the lines of a block similar in length.</entry>
+                            <entry><codeph>auto</codeph>, <codeph>balance</codeph>, <codeph>stable</codeph>, <codeph>pretty</codeph> or <codeph>avoid-short-last-line</codeph></entry>
+                            <entry><codeph>auto</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-text-wrap-style" scope="external" format="html">CSS Text 4 §5.4</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>wrap-before</codeph></entry>
+                            <entry>Forces or avoids a line break before an inline box.</entry>
+                            <entry><codeph>auto</codeph>, <codeph>avoid</codeph>, <codeph>avoid-line</codeph> or <codeph>line</codeph></entry>
+                            <entry><codeph>auto</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-wrap-before" scope="external" format="html">CSS Text 4 §5.3</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>wrap-after</codeph></entry>
+                            <entry>Forces or avoids a line break after an inline box.</entry>
+                            <entry><codeph>auto</codeph>, <codeph>avoid</codeph>, <codeph>avoid-line</codeph> or <codeph>line</codeph></entry>
+                            <entry><codeph>auto</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-wrap-after" scope="external" format="html">CSS Text 4 §5.3</xref></entry>
+                        </row>
+                        <row>
+                            <entry><codeph>wrap-inside</codeph></entry>
+                            <entry>Avoids a line break inside an inline box.</entry>
+                            <entry><codeph>auto</codeph> or <codeph>avoid</codeph></entry>
+                            <entry><codeph>auto</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-wrap-inside" scope="external" format="html">CSS Text 4 §5.2</xref></entry>
+                        </row>
+                    </tbody>
+                </tgroup>
+            </table>
+        </section>
         <section id="text-layout">
             <title>Text color, alignment and lines</title>
             <table id="text-layout__table">

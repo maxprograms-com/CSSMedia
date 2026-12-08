@@ -124,6 +124,7 @@ export class PageDriver {
     private readonly heldStrings: Map<TextSequence, Array<string>>;
     private readonly laidWhileHeld: WeakSet<PageLayout> = new WeakSet<PageLayout>();
     private restring: boolean = false;
+    private readonly allPages: Array<PageLayout> = [];
     private readonly ends: ReadonlyMap<number, Candidate>;
     readonly labelStrings: Map<SourceElement | ElementBox, NamedValues<string>> = new Map<SourceElement | ElementBox, NamedValues<string>>();
     readonly breaks: Array<Candidate | undefined> = [];
@@ -163,6 +164,8 @@ export class PageDriver {
         };
         const references: CrossReferences = this.setup.references;
         references.startLayout();
+        this.setup.elements.start();
+        this.allPages.length = 0;
         this.setup.layout.startFixed();
         this.groupPages.clear();
         let token: BreakToken | undefined;
@@ -223,7 +226,8 @@ export class PageDriver {
         }
         this.unfinished.length = 0;
         this.built.length = 0;
-        const settled: boolean = this.setup.floats.settle(position - 1) && !this.restring;
+        const resized: boolean = this.setup.elements.laidOut(this.painter, this.allPages);
+        const settled: boolean = this.setup.floats.settle(position - 1) && !this.restring && !resized;
         if (painting && state.painting && settled) {
             // The composite of a sliced box needs its fragments on all pages, so the pages are painted once the layout is complete.
             this.wholeBoxes(this.held.map((entry: readonly [PageLayout, Omit<LaterMargins, "page" | "annotations" | "earlier"> | undefined]) => entry[0]));
@@ -303,6 +307,7 @@ export class PageDriver {
                 page.margins = this.margins.boxes(page.canvas, counters, state.strings, state.running);
             }
         }
+        this.allPages.push(page);
         if (state.painting) {
             this.held.push([page, later]);
         }

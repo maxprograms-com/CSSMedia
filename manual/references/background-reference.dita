@@ -31,11 +31,10 @@
                             <entry><codeph>transparent</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-backgrounds-4/#propdef-background-color" scope="external" format="html">CSS Backgrounds 4 §2.1</xref></entry>
                         </row>
-                        <!-- TODO: background-image is not complete: element(); the fragment of image(); box-decoration-break: slice; background-clip: text and border-area inside a MathML formula -->
                         <row>
                             <entry><codeph>background-image</codeph></entry>
                             <entry>Sets the images of the layers. The first image is the top layer.</entry>
-                            <entry>A comma-separated list of <codeph>none</codeph> or images: <codeph>url()</codeph>, gradients, <codeph>image()</codeph>, <codeph>image-set()</codeph> and <codeph>cross-fade()</codeph></entry>
+                            <entry>A comma-separated list of <codeph>none</codeph> or images: <codeph>url()</codeph>, gradients, <codeph>image()</codeph>, <codeph>image-set()</codeph>, <codeph>cross-fade()</codeph> and <codeph>element()</codeph> with an ID</entry>
                             <entry><codeph>none</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-backgrounds-4/#propdef-background-image" scope="external" format="html">CSS Backgrounds 4 §2.2</xref></entry>
                         </row>

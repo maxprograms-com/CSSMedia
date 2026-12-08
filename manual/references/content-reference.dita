@@ -17,7 +17,6 @@
                         </row>
                     </thead>
                     <tbody>
-                        <!-- TODO: the images of content: image(), image-set() and cross-fade() as the content of an element have no natural size, and a gradient, image(), image-set() or cross-fade() among other items of a content list is not drawn -->
                         <row id="row-content" valign="middle">
                             <entry>
                                 <codeph>content</codeph>
@@ -295,7 +294,7 @@
             <ul>
                 <li>A <codeph>&lt;content-list&gt;</codeph> is one or more generated content items, such as strings, quote keywords, counters, images, attribute values, or <codeph>content()</codeph> values. See <xref href="https://www.w3.org/TR/css-content-3/#typedef-content-content-list" scope="external" format="html">CSS Content 3</xref> and <xref keyref="ch-named-strings">Named strings</xref>.</li>
                 <li>A <codeph>&lt;content-replacement&gt;</codeph> is one image that replaces the element’s normal contents. See <xref href="https://www.w3.org/TR/css-content-3/#typedef-content-content-replacement" scope="external" format="html">CSS Content 3</xref>.</li>
-                <li>The image form of <codeph>element()</codeph> uses an element ID to produce an image; the running-element form selects a named element for use in page margin boxes. See <xref href="https://www.w3.org/TR/css-images-4/#funcdef-element" scope="external" format="html">CSS Images 4</xref> and <xref href="https://www.w3.org/TR/css-gcpm-3/#funcdef-element" scope="external" format="html">CSS GCPM 3</xref>.</li>
+                <li>The image form of <codeph>element()</codeph> uses an element ID to produce an image; the running-element form selects a named element for use in page margin boxes, where it must be the whole value of <codeph>content</codeph>. An image can be <codeph>url()</codeph>, a gradient, <codeph>image()</codeph>, <codeph>image-set()</codeph>, <codeph>cross-fade()</codeph> or <codeph>element()</codeph> with an ID. See <xref href="https://www.w3.org/TR/css-images-4/#funcdef-element" scope="external" format="html">CSS Images 4</xref> and <xref href="https://www.w3.org/TR/css-gcpm-3/#funcdef-element" scope="external" format="html">CSS GCPM 3</xref>.</li>
                 <li>A positive <codeph>&lt;integer&gt;</codeph> for <codeph>bookmark-level</codeph> is a whole number of at least 1. The top level is 1.</li>
                 <li>A <codeph>&lt;string&gt;</codeph> is text between quotes. <codeph>url()</codeph> and <codeph>src()</codeph> provide URL values.</li>
                 <li>A <codeph>&lt;custom-ident&gt;</codeph> is an author-chosen identifier, not a CSS-wide keyword or <codeph>none</codeph>.</li>

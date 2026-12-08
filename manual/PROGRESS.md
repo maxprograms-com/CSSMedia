@@ -645,40 +645,40 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 
 ### CSS Text 4 (css-text-4)
 
-- [ ] hanging-punctuation
+- [x] hanging-punctuation
 - [x] hyphenate-character
 - [x] hyphenate-limit-chars
 - [x] hyphenate-limit-last
 - [x] hyphenate-limit-lines
 - [x] hyphenate-limit-zone
 - [x] hyphens
-- [ ] letter-spacing
+- [x] letter-spacing
 - [x] line-break
-- [ ] line-padding
+- [x] line-padding
 - [x] overflow-wrap
-- [ ] tab-size
+- [x] tab-size
 - [x] text-align
-- [ ] text-align-all
-- [ ] text-align-last
-- [ ] text-autospace
-- [ ] text-group-align
-- [ ] text-indent
-- [ ] text-justify
-- [ ] text-spacing
+- [x] text-align-all
+- [x] text-align-last
+- [x] text-autospace
+- [x] text-group-align
+- [x] text-indent
+- [x] text-justify
+- [x] text-spacing
 - [x] text-spacing-trim
 - [x] text-transform
-- [ ] text-wrap
-- [ ] text-wrap-mode
-- [ ] text-wrap-style
+- [x] text-wrap
+- [x] text-wrap-mode
+- [x] text-wrap-style
 - [x] white-space
-- [ ] white-space-collapse
-- [ ] white-space-trim
-- [ ] word-break
-- [ ] word-space-transform
-- [ ] word-spacing
-- [ ] wrap-after
-- [ ] wrap-before
-- [ ] wrap-inside
+- [x] white-space-collapse
+- [x] white-space-trim
+- [x] word-break
+- [x] word-space-transform
+- [x] word-spacing
+- [x] wrap-after
+- [x] wrap-before
+- [x] wrap-inside
 
 ### CSS Text Decoration 4 (css-text-decor-4)
 
@@ -712,7 +712,7 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 - [x] glyph-orientation-vertical
 - [x] text-combine-upright
 - [x] text-orientation
-- [~] unicode-bidi
+- [x] unicode-bidi
 - [x] writing-mode
 
 ### CSS Ruby 1 (css-ruby-1)
@@ -742,7 +742,7 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 - [x] bookmark-label
 - [x] bookmark-level
 - [x] bookmark-state
-- [~] content
+- [x] content
 - [x] quotes
 - [x] string-set
 

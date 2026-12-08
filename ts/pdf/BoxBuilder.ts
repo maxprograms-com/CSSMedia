@@ -164,6 +164,8 @@ export class BoxBuilder {
     private readonly tables: TableBoxes = new TableBoxes((children: ReadonlyArray<BoxNode>, style: ComputedStyle, usedPage: string) =>
         this.blockContainerChildren(this.arranged(ANONYMOUS_CELL, children, style, usedPage), style, usedPage));
     private readonly content: GeneratedContent;
+    readonly elementMarkers: Array<readonly [ElementBox, string, Array<BoxNode>]> = [];
+    usableImage?: (value: CssValue, style: ComputedStyle) => boolean;
     private readonly firstLetters: Map<ElementBox, FirstLetterSource> = new Map<ElementBox, FirstLetterSource>();
     private readonly firstLetterRules: boolean;
     private readonly firstLines: Map<ElementBox, Context> = new Map<ElementBox, Context>();
@@ -307,7 +309,9 @@ export class BoxBuilder {
         // CSS Content 3 §3: under an element with style containment the bookmark properties "must have no effect".
         const level: CssValue | undefined = parent?.scope === undefined ? style.values["bookmark-level"] : undefined;
         const bookmarked: boolean = level !== undefined && level.kind === "number" && display.box !== "contents";
-        if (display.box === "none") {
+        // CSS Display 4 §2.5: contents "computes to display: none on replaced elements", which content makes this one.
+        const own: Array<CssValue> | undefined = display.box === "contents" ? this.contentValues.items(style.values["content"]) : undefined;
+        if (display.box === "none" || (own !== undefined && this.contentValues.isReplacement(own))) {
             if (this.bookmarks.has(element)) {
                 this.bookmarks.set(element, null);
             }
@@ -1007,7 +1011,7 @@ export class BoxBuilder {
             }) : undefined;
             const state: ContentState = this.contentState(context.counters, context.node, context.element, (): ReadonlyArray<QuotePair> => this.contextQuotes(context), contents,
                 context);
-            nodes.push(...this.withTocs(this.content.evaluate(this.withLinkCounters(items, context.element), this.anonymousStyle(context.style), state), context.style,
+            nodes.push(...this.withTocs(this.content.evaluate(this.withLinkCounters(items, context.element), this.anonymousStyle(context.style), state, true), context.style,
                 context.element, state, context.usedPage));
         }
         if (after !== undefined) {
@@ -1234,7 +1238,7 @@ export class BoxBuilder {
             generated.push({ kind: "deferred", value: pseudo.items[0], style: this.anonymousStyle(pseudo.style) });
         } else {
             const items: Array<CssValue> = this.withLinkCounters(pseudo.items, context.element, pseudo.name, pseudo.style.values[PropertyTable.LINK]);
-            generated.push(...this.withTocs(this.content.evaluate(items, this.anonymousStyle(pseudo.style), state), pseudo.style, context.element, state,
+            generated.push(...this.withTocs(this.content.evaluate(items, this.anonymousStyle(pseudo.style), state, true), pseudo.style, context.element, state,
                 this.usedPage(pseudo.style, context.usedPage)));
         }
         if (pseudo.display.box === "contents") {
@@ -1278,8 +1282,14 @@ export class BoxBuilder {
         this.previous = counters;
         const state: ContentState = this.contentState(counters, node, context.element,
             (): ReadonlyArray<QuotePair> => this.quoteSystem(context.element, style.values["quotes"], context), undefined, origin);
-        const generated: Array<BoxNode> = items === undefined ? this.content.marker(text, state)
+        const image: CssValue | undefined = items === undefined ? text.values["list-style-image"] : undefined;
+        const marked: boolean = image !== undefined && this.contentValues.isImage(image) && (this.usableImage?.(image, text) ?? true);
+        const generated: Array<BoxNode> = items === undefined ? this.content.marker(text, state, marked)
             : this.content.evaluate(this.withLinkCounters(items, context.element, name, style.values[PropertyTable.LINK]), text, state);
+        // Whether element() gives an image is known once the element it names has its box.
+        const referenced: string | undefined = marked && image?.kind === "function" && image.name === "element" && image.args[0]?.kind === "hash"
+            ? image.args[0].value : undefined;
+        const fallback: Array<BoxNode> | undefined = referenced === undefined ? undefined : this.content.marker(text, state, false);
         // CSS Lists 3 §3.5: an outside marker of a block container is a block container placed outside the principal box; for an
         // inline list item outside is the same as inside, and an inside marker is an inline box at the start of the contents.
         const position: CssValue | undefined = style.values["list-style-position"];
@@ -1292,6 +1302,9 @@ export class BoxBuilder {
         const alternative: string | undefined = this.alternativeText(style, state);
         if (alternative !== undefined) {
             box.alternativeText = alternative;
+        }
+        if (referenced !== undefined && fallback !== undefined) {
+            this.elementMarkers.push([box, referenced, fallback]);
         }
         return { nodes: [box], counters };
     }

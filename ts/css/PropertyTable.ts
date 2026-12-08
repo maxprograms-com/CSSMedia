@@ -94,6 +94,8 @@ export class PropertyTable {
     static readonly DEFAULT_TEX_FONT: string = PropertyTable.PREFIX + "default-tex-font";
 
     private static readonly CSSMEDIA_TYPES: Readonly<Record<string, string>> = {
+        // CSS Images 4 §2.7 and GCPM 3 §1.2.2 define two element() functions: only the one of an ID selector is an <image>.
+        "image": "<url> | <image()> | <image-set()> | <cross-fade()> | element( <id-selector> ) | <gradient>",
         "target": "<target-counter()> | <target-counters()> | <target-text()> | <" + PropertyTable.LINK_COUNTER + "()>",
         [PropertyTable.LINK_COUNTER + "()"]: PropertyTable.LINK_COUNTER + "( <custom-ident> , <counter-style>? )"
     };
@@ -112,7 +114,7 @@ export class PropertyTable {
             percentages: "Converted to <number>", computedValue: "as specified, but with <percentage> converted to the equivalent <number>", spec: "css-viewport-1"
         },
         {
-            name: "content", value: "normal | none | [ <content-replacement> | <content-list> ] [/ [ <string> | <counter> | <attr()> ]+ ]? | <element()> | " + PropertyTable.TOC + "()",
+            name: "content", value: "normal | none | [ <content-replacement> | <content-list> ] [/ [ <string> | <counter> | <attr()> ]+ ]? | element( <custom-ident> , [ first | start | last | first-except ]? ) | " + PropertyTable.TOC + "()",
             initial: "normal", appliesTo: "all elements, tree-abiding pseudo-elements, and page margin boxes", inherited: "no", percentages: "n/a",
             computedValue: "See prose below", spec: "cssmedia"
         },

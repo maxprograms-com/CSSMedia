@@ -628,7 +628,7 @@ export class SvgText {
             const childStyle: ComputedStyle = styles.style(childNode, style);
             if (this.keyword(childStyle.values["display"]) !== "none") {
                 kids.push(childNode);
-                this.collect(childNode, childStyle, styles.localName(child) === "textPath" ? childNode : path, space);
+                this.collect(childNode, childStyle, styles.localName(child) === "textPath" && this.keyword(childStyle.values["display"]) !== "contents" ? childNode : path, space);
             }
         }
         this.children.set(node, kids);
@@ -878,10 +878,11 @@ export class SvgText {
         const visit: (node: SvgNode, inPath: boolean) => void = (node: SvgNode, inPath: boolean): void => {
             const name: string = styles.localName(node.element);
             const [from, to]: readonly [number, number] = this.characterRange(node, text);
-            if (name === "textPath" && from < count) {
+            const boxless: boolean = this.keyword(this.nodeStyles.get(node)?.values["display"]) === "contents";
+            if (name === "textPath" && from < count && !boxless) {
                 starts[from] = 1;
                 this.anchored[from] = 1;
-            } else if (name === "text" || name === "tspan") {
+            } else if ((name === "text" || name === "tspan") && !boxless) {
                 const style: ComputedStyle = this.nodeStyles.get(node) as ComputedStyle;
                 const xs: Array<number> = this.lengths(node.element, "x", style, this.painter.width);
                 const ys: Array<number> = this.lengths(node.element, "y", style, this.painter.height);
@@ -904,7 +905,7 @@ export class SvgText {
                 }
             }
             for (const child of this.children.get(node) ?? []) {
-                visit(child, inPath || styles.localName(child.element) === "textPath");
+                visit(child, inPath || (styles.localName(child.element) === "textPath" && this.keyword(this.nodeStyles.get(child)?.values["display"]) !== "contents"));
             }
         };
         visit(root, false);
@@ -981,7 +982,8 @@ export class SvgText {
         const name: string = styles.localName(node.element);
         const value: string | undefined = styles.attribute(node.element, "textLength");
         const style: ComputedStyle = this.nodeStyles.get(node) as ComputedStyle;
-        const length: number | undefined = value === undefined || (name !== "text" && name !== "tspan") ? undefined : styles.length(value, style, this.painter.width);
+        const length: number | undefined = value === undefined || (name !== "text" && name !== "tspan") || this.keyword(style.values["display"]) === "contents" ? undefined
+            : styles.length(value, style, this.painter.width);
         if (length === undefined || length < 0) {
             return false;
         }

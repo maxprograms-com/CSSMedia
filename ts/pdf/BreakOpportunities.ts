@@ -86,7 +86,7 @@ export class BreakOpportunities {
         return breaks;
     }
 
-    avoidance(sequence: InlineSequence, starts: ReadonlyArray<number>, breaks: Uint8Array): Uint8Array {
+    avoidance(sequence: InlineSequence, starts: ReadonlyArray<number>, codepoints: ReadonlyArray<number>, breaks: Uint8Array): Uint8Array {
         // CSS Text 4 §5.2 and §5.3: with avoid the UA "may only break there if there are no other valid break points in the
         // line", and a break in an outer box comes before one in an inner box, so each break keeps how deep it is avoided.
         const depths: Uint8Array = new Uint8Array(breaks.length);
@@ -104,7 +104,7 @@ export class BreakOpportunities {
             }
             if (item.kind === "object") {
                 this.edge(start, breaks, depths, values["wrap-before"]);
-                this.edge(starts[index + 1], breaks, depths, values["wrap-after"]);
+                this.edge(this.following(starts[index + 1], codepoints, values["wrap-after"]), breaks, depths, values["wrap-after"]);
                 continue;
             }
             const first: number = opened.pop() as number;
@@ -113,9 +113,19 @@ export class BreakOpportunities {
                     depths[position] = Math.min(DEEPEST, depths[position] + 1);
                 }
             }
-            this.edge(start, breaks, depths, values["wrap-after"]);
+            this.edge(this.following(start, codepoints, values["wrap-after"]), breaks, depths, values["wrap-after"]);
         }
         return depths;
+    }
+
+    private following(position: number, codepoints: ReadonlyArray<number>, value?: CssValue): number {
+        // UAX #14 LB7 never breaks before a space, so the break that follows a box comes after the spaces that follow it.
+        const keyword: string = this.keyword("auto", value);
+        let next: number = position;
+        while ((keyword === "avoid" || keyword === "avoid-line") && next < codepoints.length && (codepoints[next] === 0x20 || codepoints[next] === 0x09)) {
+            next++;
+        }
+        return next;
     }
 
     private edge(position: number, breaks: Uint8Array, depths: Uint8Array, value?: CssValue): void {

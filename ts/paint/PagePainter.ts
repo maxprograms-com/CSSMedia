@@ -64,6 +64,19 @@ export interface BoxContent {
     shapes(fragment: BoxFragment, inner: Transform, pdf: PdfPage): void;
 }
 
+export interface ElementCopy {
+    width: number;
+    height: number;
+    placements: ReadonlyArray<Placement>;
+}
+
+interface Placement {
+    fragment: BoxFragment;
+    transform: Transform;
+    frame: number;
+    line?: InlineSlice;
+}
+
 interface Collected {
     links: Array<readonly [PageRectangle, string, boolean]>;
     destinations: Array<readonly [string, number, number]>;
@@ -183,6 +196,7 @@ export class PagePainter {
         this.text = new TextPainter(document, colors, this.sizes, setup.metrics, setup.viewport, setup.palettes, setup.images);
         this.borders = new BorderPainter(colors);
         this.images = new ImagePainter(setup.images, this.sizes, document, colors);
+        this.images.elements = setup.elements;
         this.backgrounds = new BackgroundPainter(colors, this.borders, this.images, document);
     }
 
@@ -365,6 +379,128 @@ export class PagePainter {
             this.restoreContent(saved[6], saved[7]);
         }
         return marks;
+    }
+
+    elementCopy(pages: ReadonlyArray<PageLayout>, element: SourceElement): ElementCopy | undefined {
+        // CSS Images 4 §2.7: the border boxes of all the fragments, those on several pages placed as if the page areas were joined
+        // in the pagination direction; an element that makes no stacking context gives an invalid image.
+        const placements: Array<Placement> = [];
+        let joined: number = 0;
+        for (const page of pages) {
+            const area: Rectangle = page.canvas.pageArea;
+            const before: number = placements.length;
+            let frame: number = PHYSICAL;
+            for (const fragment of [page.content, page.footnotes, ...(page.floats ?? []), page.fixed]) {
+                if (fragment === undefined) {
+                    continue;
+                }
+                const layer: Layer = this.pageLayer(fragment, page, page.canvas);
+                frame = layer.frame;
+                const vertical: boolean = (frame & BoxSizes.VERTICAL) !== 0;
+                const along: number = (frame & BoxSizes.BLOCK_REVERSED) !== 0 ? -joined : joined;
+                const shift: Transform = [1, 0, 0, 1, (vertical ? along : 0) - area.x, (vertical ? 0 : along) - area.y];
+                this.find(element, fragment, this.sizes.compose(shift, layer.transform), frame, undefined, placements);
+            }
+            const found: Placement | undefined = placements[before];
+            // A fixed box is repeated on every page, and its first page shows all of it.
+            if (found !== undefined && this.keyword(found.fragment.box.style.values["position"]) === "fixed") {
+                break;
+            }
+            joined += (frame & BoxSizes.VERTICAL) !== 0 ? area.width : area.height;
+        }
+        const first: Placement | undefined = placements[0];
+        if (first === undefined || !this.makesImage(first.fragment.box)) {
+            return undefined;
+        }
+        const boxes: Array<Box> = placements.map((placement: Placement): Box => {
+            const fragment: BoxFragment = placement.fragment;
+            return this.sizes.mapped(placement.transform, fragment.inline, fragment.block, fragment.inlineSize, fragment.blockSize);
+        });
+        const left: number = Math.min(...boxes.map((box: Box) => box[0]));
+        const top: number = Math.min(...boxes.map((box: Box) => box[1]));
+        const origin: Transform = [1, 0, 0, 1, -left, -top];
+        return {
+            width: Math.max(...boxes.map((box: Box) => box[0] + box[2])) - left,
+            height: Math.max(...boxes.map((box: Box) => box[1] + box[3])) - top,
+            placements: placements.map((placement: Placement): Placement => {
+                const moved: Placement = { fragment: placement.fragment, transform: this.sizes.compose(origin, placement.transform), frame: placement.frame };
+                if (placement.line !== undefined) {
+                    moved.line = { line: placement.line.line, transform: this.sizes.compose(origin, placement.line.transform), decorators: [] };
+                }
+                return moved;
+            })
+        };
+    }
+
+    makesImage(box: ElementBox): boolean {
+        return box.element?.getParent() === undefined || this.stacks(box) || (this.isPositioned(box) && this.zIndex(box) !== undefined);
+    }
+
+    private find(element: SourceElement, fragment: BoxFragment, transform: Transform, frame: number, line: InlineSlice | undefined, found: Array<Placement>): void {
+        if (fragment.box.element === element && fragment.box.pseudoElement === undefined) {
+            const placement: Placement = { fragment, transform, frame };
+            if (line !== undefined && !fragment.box.replaced && this.displays.isInlineBox(fragment.box.display)) {
+                placement.line = line;
+            }
+            found.push(placement);
+            return;
+        }
+        const inner: Transform = this.sizes.compose(transform, this.sizes.inside(fragment, frame));
+        const own: number = this.sizes.frame(fragment.box.style);
+        for (const child of fragment.children ?? []) {
+            if (child.kind === "box") {
+                this.find(element, child, inner, own, undefined, found);
+                continue;
+            }
+            const local: Transform = this.lineTransform(inner, child);
+            for (const piece of child.pieces) {
+                if (piece.kind === "box") {
+                    this.find(element, piece, local, own, { line: child, transform: inner, decorators: [] }, found);
+                }
+            }
+        }
+    }
+
+    elementForm(copy: ElementCopy): ImageResource {
+        // CSS Images 4 §2.7: the element and its descendants over a transparent canvas, without the transforms of the element or its ancestors.
+        const saved: readonly [PdfPage | undefined, Rectangle, Homography | undefined, boolean, Matrix, Rectangle, BoxContent | undefined, Collected | undefined, Space | undefined] =
+            [this.annotated, this.reach, this.lens, this.moved, this.base, this.page, this.drawing, this.collected, this.space];
+        const form: PdfPage = this.document.startForm(copy.width, copy.height, false);
+        delete this.annotated;
+        delete this.lens;
+        delete this.drawing;
+        delete this.space;
+        this.reach = { x: 0, y: 0, width: copy.width, height: copy.height };
+        this.moved = true;
+        this.page = this.reach;
+        this.base = PathGeometry.IDENTITY;
+        this.collected = { links: [], destinations: [] };
+        try {
+            for (const placement of copy.placements) {
+                const layer: Layer = { fragment: placement.fragment, transform: placement.transform, frame: placement.frame, z: 0, context: true, clips: [] };
+                if (placement.line !== undefined) {
+                    layer.line = placement.line;
+                }
+                this.anchorVisibility([layer]);
+                this.grouped(layer, form, (target: PdfPage): void => this.clipped(layer, target, (inner: PdfPage): void => this.stack(layer, inner, false)));
+            }
+        } finally {
+            if (saved[0] !== undefined) {
+                this.annotated = saved[0];
+            }
+            this.reach = saved[1];
+            if (saved[2] !== undefined) {
+                this.lens = saved[2];
+            }
+            this.moved = saved[3];
+            this.base = saved[4];
+            this.page = saved[5];
+            this.restoreContent(saved[6], saved[7]);
+            if (saved[8] !== undefined) {
+                this.space = saved[8];
+            }
+        }
+        return this.document.finishForm(form, [0, 0, copy.width, copy.height], PathGeometry.IDENTITY);
     }
 
     extent(fragment: BoxFragment, transform: Transform, drawing: BoxContent): Box | undefined {
@@ -1974,10 +2110,28 @@ export class PagePainter {
         }
     }
 
+    formulaShapes(fragment: BoxFragment, transform: Transform, pdf: PdfPage, drawing: BoxContent, area: Box): void {
+        const saved: readonly [BoxContent | undefined, Rectangle] = [this.drawing, this.reach];
+        this.drawing = drawing;
+        this.reach = { x: area[0], y: area[1], width: area[2], height: area[3] };
+        try {
+            this.textShapes(fragment, transform, this.sizes.frame(fragment.box.style), pdf);
+        } finally {
+            this.restoreContent(saved[0], this.collected);
+            this.reach = saved[1];
+        }
+    }
+
     private textShapes(fragment: BoxFragment, transform: Transform, frame: number, form: PdfPage): void {
         // CSS Backgrounds 4 §2.8: the text "in the element and its in-flow and floated descendants", with their decorations.
-        const walk: (box: BoxFragment, outer: Transform, frame: number, decorators: ReadonlyArray<ComputedStyle>) => void =
-            (box: BoxFragment, outer: Transform, frame: number, decorators: ReadonlyArray<ComputedStyle>): void => {
+        const walk: (box: BoxFragment, outer: Transform, frame: number, decorators: ReadonlyArray<ComputedStyle>, target: PdfPage) => void =
+            (box: BoxFragment, outer: Transform, frame: number, decorators: ReadonlyArray<ComputedStyle>, form: PdfPage): void => {
+                if (box.box.replaced) {
+                    if (box.box.display.inner === "math" && !HIDDEN.has(this.keyword(box.box.style.values["visibility"]))) {
+                        this.images.paint(box, outer, frame, form, undefined, true);
+                    }
+                    return;
+                }
                 const inner: Transform = this.sizes.compose(outer, this.sizes.inside(box, frame));
                 const own: number = this.sizes.frame(box.box.style);
                 const decorating: ReadonlyArray<ComputedStyle> = this.decorated(decorators, box.box.style);
@@ -1986,8 +2140,8 @@ export class PagePainter {
                 }
                 for (const child of box.children ?? []) {
                     if (child.kind === "box") {
-                        if (!this.isLayered(child.box) && !child.box.replaced && !this.veiled(child)) {
-                            walk(child, inner, own, decorating);
+                        if (this.isInFlow(child.box) && !this.veiled(child)) {
+                            this.transformedShapes(child, inner, form, (target: PdfPage) => walk(child, inner, own, decorating, target));
                         }
                         continue;
                     }
@@ -1995,13 +2149,43 @@ export class PagePainter {
                     for (const piece of child.pieces) {
                         if (piece.kind === "text") {
                             this.text.shapes(child, piece, inner, decorating, form);
-                        } else if (!this.isLayered(piece.box) && !piece.box.replaced && !this.displays.isInlineBox(piece.box.display) && !this.veiled(piece)) {
-                            walk(piece, local, own, []);
+                        } else if (this.isInFlow(piece.box) && !this.displays.isInlineBox(piece.box.display) && !this.veiled(piece)) {
+                            this.transformedShapes(piece, local, form, (target: PdfPage) => walk(piece, local, own, [], target));
                         }
                     }
                 }
             };
-        walk(fragment, transform, frame, []);
+        walk(fragment, transform, frame, [], form);
+    }
+
+    private isInFlow(box: ElementBox): boolean {
+        const position: string = this.keyword(box.style.values["position"]);
+        return position !== "absolute" && position !== "fixed" && box.placement !== "running" && box.placement !== "footnote" && box.placement !== "page-float";
+    }
+
+    private transformedShapes(fragment: BoxFragment, outer: Transform, form: PdfPage, draw: (target: PdfPage) => void): void {
+        const matrix: Matrix4 | undefined = this.matrixOf(fragment, outer, undefined);
+        if (matrix === undefined) {
+            draw(form);
+            return;
+        }
+        const flat: Matrix | null | undefined = this.geometry.flatten(matrix);
+        const homography: Homography = this.geometry.homography(matrix);
+        const inverse: Homography | undefined = this.geometry.invertHomography(homography);
+        if (flat === null || inverse === undefined) {
+            return;
+        }
+        if (flat !== undefined) {
+            form.content.save();
+            form.content.transform(flat[0], flat[1], flat[2], flat[3], flat[4], flat[5]);
+            draw(form);
+            form.content.restore();
+            return;
+        }
+        const area: Box = [this.reach.x, this.reach.y, this.reach.width, this.reach.height];
+        const plane: PdfPage = this.document.startForm(area[2], area[3], false);
+        draw(plane);
+        this.tiles(form, this.document.finishForm(plane, area, PathGeometry.IDENTITY), homography, inverse, area);
     }
 
     private anchor(fragment: BoxFragment, rectangle: Rectangle, hidden: boolean): void {

@@ -22,6 +22,7 @@ import type { CalcAnchor, CalcNode, CssValue } from "../css/values/CssValue.js";
 import type { Box, Homography } from "../geometry/PathGeometry.js";
 import type { Matrix4 } from "../svg/SvgGeometry.js";
 import type { ImageAlpha, ImageFormats, ImageSize } from "../images/ImageFormats.js";
+import type { ImagePainter } from "../paint/ImagePainter.js";
 import type { BoxNode, ElementBox, InlineSequence, InlineText } from "../pdf/BoxTree.js";
 import type { ComputedStyle, PositionOption } from "../pdf/ComputedStyle.js";
 import type { SourceElement } from "../parse/SourceElement.js";
@@ -381,6 +382,7 @@ export class BlockLayout {
     private pushed: ReadonlySet<ElementBox> = NO_CALLS;
     readonly floatStack: FloatStack = new FloatStack(this.sizes);
     shapeImages?: (value: CssValue, style: ComputedStyle, width: number, height: number) => ImageAlpha | undefined;
+    contentImages?: ImagePainter;
     innerLayout?: (box: ElementBox, sizes: UsedSizes, inlineSize?: number) => BoxFragment | undefined;
     private readonly floatCopies: WeakMap<ElementBox, ElementBox> = new WeakMap<ElementBox, ElementBox>();
     private readonly pageCopies: WeakMap<ElementBox, ElementBox> = new WeakMap<ElementBox, ElementBox>();
@@ -6158,7 +6160,11 @@ export class BlockLayout {
     private imageOf(box: ElementBox, available?: number): ImageSize | undefined {
         // The available inline size reaches an image whose size depends on it, such as a formula broken into lines.
         const content: BoxNode | undefined = box.children.find((node: BoxNode) => node.kind === "deferred");
-        return content !== undefined && content.kind === "deferred" && content.value.kind === "url" ? this.images.size(content.value.href, available) : undefined;
+        if (content === undefined || content.kind !== "deferred") {
+            return undefined;
+        }
+        const href: string | undefined = content.value.kind === "url" ? content.value.href : this.contentImages?.source(content.value, box.style);
+        return href === undefined ? undefined : this.images.size(href, available);
     }
 
     private imageBaseline(box: ElementBox, area: ObjectArea): number | undefined {
@@ -6173,16 +6179,28 @@ export class BlockLayout {
 
     private imageSizes(box: ElementBox, available?: number): NaturalSizes {
         const content: BoxNode | undefined = box.children.find((node: BoxNode) => node.kind === "deferred");
-        if (content === undefined || content.kind !== "deferred" || content.value.kind !== "url") {
+        if (content === undefined || content.kind !== "deferred") {
             return NO_NATURAL_SIZES;
         }
         const values: Readonly<Record<string, CssValue>> = box.style.values;
-        const natural: readonly [number | undefined, number | undefined, number | undefined] | undefined = this.images.natural(content.value.href, values,
-            box.style.zoom ?? 1, false, available);
+        const natural: readonly [number | undefined, number | undefined, number | undefined] | undefined = content.value.kind === "url"
+            ? this.images.natural(content.value.href, values, box.style.zoom ?? 1, false, available) : this.contentImages?.natural(content.value, box.style, false);
+        // CSS Content 3 §1 and §2.2: an invalid image takes no room.
         if (natural === undefined) {
-            return NO_NATURAL_SIZES;
+            return [0, 0, undefined];
         }
-        const [width, height, ratio] = natural;
+        let [width, height, ratio] = natural;
+        // CSS Images 3 §5.3: a list-style image is sized against a default object of 1em square.
+        if (content.value === values["list-style-image"]) {
+            const em: number = this.sizes.pixels(values["font-size"], 0);
+            if (width === undefined && height === undefined) {
+                width = ratio === undefined ? em : Math.min(em, em * ratio);
+                height = ratio === undefined ? em : Math.min(em, em / ratio);
+            } else {
+                width = width ?? (ratio === undefined ? em : (height as number) * ratio);
+                height = height ?? (ratio === undefined ? em : width / ratio);
+            }
+        }
         // CSS Writing Modes 4 §6.1: the width is the inline size in a horizontal writing mode only.
         const mode: CssValue | undefined = values["writing-mode"];
         if (mode === undefined || (mode.kind === "ident" && mode.lower === "horizontal-tb")) {

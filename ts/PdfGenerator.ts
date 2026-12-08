@@ -43,7 +43,9 @@ import { PageFloatPlan } from "./pages/PageFloatPlan.js";
 import type { PaletteRule } from "./paint/ColorGlyphPainter.js";
 import { ColorGlyphPainter } from "./paint/ColorGlyphPainter.js";
 import { ColorOutput } from "./paint/ColorOutput.js";
+import { ElementImages } from "./paint/ElementImages.js";
 import { ImagePainter } from "./paint/ImagePainter.js";
+import { PagePainter } from "./paint/PagePainter.js";
 import { SourceElement } from "./parse/SourceElement.js";
 import { XmlTreeBuilder } from "./parse/XmlTreeBuilder.js";
 import { BoxBuilder } from "./pdf/BoxBuilder.js";
@@ -93,6 +95,7 @@ export interface PageSetup {
     palettes: ReadonlyArray<PaletteRule>;
     reports: Array<ReadonlyArray<string>>;
     floats: PageFloatPlan;
+    elements: ElementImages;
 }
 
 export type DocumentFonts = readonly [FontMetrics, InlineTextBuilder];
@@ -196,7 +199,7 @@ export class PdfGenerator {
             }
             let driver: PageDriver = new PageDriver(setup, document, ends, heldStrings);
             const shown: Set<string> = new Set<string>([JSON.stringify([[...references.shown], setup.builder.labelTexts(), [...references.footnotesShown.values()],
-                setup.floats.key(), [...heldStrings.values()]])]);
+                setup.floats.key(), [...heldStrings.values()], setup.elements.key()])]);
             let comparing: boolean = true;
             while (!driver.run(true, comparing)) {
                 document.restart();
@@ -205,7 +208,7 @@ export class PdfGenerator {
                 setup.builder.labelStrings = driver.labelStrings;
                 this.settleTexts(setup);
                 const key: string = JSON.stringify([[...references.shown], setup.builder.labelTexts(), [...references.footnotesShown.values()], setup.floats.key(),
-                    [...heldStrings.values()]]);
+                    [...heldStrings.values()], setup.elements.key()]);
                 if (shown.has(key) && previous !== undefined) {
                     // With no page that can end earlier, the pages are single pieces that allow no other layout.
                     comparing = this.endEarlier(setup.layout, ends, previous, driver);
@@ -495,6 +498,13 @@ export class PdfGenerator {
         // CSS Shapes 1 §6.1: shape-outside takes the alpha of any <image>, which the painter of images computes for gradients and cross-fades too.
         const shapes: ImagePainter = new ImagePainter(images, new BoxSizes((): number | undefined => undefined), document, colors);
         layout.shapeImages = (value: CssValue, style: ComputedStyle, width: number, height: number): ImageAlpha | undefined => shapes.alpha(value, style, width, height);
+        layout.contentImages = shapes;
+        const elements: ElementImages = new ElementImages(input.root, input.prefixes, images);
+        shapes.elements = elements;
+        // element() is judged after the boxes are built, when the element it names has its own.
+        const usable: (value: CssValue, style: ComputedStyle) => boolean = (value: CssValue, style: ComputedStyle): boolean =>
+            (value.kind === "function" && value.name === "element") || shapes.natural(value, style) !== undefined;
+        boxBuilder.usableImage = usable;
         let boxes: ElementBox | undefined = boxBuilder.build(input.root);
         if (boxes === undefined) {
             throw new Error("The root element generates no box (display: none)");
@@ -510,7 +520,15 @@ export class PdfGenerator {
             quoteSystems = new QuoteSystems();
             boxBuilder = new BoxBuilder(input.cascade, input.computer, images, viewport, input.counterStyles, quoteSystems, input.marginBoxes || input.linkCounters,
                 input.targetCounters, references, input.tocRules, input.pageFootnotes);
+            boxBuilder.usableImage = usable;
             boxes = boxBuilder.build(input.root) ?? boxes;
+        }
+        elements.boxes = boxes;
+        const judge: PagePainter = new PagePainter({ metrics: input.metrics, viewport, colors, images, palettes: [], elements } as unknown as PageSetup, document);
+        for (const [marker, id, fallback] of boxBuilder.elementMarkers) {
+            if (!elements.isSource(id, marker.style, (box: ElementBox): boolean => judge.makesImage(box))) {
+                marker.children.splice(0, marker.children.length, ...fallback);
+            }
         }
         letters = new FirstLetterBoxes(boxBuilder, whiteSpace);
         const sequences: Array<InlineSequence> = whiteSpace.process(boxes);
@@ -540,7 +558,8 @@ export class PdfGenerator {
             letters,
             palettes: input.fontPalettes.map((rule: DescriptorRule) => ColorGlyphPainter.fromRule(rule, input.computer, rootStyle, viewport)),
             reports: [],
-            floats: new PageFloatPlan()
+            floats: new PageFloatPlan(),
+            elements
         };
     }
 

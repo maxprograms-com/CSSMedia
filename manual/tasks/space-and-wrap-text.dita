@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE task PUBLIC "-//OASIS//DTD DITA Task//EN" "task.dtd">
+<task id="space-and-wrap-text">
+    <title>Spacing, alignment and line wrapping</title>
+    <shortdesc>You control the space between letters and words, how lines are aligned, what happens to white space and where lines break.</shortdesc>
+    <taskbody>
+        <context>
+            <p>The element names in the examples, such as <codeph>para</codeph>, are placeholders. Use the names that occur in your <xref href="../glossaries/XML.dita">XML</xref>.</p>
+        </context>
+        <steps>
+            <step id="space-letters-and-words">
+                <cmd>Space letters and words</cmd>
+                <info>
+                    <p>Add space between letters with <codeph>letter-spacing</codeph>, and between words with <codeph>word-spacing</codeph>.</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">title {
+    letter-spacing: 1pt;
+    word-spacing: 2pt;
+}
+</pre>
+                </stepxmp>
+            </step>
+            <step id="indent-and-align">
+                <cmd>Indent and align lines</cmd>
+                <info>
+                    <p>Indent the first line with <codeph>text-indent</codeph>. Add <codeph>hanging</codeph> to indent every line but the first. In justified text, use <codeph>text-align-last</codeph> for the last line, and <codeph>text-justify</codeph> to choose whether the space goes between words or between letters.</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">para {
+    text-indent: 1.5em;
+    text-align: justify;
+    text-align-last: center;
+}
+
+reference {
+    text-indent: 2em hanging;
+}
+</pre>
+                </stepxmp>
+                <info>
+                    <p><codeph>text-group-align</codeph> moves the lines of a block together. The lines keep their alignment with each other. <codeph>line-padding</codeph> adds space at both ends of each line inside an inline box, which is useful for text with a background.</p>
+                </info>
+            </step>
+            <step id="keep-white-space">
+                <cmd>Keep the white space of your document</cmd>
+                <info>
+                    <p>Spaces and line breaks collapse unless you say otherwise. Keep them with <codeph>white-space-collapse: preserve</codeph>, and set the tab stops with <codeph>tab-size</codeph>.</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">listing {
+    white-space-collapse: preserve;
+    tab-size: 4;
+}
+</pre>
+                </stepxmp>
+                <info>
+                    <p><codeph>white-space-trim</codeph> removes the white space before, after or inside an element. <codeph>word-space-transform</codeph> shows a space where your text has a zero width space.</p>
+                </info>
+            </step>
+            <step id="control-wrapping">
+                <cmd>Control where lines break</cmd>
+                <info>
+                    <p>Stop wrapping with <codeph>text-wrap-mode: nowrap</codeph>. Make the lines of a heading similar in length with <codeph>text-wrap: balance</codeph>. Keep words of an inline element together with <codeph>wrap-inside: avoid</codeph>, or force a new line with <codeph>wrap-before: line</codeph>.</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">title {
+    text-wrap: balance;
+}
+
+product-name {
+    wrap-inside: avoid;
+}
+
+subtitle {
+    wrap-before: line;
+}
+</pre>
+                </stepxmp>
+                <info>
+                    <p><codeph>word-break: break-all</codeph> lets a line break between any two letters. <codeph>word-break: keep-all</codeph> keeps Korean, Chinese and Japanese words together.</p>
+                </info>
+            </step>
+            <step id="adjust-punctuation">
+                <cmd>Adjust punctuation and East Asian spacing</cmd>
+                <info>
+                    <p><codeph>hanging-punctuation: first</codeph> places an opening quotation mark outside the line, so that the letters stay aligned. In East Asian text, <codeph>text-autospace</codeph> controls the space around letters and digits of other scripts, and <codeph>text-spacing</codeph> also controls the space around punctuation.</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">quote {
+    hanging-punctuation: first last;
+}
+
+para:lang(ja) {
+    text-spacing: none;
+}
+</pre>
+                </stepxmp>
+            </step>
+        </steps>
+    </taskbody>
+</task>

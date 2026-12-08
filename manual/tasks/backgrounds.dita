@@ -35,8 +35,47 @@
 </pre>
                 </stepxmp>
                 <info>
-                    <p>The watermark is above the gradient, and the background color is below both. A relative <codeph>url()</codeph> is found from the location of the stylesheet.</p>
-                    <!-- TODO: background-image is not complete: element(); the fragment of image() (url(sprite.svg#icon)), which is read as part of the URL; slice, the positioning of the background of a box that breaks across pages or lines as if the box were whole (box-decoration-break: slice); background-clip: text and border-area inside a MathML formula -->
+                    <p>The watermark is above the gradient, and the background color is below both. A relative <codeph>url()</codeph> is found from the location of the stylesheet.</p>                </info>
+            </step>
+            <step id="part-of-an-image">
+                <cmd>Show a part of an image file</cmd>
+                <info>
+                    <p>Add <codeph>#xywh=</codeph> to the address inside <codeph>image()</codeph>, followed by the left edge, the top edge, the width and the height of the part. The numbers are pixels of the image. Write <codeph>percent:</codeph> before them to give percentages.</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">warning::before {
+    content: image("icons.png#xywh=40,0,20,20", red);
+}
+</pre>
+                </stepxmp>
+                <info>
+                    <p>Any other fragment inside <codeph>image()</codeph> shows the color that follows, or nothing when there is no color. With <codeph>url()</codeph> you always get the whole image.</p>
+                </info>
+            </step>
+            <step id="element-as-image">
+                <cmd>Use an element of your document as an image</cmd>
+                <info>
+                    <p>The <codeph>element()</codeph> function with an ID shows a copy of that element. You can use it wherever you use an image: in <codeph>background-image</codeph>, in <codeph>content</codeph> and in <codeph>list-style-image</codeph>. The element can come later in the document, or be on another page. A copy of an element that is split across pages is shown whole.</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">notice {
+    isolation: isolate;
+}
+
+summary::before {
+    content: element(#storm-warning);
+}
+</pre>
+                </stepxmp>
+                <info>
+                    <p>The copy has the size of the border box of the element. The element must be painted on a page and must form a stacking context, which <codeph>isolation: isolate</codeph> does without changing its appearance. Otherwise you get no image. You also get no image when no element has that ID, or when an element would show itself.</p>
+                    <p>The ID can also name an SVG <codeph>linearGradient</codeph>, <codeph>radialGradient</codeph> or <codeph>pattern</codeph> element of your document. It then fills the size of the image, and your stylesheet applies to it.</p>
+                </info>
+            </step>
+            <step id="images-without-size">
+                <cmd>Know the size of an image in generated content</cmd>
+                <info>
+                    <p>A gradient or a color made with <codeph>image()</codeph> has no size of its own. Inside <codeph>content</codeph> it is 300px wide and 150px high. As a <codeph>list-style-image</codeph> it is a square of the size of the font. An image that cannot be shown takes no room, and a list item then shows its <codeph>list-style-type</codeph>.</p>
                 </info>
             </step>
             <step id="place-an-image">

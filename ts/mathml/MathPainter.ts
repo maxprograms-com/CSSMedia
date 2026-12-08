@@ -67,8 +67,8 @@ export class MathPainter {
             },
             shapes: (fragment: BoxFragment, inner: Transform, pdf: PdfPage): void => {
                 const drawn: MathGraphics | undefined = graphics.get(fragment);
-                if (drawn?.glyphs !== undefined) {
-                    this.text.singleShapes(drawn.glyphs, inner, pdf);
+                if (drawn !== undefined) {
+                    this.shapes(drawn, inner, pdf);
                 }
             }
         };
@@ -93,6 +93,27 @@ export class MathPainter {
         }
         if (drawn.glyphs !== undefined) {
             this.text.paintGlyphs(drawn.glyphs, style, transform, pdf);
+        }
+    }
+
+    private shapes(drawn: MathGraphics, transform: Transform, pdf: PdfPage): void {
+        // The bars and strokes are parts of the symbols that the formula shows, so they clip a background as its glyphs do.
+        pdf.content.save();
+        pdf.content.transform(transform[0], transform[2], transform[1], transform[3], transform[4], transform[5]);
+        for (const rule of drawn.rules ?? []) {
+            if (rule.inlineSize > 0 && rule.blockSize > 0) {
+                pdf.content.rectangle(rule.inline, rule.block, rule.inlineSize, rule.blockSize);
+                pdf.content.fill(false);
+            }
+        }
+        for (const path of drawn.paths ?? []) {
+            if (path.filled || path.lineWidth > 0) {
+                this.outline(path, pdf);
+            }
+        }
+        pdf.content.restore();
+        if (drawn.glyphs !== undefined) {
+            this.text.singleShapes(drawn.glyphs, transform, pdf);
         }
     }
 
@@ -128,6 +149,10 @@ export class MathPainter {
         if (!(path.filled ? this.colors.fill(color, style, pdf) : this.colors.stroke(color, style, pdf)) || (!path.filled && path.lineWidth <= 0)) {
             return;
         }
+        this.outline(path, pdf);
+    }
+
+    private outline(path: MathPath, pdf: PdfPage): void {
         for (const command of path.commands) {
             this.command(command, pdf);
         }

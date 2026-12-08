@@ -92,6 +92,7 @@ export interface ImageDrawing {
     rendering: string;
     multiple: readonly [number, number];
     page?: readonly [number, number, number, number];
+    shapes?: boolean;
 }
 
 export interface ImageRequest extends ImageDrawing {

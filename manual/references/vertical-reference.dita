@@ -46,9 +46,7 @@
                             <entry><xref href="https://www.w3.org/TR/css-writing-modes-4/#propdef-direction" scope="external" format="html">CSS Writing Modes 4 §2.1</xref></entry>
                         </row>
                         <row id="row-unicode-bidi-vertical">
-                            <entry><codeph>unicode-bidi</codeph></entry>
-                            <!-- TODO: the values of unicode-bidi are not tested in vertical lines -->
-                            <entry>How an element takes part in the ordering of text that mixes directions.</entry>
+                            <entry><codeph>unicode-bidi</codeph></entry>                            <entry>How an element takes part in the ordering of text that mixes directions.</entry>
                             <entry><codeph>normal</codeph>, <codeph>embed</codeph>, <codeph>isolate</codeph>, <codeph>bidi-override</codeph>, <codeph>isolate-override</codeph> or <codeph>plaintext</codeph></entry>
                             <entry><codeph>normal</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-writing-modes-4/#propdef-unicode-bidi" scope="external" format="html">CSS Writing Modes 4 §2.2</xref></entry>

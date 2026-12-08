@@ -1,0 +1,283 @@
+/*******************************************************************************
+ * Copyright (c) 2026 Maxprograms. All rights reserved.
+ *
+ * Licensed under the Business Source License 1.1 (the "License");
+ * you may not use this file except in compliance with the License.
+ *
+ * Change Date: 2030-11-01
+ * Change License: Mozilla Public License, v. 2.0
+ *
+ * Additional Use Grant:
+ * You may make production use of the Licensed Work for personal use,
+ * educational use, and academic research. "Personal use" means use by an
+ * individual for their own purposes, and not on behalf of an employer, client
+ * or other organization. You may also make production use of the Licensed Work
+ * for trial purposes for a period of up to 30 days.
+ *
+ * You may obtain a copy of the License at https://spdx.org/licenses/BUSL-1.1.html
+ * or in the LICENSE file provided in the root of this repository.
+ *******************************************************************************/
+
+import { XMLAttribute } from "typesxml";
+import type { CssValue } from "../css/values/CssValue.js";
+import type { ImageFormats } from "../images/ImageFormats.js";
+import { SourceElement } from "../parse/SourceElement.js";
+import type { ElementBox }from "../pdf/BoxTree.js";
+import type { ComputedStyle } from "../pdf/ComputedStyle.js";
+import { SelectorMatcher } from "../pdf/SelectorMatcher.js";
+import { SvgImage } from "../svg/SvgImage.js";
+import type { ImageResource, PdfPage } from "../writer/PdfPage.js";
+import type { PageLayout } from "../pages/PageDriver.js";
+import type { ImagePainter, Natural } from "./ImagePainter.js";
+import type { ElementCopy, PagePainter } from "./PagePainter.js";
+
+const PAINT_SERVERS: ReadonlySet<string> = new Set<string>(["linearGradient", "radialGradient", "pattern"]);
+const IMAGE_PROPERTIES: ReadonlyArray<string> = ["background-image", "shape-outside"];
+const NO_NATURAL: Natural = [undefined, undefined, undefined];
+const LAYOUT_LIMIT: number = 8;
+
+export class ElementImages {
+
+    private readonly root: SourceElement;
+    private readonly prefixes: ReadonlyMap<string, string>;
+    private ids?: Map<string, SourceElement>;
+    private users?: Map<ComputedStyle, ElementBox>;
+    private principals: Map<SourceElement, ElementBox> = new Map<SourceElement, ElementBox>();
+    private painter: PagePainter | undefined;
+    private pages: ReadonlyArray<PageLayout> = [];
+    private readonly copies: Map<string, ElementCopy | undefined> = new Map<string, ElementCopy | undefined>();
+    private readonly forms: Map<string, ImageResource> = new Map<string, ImageResource>();
+    private readonly drawing: Set<string> = new Set<string>();
+    private readonly sizes: Map<string, string> = new Map<string, string>();
+    private readonly given: Map<string, Natural | undefined> = new Map<string, Natural | undefined>();
+    private readonly asked: Set<string> = new Set<string>();
+    private changes: number = 0;
+    private readonly formats: ImageFormats;
+    private readonly rectangles: Map<string, SourceElement> = new Map<string, SourceElement>();
+    boxes?: ElementBox;
+
+    constructor(root: SourceElement, prefixes: ReadonlyMap<string, string>, formats: ImageFormats) {
+        this.root = root;
+        this.prefixes = prefixes;
+        this.formats = formats;
+    }
+
+    start(): void {
+        this.painter = undefined;
+        this.pages = [];
+        this.copies.clear();
+        this.forms.clear();
+        this.asked.clear();
+    }
+
+    laidOut(painter: PagePainter, pages: ReadonlyArray<PageLayout>): boolean {
+        // The size of the image is that of a laid out element, so a layout that used another size is done again.
+        this.painter = painter;
+        this.pages = pages;
+        let changed: boolean = false;
+        for (const id of this.asked) {
+            const natural: Natural | undefined = this.measured(id);
+            const key: string = JSON.stringify(natural?.map((part: number | undefined) => part === undefined ? null : Math.round(part * 100)) ?? null);
+            if (this.sizes.get(id) !== key) {
+                this.sizes.set(id, key);
+                this.given.set(id, natural);
+                changed = changed || !(natural === undefined && this.changes === 0);
+            }
+        }
+        if (changed) {
+            this.changes++;
+        }
+        return changed && this.changes <= LAYOUT_LIMIT;
+    }
+
+    key(): string {
+        return JSON.stringify([...this.sizes]);
+    }
+
+    isSource(id: string, style: ComputedStyle, makesImage: (box: ElementBox) => boolean): boolean {
+        const element: SourceElement | undefined = this.element(id);
+        if (element === undefined || this.cyclic(element, style)) {
+            return false;
+        }
+        const box: ElementBox | undefined = this.principals.get(element);
+        return this.isPaintServer(element) || (box !== undefined && makesImage(box));
+    }
+
+    natural(id: string, style: ComputedStyle): Natural | undefined {
+        const element: SourceElement | undefined = this.element(id);
+        if (element === undefined || this.cyclic(element, style)) {
+            return undefined;
+        }
+        if (this.isPaintServer(element)) {
+            return NO_NATURAL;
+        }
+        if (this.painter !== undefined) {
+            return this.measured(id);
+        }
+        this.asked.add(id);
+        return this.given.get(id);
+    }
+
+    paint(id: string, target: readonly [number, number, number, number], style: ComputedStyle, pdf: PdfPage, images: ImagePainter): void {
+        const element: SourceElement | undefined = this.element(id);
+        if (element === undefined || this.cyclic(element, style) || this.drawing.has(id)) {
+            return;
+        }
+        if (this.isPaintServer(element)) {
+            const href: string | undefined = this.paintSource(id, target[2], target[3], style);
+            if (href !== undefined) {
+                images.paintImage({ kind: "url", href }, target, style, pdf);
+            }
+            return;
+        }
+        const copy: ElementCopy | undefined = this.copy(id);
+        if (copy === undefined || this.painter === undefined || copy.width <= 0 || copy.height <= 0) {
+            return;
+        }
+        let form: ImageResource | undefined = this.forms.get(id);
+        if (form === undefined) {
+            this.drawing.add(id);
+            form = this.painter.elementForm(copy);
+            this.drawing.delete(id);
+            this.forms.set(id, form);
+        }
+        pdf.content.save();
+        pdf.content.transform(target[2] / copy.width, 0, 0, target[3] / copy.height, target[0], target[1]);
+        pdf.content.paintXObject(pdf.useImage(form));
+        pdf.content.restore();
+    }
+
+    private measured(id: string): Natural | undefined {
+        const copy: ElementCopy | undefined = this.copy(id);
+        return copy === undefined ? undefined : [copy.width, copy.height, copy.height > 0 ? copy.width / copy.height : undefined];
+    }
+
+    private copy(id: string): ElementCopy | undefined {
+        if (!this.copies.has(id)) {
+            const element: SourceElement | undefined = this.element(id);
+            this.copies.set(id, element === undefined || this.painter === undefined ? undefined : this.painter.elementCopy(this.pages, element));
+        }
+        return this.copies.get(id);
+    }
+
+    private element(id: string): SourceElement | undefined {
+        // CSS Images 4 §2.7: the function references the first element of the document that matches the selector.
+        if (this.ids === undefined) {
+            this.ids = new Map<string, SourceElement>();
+            const pending: Array<SourceElement> = [this.root];
+            while (pending.length > 0) {
+                const element: SourceElement = pending.pop() as SourceElement;
+                for (const name of SelectorMatcher.ID_ATTRIBUTES) {
+                    const value: string | undefined = element.getAttributeValue(name);
+                    if (value !== undefined && !this.ids.has(value)) {
+                        this.ids.set(value, element);
+                    }
+                }
+                const children: Array<SourceElement> = element.getChildren() as Array<SourceElement>;
+                for (let at: number = children.length - 1; at >= 0; at--) {
+                    pending.push(children[at]);
+                }
+            }
+        }
+        return this.ids.get(id);
+    }
+
+    private cyclic(element: SourceElement, style: ComputedStyle): boolean {
+        // CSS Images 4 §2.7.3: an element depends on its children and on what its element() functions reference.
+        if (this.users === undefined) {
+            if (this.boxes === undefined) {
+                return false;
+            }
+            this.users = new Map<ComputedStyle, ElementBox>();
+            this.index(this.boxes);
+        }
+        const user: ElementBox | undefined = this.users.get(style);
+        const target: ElementBox | undefined = this.principals.get(element);
+        return user !== undefined && target !== undefined && this.reaches(target, user, new Set<ElementBox>());
+    }
+
+    private index(box: ElementBox): void {
+        (this.users as Map<ComputedStyle, ElementBox>).set(box.style, box);
+        if (box.element !== undefined && box.pseudoElement === undefined && !this.principals.has(box.element)) {
+            this.principals.set(box.element, box);
+        }
+        for (const child of box.children) {
+            if (child.kind === "box") {
+                this.index(child);
+            }
+        }
+    }
+
+    private reaches(from: ElementBox, user: ElementBox, seen: Set<ElementBox>): boolean {
+        if (from === user) {
+            return true;
+        }
+        if (seen.has(from)) {
+            return false;
+        }
+        seen.add(from);
+        const found: Array<string> = [];
+        for (const property of IMAGE_PROPERTIES) {
+            this.references(from.style.values[property], found);
+        }
+        for (const child of from.children) {
+            if (child.kind === "box") {
+                if (this.reaches(child, user, seen)) {
+                    return true;
+                }
+            } else if (child.kind === "deferred") {
+                this.references(child.value, found);
+            }
+        }
+        return found.some((id: string): boolean => {
+            const element: SourceElement | undefined = this.element(id);
+            const target: ElementBox | undefined = element === undefined ? undefined : this.principals.get(element);
+            return target !== undefined && this.reaches(target, user, seen);
+        });
+    }
+
+    private references(value: CssValue | undefined, found: Array<string>): void {
+        if (value === undefined) {
+            return;
+        }
+        if (value.kind === "list") {
+            for (const item of value.items) {
+                this.references(item, found);
+            }
+        } else if (value.kind === "function") {
+            if (value.name === "element" && value.args[0]?.kind === "hash") {
+                found.push(value.args[0].value);
+            }
+            for (const argument of value.args) {
+                this.references(argument, found);
+            }
+        }
+    }
+
+    private isPaintServer(element: SourceElement): boolean {
+        const name: string = element.getName();
+        const colon: number = name.indexOf(":");
+        const namespace: string | undefined = colon === -1 ? element.getAttributeValue("xmlns") ?? this.root.getAttributeValue("xmlns") : this.prefixes.get(name.substring(0, colon));
+        return namespace !== undefined && SvgImage.NAMESPACES.includes(namespace) && PAINT_SERVERS.has(name.substring(colon + 1));
+    }
+
+    private paintSource(id: string, width: number, height: number, style: ComputedStyle): string | undefined {
+        // CSS Images 4 §2.7.1: an SVG paint server is painted over the concrete object size. An svg element that fills a rectangle
+        // with it finds it in the document, so the document's style sheet applies to it.
+        const key: string = JSON.stringify([id, width, height]);
+        let svg: SourceElement | undefined = this.rectangles.get(key);
+        if (svg === undefined) {
+            svg = new SourceElement("svg");
+            svg.setAttribute(new XMLAttribute("xmlns", SvgImage.NAMESPACES[0]));
+            svg.setAttribute(new XMLAttribute("width", "" + width));
+            svg.setAttribute(new XMLAttribute("height", "" + height));
+            const rectangle: SourceElement = new SourceElement("rect");
+            rectangle.setAttribute(new XMLAttribute("width", "100%"));
+            rectangle.setAttribute(new XMLAttribute("height", "100%"));
+            rectangle.setAttribute(new XMLAttribute("fill", "url(#" + id + ")"));
+            svg.addElement(rectangle);
+            this.rectangles.set(key, svg);
+        }
+        return this.formats.elementImage(svg, style);
+    }
+}

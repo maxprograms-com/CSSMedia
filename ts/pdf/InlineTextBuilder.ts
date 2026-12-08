@@ -250,7 +250,7 @@ export class InlineTextBuilder {
         const spacingAfter: Float64Array = new Float64Array(codepoints.length);
         this.spacing.apply(sequence, starts, codepoints, runs, combinations, spacingBefore, spacingAfter);
         const breaks: Uint8Array = this.opportunities.resolve(sequence, starts, codepoints, combinations);
-        const avoidance: Uint8Array = this.opportunities.avoidance(sequence, starts, breaks);
+        const avoidance: Uint8Array = this.opportunities.avoidance(sequence, starts, codepoints, breaks);
         this.shaper.hyphenate(items, starts, runs, breaks);
         const marks: Array<Hyphen | undefined> | undefined = this.shaper.emphasize(items);
         const autospace: Uint8Array = this.autospace.classes(codepoints, runs);

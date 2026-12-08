@@ -126,6 +126,7 @@ const NO_CUSTOMS: ReadonlyMap<string, CustomValue> = new Map<string, CustomValue
 const NO_DECLARATIONS: ReadonlyMap<string, DeclaredValue> = new Map<string, DeclaredValue>();
 const NON_NEGATIVE: ReadonlySet<string> = new Set<string>(["stroke-width", "stroke-miterlimit", "rx", "ry", "r", "width", "height", "path-length"]);
 const BOX_HINTS: ReadonlySet<string> = new Set<string>(["display", "width", "height", "overflow"]);
+const HOISTED: ReadonlySet<string> = new Set<string>(["svg", "g", "a", "switch", "use", "tspan", "textPath"]);
 const UNSCOPED: number = Number.NEGATIVE_INFINITY;
 const NO_LAYER: string = "";
 const FONT_DEPENDENCIES: ReadonlyArray<string> = ["writing-mode", "font-size", "font-family", "font-style", "font-weight", "font-width", "font-size-adjust", "line-height"];
@@ -1213,6 +1214,11 @@ export class SvgStyles {
             .sort((first: string, second: string) => this.priority(first) - this.priority(second));
         for (const property of properties) {
             this.standard(property, resolution);
+        }
+        const display: CssValue | undefined = values["display"];
+        if (display !== undefined && display.kind === "ident" && display.lower === "contents" && (node.element === this.root || !HOISTED.has(this.localName(node.element)))) {
+            // CSS Display 3 Appendix B: where the content cannot take the element's place, contents computes to none.
+            values["display"] = { kind: "ident", name: "none", lower: "none" };
         }
         if (parent === undefined && node.element === this.root) {
             this.rootValues = values;

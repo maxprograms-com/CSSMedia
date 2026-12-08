@@ -225,7 +225,7 @@ export class MathImage implements ImageFormat {
     key(drawing: ImageDrawing, href: string): string {
         // CSS Backgrounds 3 §2.5: a fixed background in a formula of the document is placed by the page box, so each place of the page box is a
         // drawing of its own; a formula file is a document whose viewport is the image itself.
-        const size: string = drawing.width + "x" + drawing.height;
+        const size: string = drawing.width + "x" + drawing.height + (drawing.shapes === true ? "s" : "");
         const page: readonly [number, number, number, number] | undefined = drawing.page;
         if (page === undefined || this.images.source(href) === undefined) {
             return size;
@@ -282,7 +282,12 @@ export class MathImage implements ImageFormat {
         const page: Rectangle | undefined = inFile ? { x: 0, y: 0, width, height } : (given === undefined ? undefined
             : { x: given[0] * across, y: height - (1 - given[1]) * down, width: given[2] * across, height: given[3] * down });
         const form: PdfPage = this.document.startForm(width, height, true);
-        const marks: ImageMarks = painter.formula(fragment, transform, form, content, [left, top, right - left, bottom - top], page);
+        let marks: ImageMarks = { links: [], destinations: [] };
+        if (request.shapes === true) {
+            painter.formulaShapes(fragment, transform, form, content, [left, top, right - left, bottom - top]);
+        } else {
+            marks = painter.formula(fragment, transform, form, content, [left, top, right - left, bottom - top], page);
+        }
         const resource: ImageResource = this.document.finishForm(form, [left, height - bottom, right - left, bottom - top], [1 / across, 0, 0, 1 / down, 0, 0]);
         resource.width = width;
         resource.height = height;

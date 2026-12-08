@@ -881,9 +881,6 @@ export class InlineLayout {
             } else if (item.kind === "out-of-flow" && item.node.kind === "box" && this.isPlace(item.node)) {
                 measured.places = measured.places ?? [];
                 measured.places.push(index);
-            } else if (item.kind === "object" && item.node.kind === "deferred") {
-                const value: CssValue = item.node.value;
-                throw new Error("The content value " + (value.kind === "function" ? value.name + "()" : value.kind === "url" ? "url()" : "image") + " is not implemented");
             } else if (item.kind === "object") {
                 textEnd = -1;
                 this.measurePadding(measured, open.length > 0 ? open[open.length - 1].style.values : sequence.style.values, position, text.starts[index + 1]);
@@ -1089,7 +1086,8 @@ export class InlineLayout {
         const flag: number = collapsible ? COLLAPSIBLE : ((mode === "preserve" || mode === "preserve-spaces") && wraps ? HANGING : 0);
         // §6.6: with anywhere and break-word "an otherwise unbreakable sequence of characters may be broken at an arbitrary
         // point if there are no otherwise-acceptable break points in the line".
-        const overflow: string = this.keyword("normal", values["overflow-wrap"]);
+        // §5.2: word-break: break-word acts as overflow-wrap: anywhere whatever the value of overflow-wrap.
+        const overflow: string = this.keyword("normal", values["word-break"]) === "break-word" ? "anywhere" : this.keyword("normal", values["overflow-wrap"]);
         const loose: number = !wraps || overflow === "normal" ? 0 : (overflow === "anywhere" ? ANYWHERE | MINIMUM_ANYWHERE : ANYWHERE);
         const codepoints: ReadonlyArray<number> = measured.text.codepoints;
         // §8.5: which fullwidth punctuation is set half-width at the start and at the end of a line; trim-all was applied

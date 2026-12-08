@@ -20,6 +20,7 @@
 
 import { TextNode } from "typesxml";
 import type { CssValue, FunctionValue } from "../css/values/CssValue.js";
+import { PropertyTable } from "../css/PropertyTable.js";
 import type { NamedValues } from "../pages/NamedValues.js";
 import { SourceElement } from "../parse/SourceElement.js";
 import type { BoxNode, ElementBox, TextSequence } from "./BoxTree.js";
@@ -83,7 +84,7 @@ export class GeneratedContent {
         this.values = values;
     }
 
-    evaluate(items: ReadonlyArray<CssValue>, text: ComputedStyle, state: ContentState): Array<BoxNode> {
+    evaluate(items: ReadonlyArray<CssValue>, text: ComputedStyle, state: ContentState, tocs: boolean = false): Array<BoxNode> {
         // CSS Content 3 §1: each value becomes an anonymous inline run of text or an inline replaced element; the values that
         // depend on layout or on other pages are kept for the stages that know them.
         const rightToLeft: boolean = this.isRightToLeft(text);
@@ -128,7 +129,10 @@ export class GeneratedContent {
                         } else {
                             nodes.push(value);
                         }
-                    } else {
+                    } else if (this.values.isImage(item)) {
+                        nodes.push(this.replaced(item, text));
+                    } else if (tocs && item.name === PropertyTable.TOC) {
+                        // A function with no meaning where it is used adds nothing, as element() of a name outside a margin box (GCPM 3 §1.2.2).
                         nodes.push({ kind: "deferred", value: item, style: text });
                     }
                     break;
@@ -149,11 +153,11 @@ export class GeneratedContent {
         return (image !== undefined && this.values.isImage(image)) || (type !== undefined && !(type.kind === "ident" && type.lower === "none"));
     }
 
-    marker(text: ComputedStyle, state: ContentState): Array<BoxNode> {
+    marker(text: ComputedStyle, state: ContentState, withImage: boolean = true): Array<BoxNode> {
         // CSS Lists 3 §3.2: with content normal, the marker holds the marker image followed by a space, or else the marker string
         // of list-style-type; with neither it has no contents.
         const image: CssValue | undefined = text.values["list-style-image"];
-        if (image !== undefined && this.values.isImage(image)) {
+        if (withImage && image !== undefined && this.values.isImage(image)) {
             const nodes: Array<BoxNode> = [this.replaced(image, text)];
             this.addText(nodes, " ", text, state.language);
             return nodes;
