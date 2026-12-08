@@ -75,6 +75,7 @@ CSSMedia replaces that pipeline with a single CSS stylesheet applied directly to
 - **Fonts**: OpenType, TrueType, collections, WOFF and WOFF 2.0 files, loaded from `@font-face` rules or a fonts folder, plus the 14 standard PDF fonts.
 - **Images**: readers for PNG, JPEG, JPEG 2000 and WebP, written in CSSMedia's own code.
 - **SVG and MathML**: SVG and MathML found in a document are handled as images.
+- **TeX and LaTeX formulas**: files with formulas written in TeX or LaTeX are converted to MathML and handled as images.
 - **Documentation**: the [User Manual](manual/CSSMedia.pdf) explains how to use CSSMedia, and the [CSS Reference](manual/CSSReference.pdf) is a separate PDF that lists everything the stylesheets can use, with a link to the specification of each entry.
 - **Dependencies**: XML is parsed with [TypesXML](https://www.npmjs.com/package/typesxml), language tags are handled with [TypesBCP47](https://www.npmjs.com/package/typesbcp47), CSS syntax is parsed with `css-tree`, and `pdfnative` provides font data and the shaping of Indic and other complex scripts.
 
@@ -273,7 +274,7 @@ Report problems and request features using GitHub Issues. For support, write to 
 
 ## Project Layout
 
-- `ts/`: source files, in folders by component (`css`, `fonts`, `images`, `layout`, `mathml`, `pages`, `paint`, `parse`, `pdf`, `svg`, `writer`)
+- `ts/`: source files, in folders by component (`css`, `fonts`, `images`, `layout`, `mathml`, `pages`, `paint`, `parse`, `pdf`, `svg`, `tex`, `writer`)
 - `dist/`: compiled JavaScript and declarations (`npm run build`)
 - `manual/`: source of the User Guide, written in DITA XML
 - `licenses/`: licenses of the included components

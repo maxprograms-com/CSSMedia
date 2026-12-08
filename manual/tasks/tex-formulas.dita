@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE task PUBLIC "-//OASIS//DTD DITA Task//EN" "task.dtd">
+<task id="tex-formulas">
+    <title>Show a formula written in TeX</title>
+    <shortdesc>A file with a formula written in TeX or LaTeX is an image. CSSMedia converts the formula to MathML and draws it as it draws any other formula.</shortdesc>
+    <taskbody>
+        <steps>
+            <step id="write-the-file">
+                <cmd>Write the formula in a file</cmd>
+                <info>
+                    <p>Save the formula in a text file in UTF-8. This file is <filepath>roots.tex</filepath>:</p>
+                </info>
+                <stepxmp>
+                    <pre>$x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}$
+</pre>
+                    <fig>
+                        <title>The formula of roots.tex</title>
+                        <image href="../images/tex-roots.tex" placement="break"/>
+                    </fig>
+                </stepxmp>
+                <info>
+                    <p>CSSMedia knows a TeX file from its content: a text that does not start as markup and has a command such as <codeph>\frac</codeph> or a formula between dollar signs. A name that ends in <filepath>.tex</filepath>, <filepath>.latex</filepath> or <filepath>.ltx</filepath> is enough for other text.</p>
+                </info>
+            </step>
+            <step id="show-the-file">
+                <cmd>Show the file</cmd>
+                <info>
+                    <p>Use <codeph>content</codeph>, as for any other image:</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">formula {
+    content: attr(src url);
+}
+</pre>
+                    <pre outputclass="language-xml">&lt;para>The roots are &lt;formula src="roots.tex"/>.&lt;/para>
+</pre>
+                </stepxmp>
+                <info>
+                    <p>The image is as large as the formula, and its baseline is the baseline of the line. The <codeph>font-size</codeph> and <codeph>color</codeph> of the element do not reach into the file. Set <codeph>width</codeph> or <codeph>height</codeph> to scale the formula.</p>
+                </info>
+            </step>
+            <step id="choose-the-tex-font">
+                <cmd>Choose the font</cmd>
+                <info>
+                    <p>Declare a font with a MATH table with <codeph>@font-face</codeph>, and name it in <codeph>-cssmedia-default-tex-font</codeph> on the root element:</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">@font-face {
+    font-family: "My Math Font";
+    src: url("fonts/my-math-font.otf");
+}
+
+:root {
+    -cssmedia-default-tex-font: "My Math Font";
+}
+</pre>
+                </stepxmp>
+                <info>
+                    <p>Every TeX file uses that font. A file can ask for its own font with <codeph>\setmathfont</codeph> of the <codeph>unicode-math</codeph> package. CSSMedia uses it when an <codeph>@font-face</codeph> rule of your style sheet gives it, by its family name or by its file name. With neither font, CSSMedia uses the standard Times fonts of <xref href="../glossaries/PDF.dita">PDF</xref>.</p>
+                </info>
+            </step>
+            <step id="number-equations">
+                <cmd>Number and refer to equations</cmd>
+                <info>
+                    <p>The numbered environments of LaTeX, <codeph>\label</codeph>, <codeph>\ref</codeph> and <codeph>\eqref</codeph> work inside one file. The numbers of each file start at 1:</p>
+                </info>
+                <stepxmp>
+                    <pre>\begin{align}
+    x + y &amp;= 5 \label{sum} \\
+    x - y &amp;= 1 \label{difference}
+\end{align}
+Add \eqref{sum} and \eqref{difference}.
+</pre>
+                    <fig>
+                        <title>Numbered equations</title>
+                        <image href="../images/tex-system.tex" placement="break"/>
+                    </fig>
+                </stepxmp>
+            </step>
+            <step id="use-a-preamble">
+                <cmd>Add a preamble when you need one</cmd>
+                <info>
+                    <p>A file can have a class, packages and its own commands:</p>
+                </info>
+                <stepxmp>
+                    <pre>\documentclass{article}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\newcommand{\vect}[1]{\mathbf{#1}}
+\begin{document}
+$\textcolor{blue}{\vect{F}} = m\vect{a}$
+\end{document}
+</pre>
+                    <fig>
+                        <title>A command and a color of the file</title>
+                        <image href="../images/tex-color.tex" placement="break"/>
+                    </fig>
+                </stepxmp>
+                <info>
+                    <p>The classes are <codeph>article</codeph>, <codeph>report</codeph>, <codeph>book</codeph>, <codeph>minimal</codeph> and <codeph>standalone</codeph>. The packages are:</p>
+                    <ul>
+                        <li><codeph>amsmath</codeph>, <codeph>amsopn</codeph>, <codeph>amsbsy</codeph>, <codeph>amstext</codeph>, <codeph>amssymb</codeph>, <codeph>amsfonts</codeph>, <codeph>amsxtra</codeph>, <codeph>amscd</codeph>, <codeph>amsgen</codeph></li>
+                        <li><codeph>mathtools</codeph>, <codeph>bm</codeph>, <codeph>cancel</codeph>, <codeph>stmaryrd</codeph>, <codeph>unicode-math</codeph></li>
+                        <li><codeph>mathrsfs</codeph>, <codeph>esint</codeph>, <codeph>wasysym</codeph>, <codeph>txfonts</codeph>, <codeph>pxfonts</codeph></li>
+                        <li><codeph>array</codeph>, <codeph>color</codeph>, <codeph>xcolor</codeph>, <codeph>graphics</codeph>, <codeph>graphicx</codeph>, <codeph>inputenc</codeph>, <codeph>fontenc</codeph>, <codeph>fontspec</codeph></li>
+                    </ul>
+                    <p>The support is for mathematics. A TeX file is a formula, not a document with sections or pages.</p>
+                </info>
+            </step>
+            <step id="read-the-warnings">
+                <cmd>Read the warnings</cmd>
+                <info>
+                    <p>CSSMedia reports each TeX error of a file and goes on. For example, an unknown command is reported as <codeph>Undefined control sequence</codeph>, and its name appears in a box in the formula. A file that cannot be read to its end, such as one with a definition that is not closed, is reported and not drawn.</p>
+                </info>
+            </step>
+        </steps>
+    </taskbody>
+</task>

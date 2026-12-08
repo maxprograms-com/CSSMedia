@@ -10,6 +10,13 @@
                 <tgroup cols="5">
                     <thead conkeyref="ref-headers/head-properties"><row><entry/><entry/><entry/><entry/><entry/></row></thead>
                     <tbody>
+                        <row id="row-default-tex-font">
+                            <entry><codeph>-cssmedia-default-tex-font</codeph></entry>
+                            <entry>Names the font of the TeX formulas that do not set an available font of their own. The font is declared with <codeph>@font-face</codeph>. It applies to the root element. CSSMedia extension.</entry>
+                            <entry><codeph>none</codeph> or a font family name</entry>
+                            <entry><codeph>none</codeph></entry>
+                            <entry>CSSMedia extension</entry>
+                        </row>
                         <row id="row-math-depth">
                             <entry><codeph>math-depth</codeph></entry>
                             <entry>The script level of an element: how many steps of script size it is below the text. It is inherited. The attribute <codeph>scriptlevel</codeph> sets it.</entry>

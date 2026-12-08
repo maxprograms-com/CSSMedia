@@ -87,6 +87,7 @@
             <li><xref href="../tasks/content-formulas.dita#content-formulas">Write a formula with Content MathML</xref> shows the elements that describe meaning.</li>
             <li><xref href="../tasks/break-formulas.dita#break-formulas">Break a long formula into lines</xref> shows how a wide formula is broken, scaled, elided or cut.</li>
             <li><xref href="../tasks/style-formulas.dita#style-formulas">Style a formula</xref> shows the attributes, the CSS rules, the math properties, the generated content and the equation numbers.</li>
+            <li><xref href="../tasks/tex-formulas.dita#tex-formulas">Show a formula written in TeX</xref> shows how to use files with TeX or LaTeX formulas.</li>
         </ul>
         <note>A formula is drawn with a font that has a <term>MATH table</term>: the data that tells a layout engine how high to raise a superscript, how thick a fraction bar is and which glyphs build a tall bracket. Choose that font in your style sheet, as <xref href="../tasks/place-formulas.dita#place-formulas/choose-the-font">Put a formula in your document</xref> shows.</note>
     </conbody>

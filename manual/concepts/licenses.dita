@@ -37,6 +37,20 @@
             <li>Published under <xref href="https://github.com/csstree/csstree/blob/master/LICENSE"
                     format="html" scope="external">MIT License</xref></li>
         </ul>
+        <p><b>LaTeX</b></p>
+        <ul>
+            <li>Available from <xref href="https://github.com/latex3/latex2e" scope="external"
+                    format="html"/></li>
+            <li>Published under <xref href="https://www.latex-project.org/lppl/lppl-1-3c/"
+                    format="html" scope="external">LaTeX Project Public License 1.3c</xref></li>
+        </ul>
+        <p><b>mathtools</b></p>
+        <ul>
+            <li>Available from <xref href="https://ctan.org/pkg/mathtools" scope="external"
+                    format="html"/></li>
+            <li>Published under <xref href="https://www.latex-project.org/lppl/lppl-1-3c/"
+                    format="html" scope="external">LaTeX Project Public License 1.3c</xref></li>
+        </ul>
         <p><b>Noto Fonts</b></p>
         <ul>
             <li>Available from <xref href="https://fonts.google.com/noto" scope="external"
@@ -89,6 +103,13 @@
                     href="https://github.com/unicode-org/cldr-json/blob/main/LICENSE" format="html"
                     scope="external">Unicode License v3</xref></li>
         </ul>
+        <p><b>unicode-math</b></p>
+        <ul>
+            <li>Available from <xref href="https://ctan.org/pkg/unicode-math" scope="external"
+                    format="html"/></li>
+            <li>Published under <xref href="https://www.latex-project.org/lppl/lppl-1-3c/"
+                    format="html" scope="external">LaTeX Project Public License 1.3c</xref></li>
+        </ul>
         <p><b>Universal Shaping Engine data</b></p>
         <ul>
             <li>Available from <xref href="https://github.com/microsoft/font-tools/tree/main/USE"
@@ -111,6 +132,13 @@
                     format="html"/></li>
             <li>Published under <xref href="https://github.com/w3c/webref/blob/main/LICENSE"
                     format="html" scope="external">MIT License</xref></li>
+        </ul>
+        <p><b>xcolor</b></p>
+        <ul>
+            <li>Available from <xref href="https://ctan.org/pkg/xcolor" scope="external"
+                    format="html"/></li>
+            <li>Published under <xref href="https://www.latex-project.org/lppl/lppl-1-3c/"
+                    format="html" scope="external">LaTeX Project Public License 1.3c</xref></li>
         </ul>
     </conbody>
 </concept>

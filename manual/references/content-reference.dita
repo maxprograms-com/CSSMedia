@@ -405,19 +405,7 @@
                                 <xref href="https://www.w3.org/TR/css-lists-3/#propdef-list-style-type" scope="external" format="html">CSS Lists 3 §3.4</xref>
                             </entry>
                         </row>
-                        <row valign="middle">
-                            <entry>
-                                <codeph>marker-side</codeph>
-                            </entry>
-                            <entry>Chooses whether an outside marker’s position follows the list item’s directionality or its parent’s.</entry>
-                            <entry>
-                                <codeph>match-self</codeph> or <codeph>match-parent</codeph>
-                            </entry>
-                            <entry />
-                            <entry>
-                                <xref href="https://www.w3.org/TR/css-lists-3/#propdef-marker-side" scope="external" format="html">CSS Lists 3 §3.7</xref>
-                            </entry>
-                        </row>
+                        <!-- TODO: marker-side -->
                         <row valign="middle">
                             <entry>
                                 <codeph>@counter-style</codeph>

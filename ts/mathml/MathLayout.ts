@@ -1350,10 +1350,9 @@ export class MathLayout {
         return COLLAPSING.has(this.keyword(box, "white-space-collapse") || "collapse") ? text.replace(COLLAPSIBLE_EDGES, "") : text;
     }
 
-    private glyphFor(code: number, box: ElementBox): readonly [FontInstance, number] | undefined {
+    private glyphFor(code: number, box: ElementBox, instance: FontInstance = this.metrics.firstFont(box.style.values)): readonly [FontInstance, number] | undefined {
         // The Editor's Draft §5.3.2, "get a glyph corresponding to a character c given a directionality dir": in rtl, the rtlm
         // variant of the glyph, or else the glyph of the mirrored character of a Bidi_Mirrored one, which fails without one.
-        const instance: FontInstance = this.metrics.firstFont(box.style.values);
         const glyph: number = this.lookup.glyphOf(instance.typeface.characters, code);
         if (glyph === 0) {
             return undefined;
@@ -1697,10 +1696,20 @@ export class MathLayout {
         return align === "left" ? (rtl ? 1 : 0) : (align === "right" ? (rtl ? 0 : 1) : 0.5);
     }
 
+    private radicalGlyph(box: ElementBox): readonly [FontInstance, number] | undefined {
+        // MathML Core §3.3.3.2 asks for "the glyph obtained for the character U+221A", so a first font without it falls back.
+        const found: readonly [FontInstance, number] | undefined = this.glyphFor(RADICAL, box);
+        if (found !== undefined) {
+            return found;
+        }
+        const fallback: FontInstance | undefined = this.metrics.matcher.fontFor(this.metrics.request(box.style.values), RADICAL);
+        return fallback === undefined ? undefined : this.glyphFor(RADICAL, box, fallback);
+    }
+
     private radicalSign(box: ElementBox, target: number): Shaped | undefined {
         // §3.3.3.1: the radical glyph, U+221A in the direction of the element, stretched to the target in the block dimension;
         // a font without a construction for it gives the glyph as it is.
-        const found: readonly [FontInstance, number] | undefined = this.glyphFor(RADICAL, box);
+        const found: readonly [FontInstance, number] | undefined = this.radicalGlyph(box);
         if (found === undefined) {
             return undefined;
         }
@@ -1710,7 +1719,7 @@ export class MathLayout {
     }
 
     private radicalWidth(box: ElementBox): number {
-        const found: readonly [FontInstance, number] | undefined = this.glyphFor(RADICAL, box);
+        const found: readonly [FontInstance, number] | undefined = this.radicalGlyph(box);
         return found === undefined ? 0 : this.preferredWidth(found[0], this.metrics.usedSize(box.style.values, found[0]), found[1]);
     }
 

@@ -9,7 +9,7 @@ An item is documented when a table row in a DITA topic of the manual ([CSSMedia.
 - `[ ]` This item is not documented.
 - `[-]` This item does not apply to PDF output (it needs time or interaction), so it is not documented and does not count in the percentages.
 
-The inventory has 113 selectors, 784 properties, 41 at-rules, and 104 descriptors.
+The inventory has 113 selectors, 785 properties, 41 at-rules, and 104 descriptors.
 
 The inventory follows the code. When a selector, property, at-rule, or descriptor is added to or removed from the code, its line is added to or removed from this file.
 
@@ -835,7 +835,7 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 - [x] list-style-image
 - [x] list-style-position
 - [x] list-style-type
-- [~] marker-side
+- [ ] marker-side
 
 ### CSS Generated Content for Paged Media 3 (css-gcpm-3)
 
@@ -1352,6 +1352,7 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 
 ### CSSMedia extensions
 
+- [x] -cssmedia-default-tex-font
 - [x] -cssmedia-lang
 - [x] -cssmedia-link
 - [x] -cssmedia-toc-depth

@@ -160,6 +160,7 @@
         <topicref href="tasks/content-formulas.dita"/>
         <topicref href="tasks/break-formulas.dita"/>
         <topicref href="tasks/style-formulas.dita"/>
+        <topicref href="tasks/tex-formulas.dita"/>
         <topicref href="references/mathml-chapter-reference.dita"/>
     </chapter>
 <!--

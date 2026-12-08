@@ -23,7 +23,7 @@
                     </row>
                     <row>
                         <entry>JPEG</entry>
-                        <entry>Baseline, extended and progressive files of 8 bits, in gray, RGB or CMYK, with the color profile of the file.</entry>
+                        <entry>Files of every JPEG process, lossless and arithmetic coding included, in gray, RGB or CMYK, with the color profile of the file.</entry>
                     </row>
                     <row>
                         <entry>WebP</entry>
