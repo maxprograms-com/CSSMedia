@@ -19,6 +19,9 @@
  *******************************************************************************/
 
 import type { CompactOutlines, SubroutineUsage } from "../fonts/CompactOutlines.js";
+import type { FontInstance } from "../fonts/Typeface.js";
+import type { PathData } from "../geometry/PathGeometry.js";
+import { PathGeometry } from "../geometry/PathGeometry.js";
 
 interface Entry {
     operator: number;
@@ -56,8 +59,132 @@ const LAST_PREDEFINED_CHARSET: number = 2;
 const ESCAPE: number = 12;
 const ENDCHAR: Buffer = Buffer.from([14]);
 const RETURN: Buffer = Buffer.from([11]);
+const FONT_BOUNDS: number = 5;
+const FONT_MATRIX: number = ESCAPED + 7;
+const ROS: number = ESCAPED + 30;
+const CID_COUNT: number = ESCAPED + 34;
+const STANDARD_STRINGS: number = 391;
+const DEFAULT_UNITS: number = 1000;
+const RLINETO: number = 5;
+const RRCURVETO: number = 8;
+const RMOVETO: number = 21;
+const FIXED: number = 65536;
 
 export class CffSubsetter {
+
+    convert(compact: CompactOutlines, used: ReadonlySet<number>, name: string, instance: FontInstance): Buffer {
+        // ISO 32000-2 §9.9.1 embeds "CFF " and not CFF2, so the outlines of the instance are written as a CID-keyed CFF
+        // font (Technical Note 5176 §18) whose CIDs are the glyph indexes.
+        const count: number = compact.count();
+        const glyphs: Array<Buffer> = [];
+        for (let glyph: number = 0; glyph < count; glyph++) {
+            glyphs.push(glyph === 0 || used.has(glyph) ? this.charString(compact.outline(glyph), instance.advances[glyph] ?? 0) : ENDCHAR);
+        }
+        const charStrings: Buffer = this.writeIndex(glyphs);
+        const charset: Buffer = Buffer.from(count > 1 ? [2, 0, 1, (count - 2) >> 8, (count - 2) & 0xFF] : [2]);
+        const select: Buffer = Buffer.from([3, 0, 1, 0, 0, 0, count >> 8, count & 0xFF]);
+        const header: Buffer = Buffer.from([1, 0, 4, 4]);
+        const names: Buffer = this.writeIndex([Buffer.from(name, "latin1")]);
+        const strings: Buffer = this.writeIndex([Buffer.from("Adobe", "latin1"), Buffer.from("Identity", "latin1")]);
+        const globals: Buffer = this.writeIndex([]);
+        const units: number = instance.metrics.unitsPerEm;
+        const bounds: Array<number> = instance.metrics.bounds.map((value: number, index: number) => index < 2 ? Math.floor(value) : Math.ceil(value));
+        const top: (charsetAt: number, selectAt: number, charStringsAt: number, fontsAt: number) => Buffer =
+            (charsetAt: number, selectAt: number, charStringsAt: number, fontsAt: number): Buffer => {
+                const parts: Array<Buffer> = [this.entry(ROS, [STANDARD_STRINGS, STANDARD_STRINGS + 1, 0])];
+                if (units !== DEFAULT_UNITS) {
+                    parts.push(this.entry(FONT_MATRIX, [1 / units, 0, 0, 1 / units, 0, 0]));
+                }
+                parts.push(this.entry(FONT_BOUNDS, bounds), this.entry(CID_COUNT, [count]), this.entry(CHARSET, [charsetAt]),
+                    this.entry(FONT_DICTIONARY_SELECT, [selectAt]), this.entry(CHAR_STRINGS, [charStringsAt]), this.entry(FONT_DICTIONARIES, [fontsAt]));
+                return this.writeIndex([Buffer.concat(parts)]);
+            };
+        const charsetAt: number = header.length + names.length + top(0, 0, 0, 0).length + strings.length + globals.length;
+        const selectAt: number = charsetAt + charset.length;
+        const charStringsAt: number = selectAt + select.length;
+        const fontsAt: number = charStringsAt + charStrings.length;
+        // §15: a Private DICT is required but has a length of 0 when every value is the default one.
+        const fonts: Buffer = this.writeIndex([this.entry(PRIVATE, [0, fontsAt])]);
+        return Buffer.concat([header, names, top(charsetAt, selectAt, charStringsAt, fontsAt), strings, globals, charset, select, charStrings, fonts]);
+    }
+
+    private charString(path: PathData | undefined, advance: number): Buffer {
+        // Technical Note 5177 §3 and §4: the width comes before the arguments of the first operator and is left out when it is
+        // defaultWidthX, which is 0 here; a contour closes by itself at the next rmoveto or at endchar.
+        const bytes: Array<number> = [];
+        const width: number = Math.round(advance * FIXED) / FIXED;
+        if (width !== 0) {
+            this.number(bytes, width);
+        }
+        let x: number = 0;
+        let y: number = 0;
+        let index: number = 0;
+        const add: () => void = (): void => {
+            // Each difference is taken between rounded positions, so rounding does not accumulate along the outline.
+            const nextX: number = Math.round((path as PathData).points[index++] * FIXED) / FIXED;
+            const nextY: number = Math.round((path as PathData).points[index++] * FIXED) / FIXED;
+            this.number(bytes, nextX - x);
+            this.number(bytes, nextY - y);
+            x = nextX;
+            y = nextY;
+        };
+        for (const verb of path?.verbs ?? []) {
+            if (verb === PathGeometry.CLOSE) {
+                continue;
+            }
+            add();
+            if (verb === PathGeometry.CURVE) {
+                add();
+                add();
+                bytes.push(RRCURVETO);
+            } else {
+                bytes.push(verb === PathGeometry.MOVE ? RMOVETO : RLINETO);
+            }
+        }
+        bytes.push(ENDCHAR[0]);
+        return Buffer.from(bytes);
+    }
+
+    private number(bytes: Array<number>, value: number): void {
+        // Technical Note 5177 §3.2: the integer forms by magnitude, and 255 for a 16.16 fixed number.
+        if (!Number.isInteger(value) || value < -32768 || value > 32767) {
+            const fixed: number = Math.round(value * FIXED);
+            bytes.push(255, (fixed >>> 24) & 0xFF, (fixed >>> 16) & 0xFF, (fixed >>> 8) & 0xFF, fixed & 0xFF);
+        } else if (value >= -107 && value <= 107) {
+            bytes.push(value + 139);
+        } else if (value >= 108 && value <= 1131) {
+            bytes.push(((value - 108) >> 8) + 247, (value - 108) & 0xFF);
+        } else if (value >= -1131 && value <= -108) {
+            bytes.push(((-value - 108) >> 8) + 251, (-value - 108) & 0xFF);
+        } else {
+            bytes.push(28, (value >> 8) & 0xFF, value & 0xFF);
+        }
+    }
+
+    private entry(operator: number, values: ReadonlyArray<number>): Buffer {
+        // Technical Note 5176 §4, Tables 3 to 5: a five byte integer, or a real number in nibbles ended by 0xf.
+        const operands: Array<Buffer> = values.map((value: number): Buffer => {
+            if (Number.isInteger(value)) {
+                const operand: Buffer = Buffer.alloc(5);
+                operand[0] = 29;
+                operand.writeInt32BE(value, 1);
+                return operand;
+            }
+            const nibbles: Array<number> = (String(value).match(/e-|[0-9.e-]/g) ?? []).map((text: string): number =>
+                text === "." ? 0xA : (text === "e" ? 0xB : (text === "e-" ? 0xC : (text === "-" ? 0xE : Number(text)))));
+            nibbles.push(0xF);
+            if (nibbles.length % 2 !== 0) {
+                nibbles.push(0xF);
+            }
+            const operand: Array<number> = [30];
+            for (let index: number = 0; index < nibbles.length; index += 2) {
+                operand.push((nibbles[index] << 4) | nibbles[index + 1]);
+            }
+            return Buffer.from(operand);
+        });
+        operands.push(Buffer.from(operator >= ESCAPED ? [ESCAPE, operator - ESCAPED] : [operator]));
+        return Buffer.concat(operands);
+    }
 
     subset(table: Buffer, used: ReadonlySet<number>, compact: CompactOutlines): Buffer {
         // Technical Note 5176 §5 to §19: the glyphs keep their indexes, so the charset and the CIDs stay as they are; the

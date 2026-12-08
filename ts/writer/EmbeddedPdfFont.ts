@@ -59,11 +59,6 @@ export class EmbeddedPdfFont extends PdfFont {
     constructor(file: PdfFile, instance: FontInstance, vertical: boolean, tag: string) {
         super();
         const tables: Readonly<Record<string, Buffer>> = instance.typeface.tables;
-        // ISO 32000-2 §9.9.1, Table 124, embeds "CFF " but not CFF2, which needs code that turns it into what PDF embeds, so
-        // until it exists the run stops instead of drawing wrong glyphs; a synthesized face is written from its own outlines.
-        if (tables["glyf"] === undefined && tables["CFF "] === undefined && tables["CFF2"] !== undefined && instance.emboldening === undefined) {
-            throw new Error("The font " + instance.typeface.names.postScriptName + " has CFF2 outlines, whose conversion for PDF is not implemented");
-        }
         this.file = file;
         this.instance = instance;
         this.vertical = vertical;
@@ -175,6 +170,10 @@ export class EmbeddedPdfFont extends PdfFont {
             const data: Buffer = new TrueTypeSubsetter().subset(written ? new GlyphInstancer().tables(this.instance, this.used) : tables, this.used);
             program = "/FontFile2 " + this.syntax.reference(this.file.addStream("/Length1 " + data.length, data, true));
             subtype = "CIDFontType2";
+        } else if (this.compact?.second === true) {
+            const cff: Buffer = new CffSubsetter().convert(this.compact, this.used, name, this.instance);
+            program = "/FontFile3 " + this.syntax.reference(this.file.addStream("/Subtype /CIDFontType0C", cff, true));
+            subtype = "CIDFontType0";
         } else if (tables["CFF "] === undefined) {
             // §9.8, Table 120: the font program is optional, and a font whose glyphs are only bitmaps has none.
             program = "";

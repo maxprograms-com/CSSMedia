@@ -72,8 +72,8 @@ const EXPERT_SUBSET_GLYPHS: Readonly<Record<number, number>> = { 1: 1, 13: 8, 14
 
 export class CompactOutlines {
 
+    readonly second: boolean;
     private readonly data: Buffer;
-    private readonly second: boolean;
     private readonly charStrings: Uint32Array;
     private readonly globals: Uint32Array;
     private readonly dictionaries: Array<FontDictionary> = [];
@@ -150,6 +150,10 @@ export class CompactOutlines {
             this.store = new VariationReader().store(data, store[0] + 2);
             this.scalars = builder.scalars(this.store, coordinates);
         }
+    }
+
+    count(): number {
+        return this.charStrings.length - 1;
     }
 
     bounds(glyph: number): OutlineBounds | undefined {
