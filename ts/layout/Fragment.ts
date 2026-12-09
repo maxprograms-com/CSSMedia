@@ -56,6 +56,7 @@ export interface BreakToken {
     positioned?: Array<PositionedCarry>;
     lines?: number;
     discards?: ElementBox;
+    spanner?: boolean;
 }
 
 export interface PositionedCarry {
@@ -112,7 +113,7 @@ export interface BoxFragment {
     token?: BreakToken;
     whole?: WholeBox;
     children?: Array<BoxFragment | LineFragment>;
-    rules?: Array<readonly [number, number, number]>;
+    rules?: Array<readonly [number, number, number, number, number, number]>;
 }
 
 export interface TextPiece {

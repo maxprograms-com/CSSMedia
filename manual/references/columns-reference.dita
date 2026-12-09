@@ -12,15 +12,15 @@
                     <tbody>
                         <row id="row-column-count">
                             <entry><codeph>column-count</codeph></entry>
-                            <entry>The number of columns. With <codeph>column-width</codeph> too, it is the most columns that fit.</entry>
+                            <entry>The number of columns. With <codeph>column-width</codeph> too, it is the most columns that fit. It applies to block containers, table cells and table captions included.</entry>
                             <entry><codeph>auto</codeph> or an integer of 1 or more</entry>
                             <entry><codeph>auto</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-multicol-2/#propdef-column-count" scope="external" format="html">CSS Multi-column 2 §4.2</xref></entry>
                         </row>
                         <row id="row-column-width">
                             <entry><codeph>column-width</codeph></entry>
-                            <entry>The least width of a column. The element gets as many columns of at least that width as fit, and the columns are widened to fill it.</entry>
-                            <entry><codeph>auto</codeph> or a length</entry>
+                            <entry>The least width of a column. The element gets as many columns of at least that width as fit, and the columns are widened to fill it. A width under 1px is used as 1px. The keywords take the width from the element: <codeph>stretch</codeph> is the width of the element, <codeph>min-content</codeph> and <codeph>max-content</codeph> are the narrowest and the widest its content can be, <codeph>fit-content</codeph> is the widest, limited to the width of the element but never under the narrowest, and <codeph>fit-content(</codeph>a length<codeph>)</codeph> does the same with the length in place of the width of the element. <codeph>contain</codeph> is the same as <codeph>stretch</codeph>, unless the element has an <codeph>aspect-ratio</codeph>: then the width is the largest that fits the containing block with that ratio. <codeph>calc-size()</codeph> takes one of those widths as its basis and applies its calculation to it, with <codeph>size</codeph> standing for the basis, so <codeph>calc-size(min-content, size * 2)</codeph> is twice the narrowest width. A percentage has nothing to refer to, so the element gets no columns from it, as with <codeph>auto</codeph>.</entry>
+                            <entry><codeph>auto</codeph>, a length of 0 or more, <codeph>stretch</codeph>, <codeph>contain</codeph>, <codeph>min-content</codeph>, <codeph>max-content</codeph>, <codeph>fit-content</codeph>, <codeph>fit-content(</codeph>a length<codeph>)</codeph> or <codeph>calc-size()</codeph></entry>
                             <entry><codeph>auto</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-multicol-2/#propdef-column-width" scope="external" format="html">CSS Multi-column 2 §4.1</xref></entry>
                         </row>
@@ -31,20 +31,68 @@
                             <entry>See the two properties</entry>
                             <entry><xref href="https://www.w3.org/TR/css-multicol-2/#propdef-columns" scope="external" format="html">CSS Multi-column 2 §4.3</xref></entry>
                         </row>
-                        <!-- TODO: the keywords thin, medium and thick of column-gap compute as normal, and the keywords of column-width are ignored, so the rows list only the values that work -->
                         <row id="row-column-gap">
                             <entry><codeph>column-gap</codeph></entry>
-                            <entry>The space between two columns. <codeph>normal</codeph> is 1em. A percentage is of the width of the element.</entry>
-                            <entry><codeph>normal</codeph> or a length or a percentage</entry>
+                            <entry>The space between two columns. <codeph>normal</codeph> is 1em. A percentage is of the width of the element. <codeph>thin</codeph>, <codeph>medium</codeph> and <codeph>thick</codeph> are 1px, 3px and 5px.</entry>
+                            <entry><codeph>normal</codeph>, a length, a percentage, <codeph>thin</codeph>, <codeph>medium</codeph> or <codeph>thick</codeph></entry>
                             <entry><codeph>normal</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-gaps-1/#propdef-column-gap" scope="external" format="html">CSS Gaps 1 §2.1</xref></entry>
                         </row>
                         <row id="row-column-rule">
                             <entry><codeph>column-rule</codeph>, <codeph>column-rule-width</codeph>, <codeph>column-rule-style</codeph>, <codeph>column-rule-color</codeph></entry>
-                            <entry>A line in the middle of the gap between two columns that have content. It has the width, the style and the color of a border, and it is as long as the columns. Give each property one value. The color is <codeph>currentcolor</codeph> when it is left out.</entry>
+                            <entry>A line in the middle of the gap between two columns that have content. It has the width, the style and the color of a border, and it is as long as the columns. Each property takes one value or a comma-separated list. The values go to the gaps in order and the list repeats when it is shorter than the number of gaps. <codeph>repeat(2, a, b)</codeph> repeats the values it holds, and <codeph>repeat(auto, a, b)</codeph> takes the gaps that the values before and after it leave over. <codeph>column-rule</codeph> takes a comma-separated list of rules, each with a width, a style and a color. A gap whose column is empty still uses its value. <codeph>inset</codeph> is drawn as <codeph>ridge</codeph> and <codeph>outset</codeph> as <codeph>groove</codeph>. The color is <codeph>currentcolor</codeph> when it is left out.</entry>
                             <entry>As the properties of a border</entry>
                             <entry><codeph>medium none currentcolor</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-multicol-2/#propdef-column-rule" scope="external" format="html">CSS Multi-column 2 §5.5</xref></entry>
+                        </row>
+                        <row id="row-column-rule-visibility-items">
+                            <entry><codeph>column-rule-visibility-items</codeph></entry>
+                            <entry>Decides which gaps get a rule, from the columns beside them. <codeph>between</codeph> draws a rule where both columns have content, <codeph>around</codeph> where at least one has, and <codeph>all</codeph> in every gap. <codeph>normal</codeph> is <codeph>between</codeph>.</entry>
+                            <entry><codeph>normal</codeph>, <codeph>all</codeph>, <codeph>around</codeph> or <codeph>between</codeph></entry>
+                            <entry><codeph>normal</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-gaps-1/#propdef-column-rule-visibility-items" scope="external" format="html">CSS Gaps 1 §3.4</xref></entry>
+                        </row>
+                        <row id="row-column-rule-inset">
+                            <entry><codeph>column-rule-inset</codeph>, <codeph>column-rule-inset-start</codeph>, <codeph>column-rule-inset-end</codeph>, <codeph>column-rule-inset-cap</codeph>, <codeph>column-rule-inset-cap-start</codeph>, <codeph>column-rule-inset-cap-end</codeph></entry>
+                            <entry>Shorten a column rule at its ends. A start inset moves the start of the rule toward its end, and an end inset moves its end toward its start. A negative value makes the rule longer. A percentage and <codeph>overlap-join</codeph> count as 0 at the ends of a gap. A rule shorter than its two insets together is not drawn.</entry>
+                            <entry>A length, a percentage or <codeph>overlap-join</codeph></entry>
+                            <entry><codeph>0</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-gaps-1/#propdef-column-rule-inset-cap-start" scope="external" format="html">CSS Gaps 1 §3.3</xref></entry>
+                        </row>
+                        <row id="row-column-rule-inset-junction">
+                            <entry><codeph>column-rule-inset-junction</codeph>, <codeph>column-rule-inset-junction-start</codeph>, <codeph>column-rule-inset-junction-end</codeph></entry>
+                            <entry>Shorten a rule where its gap meets another gap. The gaps between columns meet no other gap, so these properties change nothing in a multi-column element.</entry>
+                            <entry>A length, a percentage or <codeph>overlap-join</codeph></entry>
+                            <entry><codeph>0</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-gaps-1/#propdef-column-rule-inset-junction-start" scope="external" format="html">CSS Gaps 1 §3.3</xref></entry>
+                        </row>
+                        <row id="row-column-rule-break">
+                            <entry><codeph>column-rule-break</codeph></entry>
+                            <entry>Sets whether a rule breaks where its gap meets other gaps. The gaps between columns meet no other gap, so every value draws the same rule in a multi-column element.</entry>
+                            <entry><codeph>none</codeph>, <codeph>normal</codeph> or <codeph>intersection</codeph></entry>
+                            <entry><codeph>normal</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-gaps-1/#propdef-column-rule-break" scope="external" format="html">CSS Gaps 1 §3.2</xref></entry>
+                        </row>
+                        <row id="row-gap">
+                            <entry><codeph>gap</codeph>, <codeph>row-gap</codeph></entry>
+                            <entry><codeph>gap</codeph> sets <codeph>row-gap</codeph> and <codeph>column-gap</codeph>. A multi-column element has one row of columns, so <codeph>row-gap</codeph> changes nothing in it, and <codeph>gap</codeph> acts as <codeph>column-gap</codeph>.</entry>
+                            <entry>As <codeph>column-gap</codeph>, or one value for each of the two</entry>
+                            <entry><codeph>normal</codeph></entry>
+                            <entry><xref href="https://www.w3.org/TR/css-gaps-1/#propdef-gap" scope="external" format="html">CSS Gaps 1 §2.2</xref></entry>
+                        </row>
+                        <row id="row-row-rule">
+                            <entry><codeph>row-rule</codeph>, <codeph>row-rule-width</codeph>, <codeph>row-rule-style</codeph>, <codeph>row-rule-color</codeph>, <codeph>row-rule-visibility-items</codeph>, <codeph>row-rule-break</codeph>, <codeph>row-rule-inset</codeph>, <codeph>row-rule-inset-start</codeph>, <codeph>row-rule-inset-end</codeph>, <codeph>row-rule-inset-cap</codeph>, <codeph>row-rule-inset-cap-start</codeph>, <codeph>row-rule-inset-cap-end</codeph>, <codeph>row-rule-inset-junction</codeph>, <codeph>row-rule-inset-junction-start</codeph>, <codeph>row-rule-inset-junction-end</codeph></entry>
+                            <entry>Rules between rows of boxes. A multi-column element has one row of columns, so it has no row gap and none of these properties draws anything in it.</entry>
+                            <entry>As the column properties with the same ending</entry>
+                            <entry>As the column properties with the same ending</entry>
+                            <entry><xref href="https://www.w3.org/TR/css-gaps-1/#propdef-row-rule" scope="external" format="html">CSS Gaps 1 §4.4</xref></entry>
+                        </row>
+                        <row id="row-rule-shorthands">
+                            <entry><codeph>rule</codeph>, <codeph>rule-width</codeph>, <codeph>rule-style</codeph>, <codeph>rule-color</codeph>, <codeph>rule-visibility-items</codeph>, <codeph>rule-break</codeph>, <codeph>rule-inset</codeph>, <codeph>rule-inset-start</codeph>, <codeph>rule-inset-end</codeph>, <codeph>rule-inset-cap</codeph>, <codeph>rule-inset-junction</codeph></entry>
+                            <entry>Each sets the column property and the row property with the same ending to one value, so <codeph>rule: 2pt solid gray</codeph> sets <codeph>column-rule</codeph> and <codeph>row-rule</codeph>. In a multi-column element only the column property has an effect.</entry>
+                            <entry>As the column properties with the same ending</entry>
+                            <entry>As the column properties with the same ending</entry>
+                            <entry><xref href="https://www.w3.org/TR/css-gaps-1/#propdef-rule" scope="external" format="html">CSS Gaps 1 §4.4</xref></entry>
                         </row>
                         <row id="row-justify-content">
                             <entry><codeph>justify-content</codeph></entry>
@@ -55,15 +103,15 @@
                         </row>
                         <row id="row-column-fill">
                             <entry><codeph>column-fill</codeph></entry>
-                            <entry>How the content is shared between the columns. <codeph>balance</codeph> makes the columns as even as it can, at the top of an element with a height when the content fits in it, and on the last page when the columns run over pages. <codeph>auto</codeph> fills a column up to the height of the element, or to the end of the page, before it starts the next one.</entry>
-                            <entry><codeph>balance</codeph> or <codeph>auto</codeph></entry>
+                            <entry>How the content is shared between the columns. <codeph>balance</codeph> makes the columns as even as it can, at the top of an element with a height when the content fits in it, and on the last page when the columns run over pages. <codeph>balance-all</codeph> does the same, and when the columns run over pages it balances the columns of every page, so the content is shared between all of them and no page but the last is filled to the bottom. <codeph>auto</codeph> fills a column up to the height of the element, or to the end of the page, before it starts the next one.</entry>
+                            <entry><codeph>balance</codeph>, <codeph>balance-all</codeph> or <codeph>auto</codeph></entry>
                             <entry><codeph>balance</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-multicol-2/#propdef-column-fill" scope="external" format="html">CSS Multi-column 2 §8.1</xref></entry>
                         </row>
                         <row id="row-column-span">
                             <entry><codeph>column-span</codeph></entry>
-                            <entry>On a block inside the multi-column element, <codeph>all</codeph> makes it as wide as the element, across all the columns. The content before it and the content after it are laid out in columns of their own, and the columns before it are balanced whatever <codeph>column-fill</codeph> says.</entry>
-                            <entry><codeph>none</codeph> or <codeph>all</codeph></entry>
+                            <entry>On a block inside the multi-column element, <codeph>all</codeph> makes it as wide as the element, across all the columns. The block can be a child or deeper, as long as it is in the same formatting context as the element and no box between them is a containing block for fixed-position boxes, as a box with <codeph>transform</codeph> or <codeph>filter</codeph> is. A block that is deeper cuts the boxes that hold it where it stands, and they go on after it. The content before it and the content after it are laid out in columns of their own, and the columns before it are balanced whatever <codeph>column-fill</codeph> says. A number makes it as wide as that many columns and the gaps between them, from the first column. A number as large as the count of columns is the same as <codeph>all</codeph>, and 1 is the same as <codeph>none</codeph>. <codeph>auto</codeph> gives no span to a block whose narrowest width is under one column, and else the fewest columns that are wider than its narrowest width, up to all of them.</entry>
+                            <entry><codeph>none</codeph>, a whole number of 1 or more, <codeph>all</codeph> or <codeph>auto</codeph></entry>
                             <entry><codeph>none</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-multicol-2/#propdef-column-span" scope="external" format="html">CSS Multi-column 2 §7.1</xref></entry>
                         </row>

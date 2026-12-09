@@ -50,6 +50,7 @@ export interface UsedSizes {
     natural?: NaturalSizes;
     calculations?: Array<CalcNode | undefined>;
     extras?: readonly [number, number];
+    containingBlock?: number;
 }
 
 const NO_UNITS: RelativeUnits = { size: (): number | undefined => undefined };
@@ -298,7 +299,7 @@ export class BoxSizes {
         return sizes;
     }
 
-    private calculated(sizes: UsedSizes, slot: number, value: CssValue, extra: number, basis?: number): void {
+    private flattened(value: CssValue): readonly [CalcNode, CssValue] | undefined {
         // CSS Values 5 §10.1: with a calc-size() as its basis, the basis of the outer function "is replaced with that of
         // the inner function", whose calculation "is substituted into the outer function's calc-size calculation."
         let calculation: CalcNode | undefined;
@@ -308,14 +309,32 @@ export class BoxSizes {
             const node: CalcNode | undefined = argument.kind === "calc" ? argument.root
                 : (argument.kind === "length" ? { kind: "leaf", value: argument.px, unit: "px" } : (argument.kind === "percentage" ? { kind: "leaf", value: argument.value, unit: "%" } : undefined));
             if (node === undefined) {
-                return;
+                return undefined;
             }
             calculation = calculation === undefined ? node : this.lengths.substituted(calculation, node);
             current = current.args[0];
         }
-        if (calculation === undefined) {
+        return calculation === undefined ? undefined : [calculation, current];
+    }
+
+    calculatedSize(value: CssValue, measure: (basis: CssValue) => number | undefined): number | undefined {
+        // CSS Values 5 §10.2: the size that the basis gives is modified to be the calculation, with size standing for the basis's own size;
+        // with the basis any the result is the calculation, and a percentage in it that is not definite is zero.
+        const flat: readonly [CalcNode, CssValue] | undefined = this.flattened(value);
+        if (flat === undefined) {
+            return undefined;
+        }
+        const measured: number | undefined = flat[1].kind === "ident" && flat[1].lower === "any" ? 0 : measure(flat[1]);
+        return measured === undefined ? undefined : Math.max(0, this.lengths.sized(this.lengths.percentFree(flat[0], 0), measured) ?? measured);
+    }
+
+    private calculated(sizes: UsedSizes, slot: number, value: CssValue, extra: number, basis?: number): void {
+        const flat: readonly [CalcNode, CssValue] | undefined = this.flattened(value);
+        if (flat === undefined) {
             return;
         }
+        let calculation: CalcNode = flat[0];
+        const current: CssValue = flat[1];
         const field: SizeField = BoxSizes.FIELDS[slot];
         const definite: number | undefined = this.size(0, current, basis);
         if (definite !== undefined || (current.kind === "ident" && current.lower === "any")) {

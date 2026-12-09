@@ -959,59 +959,59 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 
 ### CSS Multi-column 2 (css-multicol-2)
 
-- [~] column-count
-- [~] column-fill
-- [~] column-span
-- [~] column-width
-- [~] columns
+- [x] column-count
+- [x] column-fill
+- [x] column-span
+- [x] column-width
+- [x] columns
 
 ### CSS Gaps 1 (css-gaps-1)
 
-- [~] column-gap
-- [~] column-rule
-- [ ] column-rule-break
-- [~] column-rule-color
-- [ ] column-rule-inset
-- [ ] column-rule-inset-cap
-- [ ] column-rule-inset-cap-end
-- [ ] column-rule-inset-cap-start
-- [ ] column-rule-inset-end
-- [ ] column-rule-inset-junction
-- [ ] column-rule-inset-junction-end
-- [ ] column-rule-inset-junction-start
-- [ ] column-rule-inset-start
-- [~] column-rule-style
-- [ ] column-rule-visibility-items
-- [~] column-rule-width
-- [ ] gap
-- [ ] row-gap
-- [ ] row-rule
-- [ ] row-rule-break
-- [ ] row-rule-color
-- [ ] row-rule-inset
-- [ ] row-rule-inset-cap
-- [ ] row-rule-inset-cap-end
-- [ ] row-rule-inset-cap-start
-- [ ] row-rule-inset-end
-- [ ] row-rule-inset-junction
-- [ ] row-rule-inset-junction-end
-- [ ] row-rule-inset-junction-start
-- [ ] row-rule-inset-start
-- [ ] row-rule-style
-- [ ] row-rule-visibility-items
-- [ ] row-rule-width
-- [ ] rule
-- [ ] rule-break
-- [ ] rule-color
-- [ ] rule-inset
-- [ ] rule-inset-cap
-- [ ] rule-inset-end
-- [ ] rule-inset-junction
-- [ ] rule-inset-start
+- [x] column-gap
+- [x] column-rule
+- [x] column-rule-break
+- [x] column-rule-color
+- [x] column-rule-inset
+- [x] column-rule-inset-cap
+- [x] column-rule-inset-cap-end
+- [x] column-rule-inset-cap-start
+- [x] column-rule-inset-end
+- [x] column-rule-inset-junction
+- [x] column-rule-inset-junction-end
+- [x] column-rule-inset-junction-start
+- [x] column-rule-inset-start
+- [x] column-rule-style
+- [x] column-rule-visibility-items
+- [x] column-rule-width
+- [x] gap
+- [x] row-gap
+- [x] row-rule
+- [x] row-rule-break
+- [x] row-rule-color
+- [x] row-rule-inset
+- [x] row-rule-inset-cap
+- [x] row-rule-inset-cap-end
+- [x] row-rule-inset-cap-start
+- [x] row-rule-inset-end
+- [x] row-rule-inset-junction
+- [x] row-rule-inset-junction-end
+- [x] row-rule-inset-junction-start
+- [x] row-rule-inset-start
+- [x] row-rule-style
+- [x] row-rule-visibility-items
+- [x] row-rule-width
+- [x] rule
+- [x] rule-break
+- [x] rule-color
+- [x] rule-inset
+- [x] rule-inset-cap
+- [x] rule-inset-end
+- [x] rule-inset-junction
+- [x] rule-inset-start
 - [ ] rule-overlap
-- [ ] rule-style
-- [ ] rule-visibility-items
-- [ ] rule-width
+- [x] rule-style
+- [x] rule-visibility-items
+- [x] rule-width
 
 ### CSS Flexbox 1 (css-flexbox-1)
 

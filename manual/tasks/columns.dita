@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE task PUBLIC "-//OASIS//DTD DITA Task//EN" "task.dtd">
 <task id="columns">
-    <title>Flow text into columns</title>
+    <title>Multiple columns</title>
     <shortdesc>A multi-column element flows its content down a first column, then down the next one, and so on, as a newspaper does. You choose the number of columns or their width, the space between them and a line to draw there. The <xref href="../references/columns-chapter-reference.dita#columns-chapter-reference">columns reference</xref> lists the properties used here.</shortdesc>
     <taskbody>
         <context>
@@ -28,6 +28,7 @@
                 </stepxmp>
                 <info>
                     <p>Set <codeph>column-width</codeph> instead to give the least width of a column. The element gets as many columns of that width as fit, and the columns are widened to fill the element. When you give both, <codeph>column-count</codeph> is the most columns that you get. The shorthand <codeph>columns</codeph> sets both: <codeph>columns: 3</codeph> and <codeph>columns: 12em</codeph> are valid.</p>
+                    <p>The width can also come from the content. <codeph>column-width: max-content</codeph> uses the width of the widest line of the content, <codeph>min-content</codeph> the width of its longest word, and <codeph>stretch</codeph> the width of the element, which gives one column. <codeph>fit-content</codeph> is the widest line, limited to the width of the element but never narrower than the longest word, and <codeph>fit-content(40pt)</codeph> uses 40pt in place of the width of the element. All the columns have the same width.</p>
                     <p>A multi-column element is a new formatting context. A float before it does not reach into its columns: the element stands beside the float, narrower, and its columns share the width that is left.</p>
                 </info>
             </step>
@@ -45,7 +46,20 @@
 </pre>
                 </stepxmp>
                 <info>
-                    <p>A rule is drawn only between two columns that have content.</p>
+                    <p>To vary the rules, give a property a list. This draws a red and a blue rule in turn, and the first and the last gap a green one:</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">article {
+    column-rule-style: solid;
+    column-rule-color: red, blue;
+}
+article.framed {
+    column-rule-color: green, repeat(auto, red, blue), green;
+}
+</pre>
+                </stepxmp>
+                <info>
+                    <p>A rule is drawn only between two columns that have content.<codeph>column-rule-style: inset</codeph> is drawn as <codeph>ridge</codeph> and <codeph>outset</codeph> as <codeph>groove</codeph>. A <codeph>column-width</codeph> under 1px is used as 1px.</p>
                 </info>
             </step>
             <step id="place-the-columns">
@@ -94,6 +108,17 @@
                 </stepxmp>
                 <info>
                     <p>The columns of an element with a <codeph>height</codeph> are as tall as the element, and so are the rules between them. When the content is short, balanced columns share it evenly at the top of the element. When it is too long for the height, the columns are filled one by one.</p>
+                    <p>When the columns run over several pages, <codeph>column-fill: balance</codeph> fills every page but the last down to the bottom and balances only the last one. Use <codeph>column-fill: balance-all</codeph> to balance every page. The content is spread over the fewest pages that hold it, and the columns of each page are as tall as each other, so no page but the last is filled to the bottom:</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">article {
+    column-count: 3;
+    column-fill: balance-all;
+}
+</pre>
+                </stepxmp>
+                <info>
+                    <p>Outside pages, and before an element that spans the columns, <codeph>balance-all</codeph> works as <codeph>balance</codeph>.</p>
                 </info>
             </step>
             <step id="break-the-columns">
@@ -115,7 +140,7 @@
             <step id="span-the-columns">
                 <cmd>Let a heading go across the columns</cmd>
                 <info>
-                    <p>A block element inside the multi-column element can have <codeph>column-span: all</codeph>. It is as wide as the element, and the content before it and the content after it are laid out in columns of their own. The columns before it are as even as they can be, whatever <codeph>column-fill</codeph> says:</p>
+                    <p>A block element inside the multi-column element can have <codeph>column-span: all</codeph>, even when it is inside other blocks of the element. Those blocks are cut where it stands and go on after it, unless one of them has a <codeph>transform</codeph> or another property that makes it the containing block of fixed-position boxes: then the block stays in its column. The spanning block is as wide as the element, and the content before it and the content after it are laid out in columns of their own. The columns before it are as even as they can be, whatever <codeph>column-fill</codeph> says. A number, as in <codeph>column-span: 2</codeph>, makes the block as wide as that many columns, from the first one, and <codeph>auto</codeph> picks the number from the narrowest width of the block:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">article h {
@@ -125,13 +150,25 @@
 </pre>
                 </stepxmp>
             </step>
+            <step id="columns-with-a-height">
+                <cmd>Give the columns a height</cmd>
+                <info>
+                    <p>When a <codeph>height</codeph> or <codeph>max-height</codeph> leaves too little room for the content, the extra columns are added after the last one, outside the element, on the same page. A column break after the last column still sends the content to the next page. A table cell can be a multi-column element too:</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">cell {
+    display: table-cell;
+    column-count: 2;
+}
+</pre>
+                </stepxmp>
+            </step>
             <step id="columns-and-pages">
                 <cmd>Use columns across pages</cmd>
                 <info>
-                    <p>When the content is longer than the page, the columns go on to the next page. Each page has its own columns, and the text reads in order through all of them. On every page but the last, the columns go down to the bottom of the page. On the last page they are balanced, unless you set <codeph>column-fill: auto</codeph>.</p>
+                    <p>When the content is longer than the page, the columns go on to the next page. Each page has its own columns, and the text reads in order through all of them. On every page but the last, the columns go down to the bottom of the page. On the last page they are balanced, unless you set <codeph>column-fill: auto</codeph>. With <codeph>column-fill: balance-all</codeph>, the columns of every page are balanced instead.</p>
                 </info>
             </step>
-            <!-- TODO: column-span with a number, column-fill: balance-all and the lists, break and inset values of the column rule properties are read and change nothing; document them when they are drawn -->
             <step id="columns-in-vertical-text">
                 <cmd>Use columns in vertical text</cmd>
                 <info>

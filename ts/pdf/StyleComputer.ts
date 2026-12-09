@@ -123,6 +123,7 @@ const LINE_STYLES: ReadonlyMap<string, string> = new Map<string, string>([
     ["border-inline-start-width", "border-inline-start-style"], ["border-inline-end-width", "border-inline-end-style"]
 ]);
 const RULE_WIDTHS: ReadonlySet<string> = new Set<string>(["column-rule-width", "row-rule-width"]);
+const GAP_PROPERTIES: ReadonlySet<string> = new Set<string>(["column-gap", "row-gap"]);
 const OVERFLOW_AXES: ReadonlyMap<string, string> = new Map<string, string>([
     ["overflow-x", "overflow-y"], ["overflow-y", "overflow-x"], ["overflow-block", "overflow-inline"], ["overflow-inline", "overflow-block"]
 ]);
@@ -1231,6 +1232,11 @@ export class StyleComputer {
         }
         if (RULE_WIDTHS.has(property)) {
             return this.lineWidths(value, units);
+        }
+        if (GAP_PROPERTIES.has(property) && value.kind === "ident" && LINE_WIDTHS.has(value.lower)) {
+            // CSS Gaps 1 §2.1: a <line-width> is a gap, "specified keyword, else a computed <length-percentage>", and CSS Borders 4 §2.3 gives
+            // thin, medium and thick as 1px, 3px and 5px.
+            return this.lineWidth(value, units);
         }
         const style: string | undefined = LINE_STYLES.get(property);
         if (style !== undefined) {

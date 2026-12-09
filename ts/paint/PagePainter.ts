@@ -41,6 +41,7 @@ import type { BackgroundPlace } from "./BackgroundPainter.js";
 import { BackgroundPainter } from "./BackgroundPainter.js";
 import type { CornerRadii, PhysicalSides } from "./BorderPainter.js";
 import { BorderPainter } from "./BorderPainter.js";
+import { GapDecorations } from "./GapDecorations.js";
 import type { ColorOutput } from "./ColorOutput.js";
 import type { ImageMarks } from "./ImagePainter.js";
 import { ImagePainter } from "./ImagePainter.js";
@@ -167,6 +168,7 @@ export class PagePainter {
     private readonly document: PdfDocument;
     private readonly sizes: BoxSizes = new BoxSizes((): number | undefined => undefined);
     private readonly displays: DisplayTypes = new DisplayTypes();
+    private readonly decorations: GapDecorations = new GapDecorations();
     private readonly transforms: BoxTransforms = new BoxTransforms(this.sizes);
     private readonly pseudoKeys: WeakMap<SourceElement, Map<string, ElementBox>> = new WeakMap<SourceElement, Map<string, ElementBox>>();
     private readonly forced: WeakSet<ElementBox> = new WeakSet<ElementBox>();
@@ -2092,22 +2094,42 @@ export class PagePainter {
         // CSS Multicol 1 §4: a column rule is drawn in the middle of the gap between two columns that have content, and it takes
         // the width, style and color that a border does.
         const style: ComputedStyle = fragment.box.style;
-        const line: string = this.keyword(style.values["column-rule-style"]);
-        const given: CssValue | undefined = style.values["column-rule-width"];
-        const width: number = given === undefined ? 3 : (given.kind === "ident" ? (RULE_WIDTHS.get(given.lower) ?? 3) : this.sizes.pixels(given, 0));
-        if (line === "none" || line === "hidden" || width <= 0) {
-            return;
-        }
-        const named: CssValue | undefined = style.values["column-rule-color"];
-        const color: CssValue | undefined = named === undefined || (named.kind === "ident" && named.lower === "currentcolor") ? style.values["color"] : named;
+        const styleList: CssValue | undefined = style.values["column-rule-style"];
+        const widthList: CssValue | undefined = style.values["column-rule-width"];
+        const colorList: CssValue | undefined = style.values["column-rule-color"];
         const inner: Transform = this.sizes.compose(transform, this.sizes.inside(fragment, frame));
         const vertical: boolean = (this.sizes.frame(style) & BoxSizes.VERTICAL) !== 0;
-        for (const [inline, block, extent] of fragment.rules ?? []) {
-            const area: readonly [number, number, number, number] = this.sizes.mapped(inner, inline - width / 2, block, width, extent);
+        // CSS Gaps 1 §3.4: normal is between in a multicol container, so a rule needs content in both adjacent columns; around needs one.
+        const visibility: string = this.keyword(style.values["column-rule-visibility-items"]);
+        const required: number = visibility === "all" ? 0 : (visibility === "around" ? 1 : 2);
+        // §3.3: the ends of a column gap are cap segment endpoints, and a positive start inset moves the start toward the end of the gap.
+        const capStart: number = this.inset(style.values["column-rule-inset-cap-start"]);
+        const capEnd: number = this.inset(style.values["column-rule-inset-cap-end"]);
+        // CSS Gaps 1 §4.6: a gap with no rule, because a column is empty or the gap lies at a fragmentation break, still takes its value.
+        for (const [inline, block, extent, gap, gaps, adjacent] of fragment.rules ?? []) {
+            if (adjacent < required || extent - capStart - capEnd <= 0) {
+                continue;
+            }
+            const specified: string = this.keyword(styleList === undefined ? undefined : this.decorations.valueFor(styleList, gap, gaps));
+            // §4: the values "are interpreted as in the collapsing border model", where inset acts as ridge and outset as groove.
+            const line: string = specified === "inset" ? "ridge" : (specified === "outset" ? "groove" : specified);
+            const given: CssValue | undefined = widthList === undefined ? undefined : this.decorations.valueFor(widthList, gap, gaps);
+            const width: number = given === undefined ? 3 : (given.kind === "ident" ? (RULE_WIDTHS.get(given.lower) ?? 3) : this.sizes.pixels(given, 0));
+            if (line === "none" || line === "hidden" || width <= 0) {
+                continue;
+            }
+            const named: CssValue | undefined = colorList === undefined ? undefined : this.decorations.valueFor(colorList, gap, gaps);
+            const color: CssValue | undefined = named === undefined || (named.kind === "ident" && named.lower === "currentcolor") ? style.values["color"] : named;
+            const area: readonly [number, number, number, number] = this.sizes.mapped(inner, inline - width / 2, block + capStart, width, extent - capStart - capEnd);
             const widths: PhysicalSides = vertical ? [width, 0, 0, 0] : [0, 0, 0, width];
             const styles: ReadonlyArray<string> = vertical ? [line, "none", "none", "none"] : ["none", "none", "none", line];
             this.borders.paint({ x: area[0], y: area[1], width: area[2], height: area[3] }, widths, styles, [color, color, color, color], style, pdf);
         }
+    }
+
+    private inset(value?: CssValue): number {
+        // CSS Gaps 1 §3.3: a percentage refers to the crossing gap width, which is 0 at the ends of a column gap, and overlap-join is 0 at a cap.
+        return value === undefined || value.kind === "ident" || value.kind === "percentage" ? 0 : this.sizes.pixels(value, 0);
     }
 
     formulaShapes(fragment: BoxFragment, transform: Transform, pdf: PdfPage, drawing: BoxContent, area: Box): void {
