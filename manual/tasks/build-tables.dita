@@ -57,7 +57,6 @@ cell    { display: table-cell; padding: 2pt 6pt; }
 }
 </pre>
                 </stepxmp>
-                <!-- TODO: caption-side: inline-start and inline-end place the caption above the table -->
             </step>
             <step id="describe-the-columns">
                 <cmd>Describe the columns</cmd>

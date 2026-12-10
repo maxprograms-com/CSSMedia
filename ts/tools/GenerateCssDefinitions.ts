@@ -102,6 +102,17 @@ const PROSE_ALIASES: ReadonlyArray<readonly [string, string, string]> = [["-webk
 
 const SCREEN_ONLY_DESCRIPTORS: ReadonlySet<string> = new Set<string>(["@font-face font-display", "@font-feature-values font-display"]);
 
+interface ValuePrerequisite {
+    spec: string;
+    property: string;
+    values: string;
+    requires: ReadonlyArray<string>;
+}
+
+const VALUE_PREREQUISITES: ReadonlyArray<ValuePrerequisite> = [
+    { spec: "css-logical-1", property: "caption-side", values: "inline-start | inline-end", requires: ["left", "right"] }
+];
+
 const PROSE_GRAMMARS: ReadonlyMap<string, readonly [string, string]> = new Map<string, readonly [string, string]>([
     ["css-content-3 string-set", ["none | [ <custom-ident> <string>+ ]#",
         "none | [ <custom-ident> [ <string> | <counter()> | <counters()> | <content()> | <attr()> | contents ]+ ]#"]],
@@ -208,12 +219,17 @@ interface Candidate<T> {
     source: Source;
 }
 
+interface Extension {
+    grammar: string;
+    source: Source;
+}
+
 class CssDefinitionsGenerator {
 
     private readonly outputFile: string;
     private readonly svgFile: string;
     private readonly properties: Map<string, Array<Candidate<WebrefProperty>>> = new Map<string, Array<Candidate<WebrefProperty>>>();
-    private readonly extensions: Map<string, Array<string>> = new Map<string, Array<string>>();
+    private readonly extensions: Map<string, Array<Extension>> = new Map<string, Array<Extension>>();
     private readonly aliases: Map<string, Alias> = new Map<string, Alias>();
     private readonly descriptorAliases: Map<string, Alias> = new Map<string, Alias>();
     private readonly atRules: Map<string, Array<Candidate<WebrefAtRule>>> = new Map<string, Array<Candidate<WebrefAtRule>>>();
@@ -463,11 +479,12 @@ class CssDefinitionsGenerator {
                 if (property.value !== undefined) {
                     this.add(this.properties, property.name, { item: property, grammar: this.plainQuotes(property.value), source });
                 } else if (property.newValues !== undefined) {
-                    const known: Array<string> | undefined = this.extensions.get(property.name);
+                    const extension: Extension = { grammar: this.plainQuotes(property.newValues), source };
+                    const known: Array<Extension> | undefined = this.extensions.get(property.name);
                     if (known === undefined) {
-                        this.extensions.set(property.name, [this.plainQuotes(property.newValues)]);
+                        this.extensions.set(property.name, [extension]);
                     } else {
-                        known.push(this.plainQuotes(property.newValues));
+                        known.push(extension);
                     }
                 } else if (property.legacyAliasOf !== undefined) {
                     const known: Alias | undefined = this.aliases.get(property.name);
@@ -649,7 +666,8 @@ class CssDefinitionsGenerator {
 
     private propertyEntry(name: string, chosen: Candidate<WebrefProperty>, all: ReadonlyMap<string, Candidate<WebrefProperty>>): string {
         const property: WebrefProperty = chosen.item;
-        const value: string = this.withAlternatives(this.proseGrammar(name, chosen.source.shortname, chosen.grammar as string), this.extensionsOf(name, chosen, all));
+        const base: string = this.proseGrammar(name, chosen.source.shortname, chosen.grammar as string);
+        const value: string = this.withAlternatives(base, this.extensionsOf(name, chosen, base, all));
         return "    { name: " + this.literal(name) + ", value: " + this.literal(value) + this.field("initial", property.initial)
             + this.field("appliesTo", property.appliesTo) + this.field("inherited", property.inherited) + this.field("percentages", property.percentages)
             + this.field("computedValue", property.computedValue) + this.field("logicalPropertyGroup", property.logicalPropertyGroup)
@@ -679,6 +697,11 @@ class CssDefinitionsGenerator {
             }
             if (chosen !== undefined) {
                 chosenProperties.set(name, chosen);
+            }
+        }
+        for (const prerequisite of VALUE_PREREQUISITES) {
+            if (!(this.extensions.get(prerequisite.property) ?? []).some((extension: Extension) => extension.source.shortname === prerequisite.spec)) {
+                console.log("No new values of " + prerequisite.property + " are found in " + prerequisite.spec + "; the condition read from its text is not needed");
             }
         }
         this.addMatchText(chosenProperties);
@@ -743,7 +766,8 @@ class CssDefinitionsGenerator {
                 if (chosen.has(prefix + name)) {
                     continue;
                 }
-                const value: string = this.withAlternatives(this.proseGrammar(name, FILL_STROKE, candidate.grammar as string), this.extensionsOf(name, candidate, chosen));
+                const base: string = this.proseGrammar(name, FILL_STROKE, candidate.grammar as string);
+                const value: string = this.withAlternatives(base, this.extensionsOf(name, candidate, base, chosen));
                 const renamed: string = value.replace(PROPERTY_REFERENCE, (reference: string, target: string): string => names.has(target) ? "<'" + prefix + target + "'>" : reference);
                 const shorthand: boolean = SHORTHAND_INITIAL.test(candidate.item.initial ?? "");
                 const grammar: string = shorthand ? renamed : MATCH_TEXT + " | " + renamed;
@@ -771,7 +795,7 @@ class CssDefinitionsGenerator {
         return prose[1];
     }
 
-    private extensionsOf(name: string, chosen: Candidate<WebrefProperty>, all: ReadonlyMap<string, Candidate<WebrefProperty>>): Array<string> {
+    private extensionsOf(name: string, chosen: Candidate<WebrefProperty>, base: string, all: ReadonlyMap<string, Candidate<WebrefProperty>>): Array<string> {
         // A specification names the physical properties when it adds values, as CSS Anchor Positioning 1 does for top and
         // width; the properties of the same logical property group that share their definition take the same values.
         const extensions: Array<string> = [];
@@ -782,22 +806,41 @@ class CssDefinitionsGenerator {
                 extensions.push(value);
             }
         }
-        const own: ReadonlyArray<string> | undefined = this.extensions.get(name);
-        if (own !== undefined) {
-            extensions.push(...own);
-        }
+        const known: Set<string> = new Set<string>(this.alternatives(base) ?? [base]);
+        const take: (owner: string, list?: ReadonlyArray<Extension>) => void = (owner: string, list?: ReadonlyArray<Extension>): void => {
+            for (const extension of list ?? []) {
+                if (this.granted(owner, extension, known)) {
+                    extensions.push(extension.grammar);
+                }
+            }
+        };
+        take(name, this.extensions.get(name));
         const group: string | undefined = chosen.item.logicalPropertyGroup;
         if (group === undefined) {
             return extensions;
         }
         for (const [other, candidate] of all) {
-            const shared: ReadonlyArray<string> | undefined = other !== name && candidate.item.logicalPropertyGroup === group && candidate.grammar === chosen.grammar
-                ? this.extensions.get(other) : undefined;
-            if (shared !== undefined) {
-                extensions.push(...shared);
+            if (other !== name && candidate.item.logicalPropertyGroup === group && candidate.grammar === chosen.grammar) {
+                take(other, this.extensions.get(other));
             }
         }
         return extensions;
+    }
+
+    private granted(property: string, extension: Extension, known: ReadonlySet<string>): boolean {
+        // A specification can add values on a condition its text states, as CSS Logical 1 §2.1 adds inline-start and inline-end to
+        // caption-side "only for implementations that support left and right values": the values apply when the grammar has those.
+        const prerequisite: ValuePrerequisite | undefined = VALUE_PREREQUISITES.find((item: ValuePrerequisite) =>
+            item.spec === extension.source.shortname && item.property === property);
+        if (prerequisite === undefined) {
+            return true;
+        }
+        if (prerequisite.values !== extension.grammar) {
+            console.log("The new values of " + property + " in " + prerequisite.spec + " changed to \"" + extension.grammar
+                + "\"; the condition read from its text is not applied until the section is read again");
+            return true;
+        }
+        return prerequisite.requires.every((keyword: string) => known.has(keyword));
     }
 
     private field(name: string, text?: string): string {

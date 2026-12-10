@@ -163,6 +163,29 @@ article.framed {
 </pre>
                 </stepxmp>
             </step>
+            <step id="columns-sized-by-content">
+                <cmd>Let the content decide the width</cmd>
+                <info>
+                    <p>A table cell, a float, an inline block and an element with <codeph>width: max-content</codeph> take their width from their content. When such an element has columns, its width comes from them:</p>
+                    <ul>
+                        <li>With <codeph>column-count</codeph>, the element is that number of times as wide as its longest word, or as its <codeph>column-width</codeph> when you give one and it is wider. The gaps are not added to that width: they come out of the columns, so a word as long as the longest one runs into the gap. Give the element a width of its own to avoid that.</li>
+                        <li>With <codeph>column-width</codeph> and no <codeph>column-count</codeph>, the element is <codeph>column-width</codeph> times the number of columns that you get when every column ends at the first place where a column break is allowed: between two blocks, or between two lines where <codeph>orphans</codeph> and <codeph>widows</codeph> allow it. <codeph>break-before: avoid-column</codeph> and the other <codeph>avoid</codeph> values keep content in one column. The columns are then laid out in that width. The gaps take room too, so the element usually gets fewer columns than that number, each wider than <codeph>column-width</codeph>.</li>
+                        <li>With a <codeph>height</codeph> or a <codeph>max-height</codeph>, the element is as wide as all the columns that its content needs in that height, gaps included. The height of a table cell is a least height, so it does not count here.</li>
+                    </ul>
+                    <p>When the table or the line is too narrow for that width, the element can shrink to its <codeph>column-width</codeph>, or to its longest word when that is shorter. With <codeph>column-count</codeph> alone, it shrinks to that number of times its longest word.</p>
+                </info>
+                <stepxmp>
+                    <pre outputclass="language-css21">cell {
+    display: table-cell;
+    column-width: 60pt;
+    column-gap: 12pt;
+}
+</pre>
+                </stepxmp>
+                <info>
+                    <p>A cell that holds three short paragraphs is 180pt wide, and it has two columns of 84pt with a gap of 12pt.</p>
+                </info>
+            </step>
             <step id="columns-and-pages">
                 <cmd>Use columns across pages</cmd>
                 <info>

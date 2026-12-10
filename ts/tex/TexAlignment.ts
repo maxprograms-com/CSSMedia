@@ -19,7 +19,7 @@
  *******************************************************************************/
 
 import type { TexMacros } from "./TexMacros.js";
-import type { TexAtom, TexCell, TexHItem, TexHList, TexList, TexMeaning, TexNode, TexNucleus, TexRow, TexRule, TexTable, TexToken } from "./TexNodes.js";
+import type { TexAtom, TexCell, TexHItem, TexHList, TexList, TexMeaning, TexNode, TexNucleus, TexRow, TexRule, TexTable, TexToken, TexVBox } from "./TexNodes.js";
 import type { TexNumbering, TexTarget } from "./TexParser.js";
 import { TexParser } from "./TexParser.js";
 import { TexState } from "./TexState.js";
@@ -76,6 +76,7 @@ interface TexContext {
     strut: boolean;
     jot: boolean;
     width?: number;
+    crRow?: TexRow;
 }
 
 interface TexCellResult {
@@ -932,6 +933,9 @@ export class TexAlignment {
             this.untag = false;
             const reason: string = this.row(context, row);
             finished = reason !== "row";
+            if (context.crRow === undefined && reason === "row" && parser.cellToken !== undefined && parser.macros.primitiveName(parser.cellToken) === "cr") {
+                context.crRow = row;
+            }
             if (this.shove !== undefined && row.cells.length > 0) {
                 if (this.multlined) {
                     shoves.set(row, [this.shove, this.shoveKern]);
@@ -1603,8 +1607,8 @@ export class TexAlignment {
     }
 
     private borderMatrix(list: TexList): void {
-        // plain.tex, \bordermatrix: \null\; and a box whose first row labels the columns, 2pt above the rest, and whose first column labels
-        // the rows, 2pt from \left( before the other columns, the first a \thinspace and the others a \quad apart, and \,\right) after them.
+        // ltmath.dtx, \bordermatrix: box 0 is a \vbox of an \ialign, a strut row and \kern-\baselineskip, the rows of #1 with \kern2\p@ after
+        // the first \cr, and a strut row; its first column, the labels, ends with \kern2\p@\kern\@tempdima, 8.75pt.
         const parser: TexParser = this.parser;
         const argument: Array<TexToken> = parser.macros.readArgument("bordermatrix");
         const context: TexContext = this.context(undefined, true, 1, "bordermatrix");
@@ -1613,58 +1617,69 @@ export class TexAlignment {
         context.periodic = 2;
         parser.macros.backList([...argument, parser.control("crcr"), { category: TexTokenizer.RIGHT_BRACE, text: "}" }]);
         const rows: Array<TexRow> = this.build(context).rows.filter((row: TexRow) => row.intertext === undefined && row.cells.length > 0);
-        const header: TexRow | undefined = rows[0];
-        const data: Array<TexRow> = rows.slice(1);
         const count: number = Math.max(1, ...rows.map((row: TexRow) => row.cells.length - 1));
         const em: number = parser.size() / 10;
-        const rowGap: number = X_HEIGHT * em;
-        const labelGap: number = 0.2;
+        const skip: number = parser.rem(parser.state.glue("baselineskip").width);
+        const kern: number = 0.2;
+        const tempdima: number = 0.875;
+        // \lastbox takes the strut row's cell as box 1 only when a \cr came before that row; otherwise the \kern2\p@ of the \cr is last,
+        // box 1 is void, and \kern-\wd\@ne puts the labels inside the parenthesis.
+        const boxed: boolean = context.crRow !== undefined;
+        const strut: TexRule = { kind: "rule", width: 0, height: 0.7 * skip, depth: 0.3 * skip, visible: false };
         const atom: (nucleus: TexNucleus) => TexAtom = (nucleus: TexNucleus): TexAtom => ({ kind: "atom", texClass: "ord", nucleus });
-        const part: (row: TexRow | undefined, index: number) => TexList = (row: TexRow | undefined, index: number): TexList => row?.cells[index]?.list ?? [];
-        // A hidden copy without width keeps a row as high as the other table's row, one without height keeps a column as wide.
+        const part: (row: TexRow, index: number) => TexList = (row: TexRow, index: number): TexList => row.cells[index]?.list ?? [];
+        // The labels and the entries are two tables, and a hidden copy without width gives each row the height of the same row in the
+        // other; each cell is a group of its own, so that the copy next to it changes none of its spacing.
         const narrow: (body: TexList) => TexAtom = (body: TexList): TexAtom => atom({ kind: "padded", body, width: 0, phantom: true });
-        const flat: (body: TexList) => TexAtom = (body: TexList): TexAtom => atom({ kind: "padded", body, height: 0, depth: 0, phantom: true });
         const cell: (cellList: TexList, align: string, start: number) => TexCell = (cellList: TexList, align: string, start: number): TexCell =>
             ({ list: cellList, span: 1, align, paddingStart: start, paddingEnd: 0, style: 1 });
-        const columnStart: (index: number) => number = (index: number): number => index === 1 ? 0.16667 * em : em;
-        const table: (tableRows: Array<TexRow>, columns: number, vertical: string) => TexTable = (tableRows: Array<TexRow>, columns: number, vertical: string): TexTable =>
-            ({ kind: "table", rows: tableRows, columns, layout: "bordermatrix", display: false, vertical, strut: true, pairs: Math.ceil(columns / 2) });
-        const matrixRows: Array<TexRow> = [{ cells: [], depth: 0, gap: 0 }];
-        const leftRows: Array<TexRow> = [];
-        const headRows: Array<TexRow> = [{ cells: [], depth: 0, gap: labelGap }];
-        for (let index: number = 1; index <= count; index++) {
-            matrixRows[0].cells.push(cell([flat(part(header, index))], "center", columnStart(index)));
-        }
-        for (const [position, row] of data.entries()) {
-            const gap: number = position < data.length - 1 ? rowGap : 0;
-            const matrixRow: TexRow = { cells: [], depth: 0, gap };
-            const headRow: TexRow = { cells: [cell([], "left", 0)], depth: 0, gap: 0 };
-            const entries: Array<TexNode> = [];
+        const glue: (width: number) => TexRow = (width: number): TexRow =>
+            ({ cells: [], depth: 0, gap: 0, glue: { width, stretch: 0, stretchOrder: 0, shrink: 0, shrinkOrder: 0 } });
+        const strutRow: (align: string) => TexRow = (align: string): TexRow => ({ cells: [cell([{ ...strut }], align, 0)], depth: 0, gap: 0 });
+        const space: (width: number, unit: "rem" | "em") => TexNode = (width: number, unit: "rem" | "em"): TexNode => ({ kind: "space", width, unit, fill: false });
+        // \vcenter{\kern-\ht\@ne\unvbox\z@\kern-\baselineskip}: box 1 is \vbox{\box\@ne\kern2\p@}, the strut row's cell and 2pt.
+        const raised: number = boxed ? skip + kern : kern;
+        const labelRows: Array<TexRow> = [glue(-raised), strutRow("left"), glue(-skip)];
+        const matrixRows: Array<TexRow> = [glue(-raised), strutRow("center"), glue(-skip)];
+        for (const row of rows) {
+            const label: TexRow = { cells: [cell([atom({ kind: "list", list: part(row, 0) })], row.cells[0]?.align ?? "left", 0)], depth: 0, gap: 0 };
+            const entries: TexRow = { cells: [], depth: 0, gap: 0 };
             for (let index: number = 1; index <= count; index++) {
                 const entry: TexList = part(row, index);
-                entries.push(...entry);
-                matrixRow.cells.push(cell(index === 1 ? [narrow(part(row, 0)), ...entry] : entry, "center", columnStart(index)));
-                headRow.cells.push(cell([flat(entry)], "center", columnStart(index)));
+                label.cells[0].list?.push(narrow(entry));
+                entries.cells.push(cell(index === 1 ? [atom({ kind: "list", list: entry }), narrow(part(row, 0))] : entry, row.cells[index]?.align ?? "center",
+                    index === 1 ? 0.16667 * em : em));
             }
-            matrixRows.push(matrixRow);
-            headRows.push(headRow);
-            leftRows.push({ cells: [cell([...part(row, 0), narrow(entries)], "left", 0)], depth: 0, gap });
+            labelRows.push(label);
+            matrixRows.push(entries);
+            if (row === context.crRow) {
+                labelRows.push(glue(kern));
+                matrixRows.push(glue(kern));
+            }
         }
-        const left: TexTable = table(leftRows, 1, "center");
+        labelRows.push(strutRow("left"));
+        matrixRows.push(strutRow("center"));
+        if (!boxed) {
+            labelRows.push(glue(kern));
+            matrixRows.push(glue(kern));
+        }
+        labelRows.push(glue(-skip));
+        matrixRows.push(glue(-skip));
+        const vbox: TexVBox = { items: [], size: parser.size(), baselineskip: skip, lineskip: parser.rem(parser.state.glue("lineskip").width),
+            lineskiplimit: parser.rem(parser.state.integer("lineskiplimit")) };
+        const table: (tableRows: Array<TexRow>, columns: number, vertical: string) => TexTable = (tableRows: Array<TexRow>, columns: number, vertical: string): TexTable =>
+            ({ kind: "table", rows: tableRows, columns, layout: "bordermatrix", display: false, vertical, strut: true, pairs: Math.ceil(columns / 2), vbox: { ...vbox } });
+        const labels: TexTable = table(labelRows, 1, "center");
         const matrix: TexTable = table(matrixRows, count, "center");
-        const space: (width: number, unit: "rem" | "em") => TexNode = (width: number, unit: "rem" | "em"): TexNode => ({ kind: "space", width, unit, fill: false });
-        const opening: Array<TexNode> = [atom(left), space(labelGap, "rem"), { kind: "middle", delimiter: "(" }];
-        // The corner is as wide as the row labels and the parenthesis, which a hidden copy of them gives.
-        const reference: TexList = [atom({ kind: "padded", body: [...opening, narrow([atom(matrix)])], height: 0, depth: 0, phantom: false })];
-        headRows[0].cells.push(cell([atom({ kind: "overlay", body: part(header, 0), reference, align: "left" })], "left", 0));
-        for (let index: number = 1; index <= count; index++) {
-            headRows[0].cells.push(cell(part(header, index), "center", columnStart(index)));
-        }
-        const base: TexList = [...opening, atom(matrix), space(parser.mu(parser.state.glue("thinmuskip").width), "em"), { kind: "middle", delimiter: ")" }];
-        // \vbox{\kern\ht\@ne\box\tw@}: the labels stand above the parenthesized box, whose baseline is that of the whole; an mover would
-        // put them in a script, whose font size a cell's script level of 0 would enlarge.
-        const whole: TexTable = table([{ cells: [cell([atom(table(headRows, count + 1, "top"))], "left", 0)], depth: 0, gap: 0 },
-            { cells: [cell(base, "left", 0)], depth: 0, gap: 0 }], 1, "bottom");
+        const thin: TexNode = space(parser.mu(parser.state.glue("thinmuskip").width), "em");
+        // \kern\wd\@ne\kern-\@tempdima\left(\kern-\wd\@ne: the labels end 2pt and \@tempdima before the entries, which follow the
+        // parenthesis, so the parenthesis covers the last \@tempdima of the labels' column, whatever its own width.
+        const body: TexList = boxed ? [atom({ kind: "padded", width: 0, shift: -100, phantom: false, body: [atom(labels), space(kern + tempdima, "rem")] }), atom(matrix), thin]
+            : [atom(labels), space(kern + tempdima, "rem"), atom(matrix), thin];
+        const before: TexList = boxed ? [atom({ kind: "padded", body: [atom(labels)], height: 0, depth: 0, phantom: true }), space(kern, "rem")] : [space(-tempdima, "rem")];
+        const base: TexList = [...before, atom({ kind: "list", list: [{ kind: "atom", texClass: "inner", nucleus: { kind: "fenced", left: "(", right: ")", body } }] })];
+        // \vbox{\kern\ht\@ne\box\tw@}: the labels above the parenthesis add to the height, and the baseline is that of box 2.
+        const whole: TexTable = table([glue(raised), { cells: [cell(base, "left", 0)], depth: 0, gap: 0 }], 1, "bottom");
         list.push(atom({ kind: "list", list: [] }), space(parser.mu(parser.state.glue("thickmuskip").width), "em"), atom(whole));
     }
 

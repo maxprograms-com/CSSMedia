@@ -88,6 +88,7 @@ export interface WrappingArea {
 const UNLIMITED: readonly [number, number] = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
 const COLUMN_EXTENT: number = 1000000000;
 const BALANCING_STEPS: number = 16;
+const SIZING_STEPS: number = 16;
 const MINIMUM_COLUMN_WIDTH: number = 1;
 const BLOCK_DISPLAY: DisplayType = { outer: "block", inner: "flow", listItem: false };
 
@@ -315,6 +316,7 @@ interface Fragmentation {
     restart: boolean;
     worst?: number;
     region?: ElementBox;
+    allowed: boolean;
 }
 
 interface Clamp {
@@ -350,6 +352,8 @@ export class BlockLayout {
     private readonly trimmed: WeakSet<LineFragment> = new WeakSet<LineFragment>();
     private readonly columnBoxes: WeakMap<ElementBox, Map<string, Array<ColumnPart>>> = new WeakMap<ElementBox, Map<string, Array<ColumnPart>>>();
     private readonly columnSizes: WeakMap<ElementBox, readonly [number, number]> = new WeakMap<ElementBox, readonly [number, number]>();
+    private readonly columnMeasures: WeakMap<ElementBox, Map<string, number>> = new WeakMap<ElementBox, Map<string, number>>();
+    private allowedKinds?: ReadonlyArray<string>;
     private readonly images: ImageFormats;
     readonly tables: TableLayout = new TableLayout(this, this.sizes);
     private readonly displays: DisplayTypes = new DisplayTypes();
@@ -673,6 +677,11 @@ export class BlockLayout {
     }
 
     contentSizes(box: ElementBox, blockBasis?: number): readonly [number, number] {
+        const sizes: readonly [number, number] = this.plainSizes(box, blockBasis);
+        return (this.containment(box) & SIZED_AS_EMPTY) === 0 ? this.columned(box, sizes, blockBasis) : sizes;
+    }
+
+    private plainSizes(box: ElementBox, blockBasis?: number): readonly [number, number] {
         // CSS Containment 2 §3.1 and CSS Containment 3 §3.1: with size or inline-size containment the inline-axis intrinsic
         // sizes are those of the box without content; CSS Sizing 4 §5.2: contain-intrinsic-* gives that content a size.
         if ((this.containment(box) & SIZED_AS_EMPTY) !== 0) {
@@ -680,6 +689,138 @@ export class BlockLayout {
             return [explicit, explicit];
         }
         return this.flowSizes(box, blockBasis);
+    }
+
+    private columned(box: ElementBox, content: readonly [number, number], blockBasis?: number): readonly [number, number] {
+        // CSS Sizing 3 (WD 10 May 2016) §4.5, the latest published text that defines them, gives the intrinsic sizes of a multi-column
+        // container from the largest min-content contribution of its contents; Multicol 1 §3.4 leaves them to that module.
+        if (!this.isMulticol(box)) {
+            return content;
+        }
+        const values: Readonly<Record<string, CssValue>> = box.style.values;
+        const countValue: CssValue | undefined = values["column-count"];
+        const count: number | undefined = countValue !== undefined && countValue.kind === "number" ? Math.max(1, Math.floor(countValue.value)) : undefined;
+        const width: number | undefined = this.columnWidth(box, 0, content);
+        if (count === undefined && width === undefined) {
+            return content;
+        }
+        // §4.5.1: "the smaller of its column-width and the largest min-content inline-size contribution of its contents", or with an auto
+        // column-width that contribution "multiplied by its column-count".
+        const least: number = width !== undefined ? Math.min(width, content[0]) : content[0] * (count as number);
+        // §4.5.2: the columns are "the larger of its column-width (treating auto as zero) and the largest min-content inline-size contribution".
+        const column: number = count === undefined ? width as number : Math.max(width ?? 0, content[0]);
+        // CSS 2 §17.5.3: the height of a table cell is a minimum, which the cell's layout does not give its columns.
+        const own: UsedSizes = this.sizes.of(box.style);
+        const cell: boolean = box.display.internal === "table-cell";
+        const height: number | undefined = cell ? undefined : blockBasis ?? own.blockSize;
+        const ceiling: number | undefined = cell || own.maxBlockSize === undefined ? undefined : Math.max(own.maxBlockSize, own.minBlockSize ?? 0);
+        if (height !== undefined || ceiling !== undefined) {
+            return [least, this.restrainedColumns(box, count ?? 1, column, height, ceiling)];
+        }
+        if (count !== undefined) {
+            return [least, count * column];
+        }
+        // "its column-width multiplied by the number of columns obtained by taking all allowed column breaks".
+        return [least, column * this.allowedColumns(box, column)];
+    }
+
+    private restrainedColumns(box: ElementBox, count: number, column: number, height: number | undefined, ceiling: number | undefined): number {
+        // §4.5.3: with a height or a max-height, "the inline size that would exactly include all of its columns"; the spanners take that inline
+        // size, so the columns are laid out again across the size that holds those found, until it holds them all.
+        const key: string = "restrained " + height + " " + ceiling;
+        const known: number | undefined = this.columnMeasures.get(box)?.get(key);
+        if (known !== undefined) {
+            return known;
+        }
+        const width: number = Math.max(MINIMUM_COLUMN_WIDTH, column);
+        const gap: number = this.columnGap(box.style.values, 0);
+        const columns: Columns = { count, width, gap, lead: 0, spread: 0, fill: this.columnFill(box.style.values) };
+        const outerFrame: number = this.frame;
+        const appeal: number = this.flowAppeal;
+        const state: Fragmentation | undefined = this.pageState;
+        const held: number = this.pending === undefined ? 0 : this.pending.size;
+        this.frame = this.sizes.frame(box.style);
+        let used: number = count;
+        try {
+            for (let step: number = 0; step < SIZING_STEPS; step++) {
+                const laid: number = this.columnFlow(box, columns, height, ceiling, used * width + (used - 1) * gap, Number.POSITIVE_INFINITY, false, 0).columns;
+                if (laid <= used) {
+                    break;
+                }
+                used = laid;
+            }
+        } finally {
+            this.restoreMeasure(outerFrame, appeal, state, held);
+        }
+        const size: number = used * width + (used - 1) * gap;
+        this.measured(box, key, size);
+        return size;
+    }
+
+    private allowedColumns(box: ElementBox, column: number): number {
+        // CSS Fragmentation 4 §4.3 and §4.4: a column holds its first content and ends at the next break that is forced or that the rules allow,
+        // which columns that hold nothing give; a spanner (Multicol 1 §6) and a forced page break end the line of columns, and the next begins.
+        const key: string = "allowed";
+        const known: number | undefined = this.columnMeasures.get(box)?.get(key);
+        if (known !== undefined) {
+            return known;
+        }
+        const columns: Columns = { count: 1, width: Math.max(MINIMUM_COLUMN_WIDTH, column), gap: this.columnGap(box.style.values, 0), lead: 0, spread: 0, fill: "auto" };
+        const kinds: ReadonlyArray<string> = [...(this.fragmenting?.kinds ?? []), "column"];
+        const outerKinds: ReadonlyArray<string> | undefined = this.allowedKinds;
+        const outerFrame: number = this.frame;
+        const appeal: number = this.flowAppeal;
+        const state: Fragmentation | undefined = this.pageState;
+        const held: number = this.pending === undefined ? 0 : this.pending.size;
+        this.allowedKinds = kinds;
+        this.frame = this.sizes.frame(box.style);
+        let most: number = 1;
+        try {
+            for (const part of this.columnParts(box, columns)) {
+                if (part.spanner) {
+                    continue;
+                }
+                let resume: BreakToken | undefined;
+                for (;;) {
+                    const set: ColumnSet = this.columnRun(part.box, columns, MINIMUM_FRAGMENTAINER, true, kinds, new Map<ElementBox, number>(), resume);
+                    most = Math.max(most, set.fragments.length);
+                    if (set.token === undefined) {
+                        break;
+                    }
+                    resume = this.spannerLevel(set.token) === undefined ? set.token : this.advanced(set.token);
+                }
+            }
+        } finally {
+            if (outerKinds === undefined) {
+                delete this.allowedKinds;
+            } else {
+                this.allowedKinds = outerKinds;
+            }
+            this.restoreMeasure(outerFrame, appeal, state, held);
+        }
+        this.measured(box, key, most);
+        return most;
+    }
+
+    private restoreMeasure(frame: number, appeal: number, state: Fragmentation | undefined, held: number): void {
+        // A layout that only measures leaves the state of the layout around it as it was, and takes back the boxes it placed.
+        this.frame = frame;
+        this.flowAppeal = appeal;
+        if (state === undefined) {
+            delete this.pageState;
+        } else {
+            this.pageState = state;
+        }
+        this.dropPlaceholders(held);
+    }
+
+    private measured(box: ElementBox, key: string, value: number): void {
+        let entries: Map<string, number> | undefined = this.columnMeasures.get(box);
+        if (entries === undefined) {
+            entries = new Map<string, number>();
+            this.columnMeasures.set(box, entries);
+        }
+        entries.set(key, value);
     }
 
     contain(fragment: BoxFragment): void {
@@ -736,7 +877,7 @@ export class BlockLayout {
 
     blockContentSizes(box: ElementBox): readonly [number, number] {
         // The content of a box laid out as a block box, for a layout that places the box itself and gives it its edges.
-        return this.flowSizes(box);
+        return this.columned(box, this.flowSizes(box));
     }
 
     blockContent(box: ElementBox, inlineSize: number): BoxFragment {
@@ -1590,10 +1731,13 @@ export class BlockLayout {
         const content: readonly [number, number] = this.contentSizes(box, sizes.blockSize);
         const fit: (constraint: number) => number = (constraint: number): number => this.clamped(this.sizes.adjusted(sizes, BoxSizes.PREFERRED_INLINE,
             Math.min(Math.max(content[0], constraint), content[1])), sizes.minInlineSize, sizes.maxInlineSize);
+        // The intrinsic sizes of a multi-column container are not those of its contents, which the column-width keywords and the width of
+        // content that does not wrap are taken from.
+        const inner: readonly [number, number] = this.isMulticol(box) ? this.plainSizes(box, sizes.blockSize) : content;
         const values: Readonly<Record<string, CssValue>> = box.style.values;
         const countValue: CssValue | undefined = values["column-count"];
         const count: number | undefined = countValue !== undefined && countValue.kind === "number" ? Math.max(1, Math.floor(countValue.value)) : undefined;
-        const width: number | undefined = this.columnWidth(box, stretch, content, sizes);
+        const width: number | undefined = this.columnWidth(box, stretch, inner, sizes);
         const container: boolean = !box.replaced && box.display.internal === undefined && this.displays.isBlockContainer(box.display) && !this.tables.isWrapper(box);
         // §7.3.2: a block container that establishes an orthogonal flow with an auto inline size is a multi-column container, its
         // column length the block size, else the stretch-fit block size, else the max-content block size (one column).
@@ -1604,11 +1748,14 @@ export class BlockLayout {
             return lay(fit(stretch));
         }
         const gap: number = this.columnGap(values, space);
-        // "If column-count and column-width are both auto", the shrink-to-fit formula; with a count, the constraint less the gaps.
-        const columnWidth: number = width ?? fit(count === undefined ? stretch : stretch - (count - 1) * gap);
-        if (content[1] <= columnWidth + TOLERANCE) {
-            // "If the content neither line-wraps nor fragments", the box is as wide as its max-content inline size.
-            const single: BoxFragment = lay(fit(stretch));
+        // "If column-count and column-width are both auto", the shrink-to-fit formula; with a count "the same formula, except replace constraint",
+        // so its min-content and max-content stay those of the box without columns.
+        const constraint: number = count === undefined ? stretch : stretch - (count - 1) * gap;
+        const columnWidth: number = width ?? this.clamped(this.sizes.adjusted(sizes, BoxSizes.PREFERRED_INLINE, Math.min(Math.max(inner[0], constraint), inner[1])),
+            sizes.minInlineSize, sizes.maxInlineSize);
+        if (inner[1] <= columnWidth + TOLERANCE) {
+            // "If the content neither line-wraps nor fragments", the box is as wide as "the max-content inline size of the box's contents".
+            const single: BoxFragment = lay(this.clamped(this.sizes.adjusted(sizes, BoxSizes.PREFERRED_INLINE, inner[1]), sizes.minInlineSize, sizes.maxInlineSize));
             if (single.blockSize - this.sizes.edges(sizes, BoxSizes.BLOCK_START) - this.sizes.edges(sizes, BoxSizes.BLOCK_END) <= length + TOLERANCE) {
                 return single;
             }
@@ -1670,7 +1817,7 @@ export class BlockLayout {
     private columnContents(box: ElementBox): readonly [number, number] {
         let known: readonly [number, number] | undefined = this.columnSizes.get(box);
         if (known === undefined) {
-            known = this.contentSizes(box);
+            known = this.plainSizes(box);
             this.columnSizes.set(box, known);
         }
         return known;
@@ -3029,6 +3176,9 @@ export class BlockLayout {
         let offset: number = lead;
         let subject: number = 0;
         let natural: number = lead;
+        // CSS Overflow 4 §5.3: with continue: discard "any overflow columns are also not rendered", so the columns end at their count and
+        // what is left goes past the region break.
+        const discarding: boolean = this.discards(box);
         const place: (spanner: ElementBox, span: number, resumed: BreakToken | undefined, left: number) => BreakToken | undefined =
             (spanner: ElementBox, span: number, resumed: BreakToken | undefined, left: number): BreakToken | undefined => {
                 // The spanning block is laid out as a block of the container, across the columns that it spans, which start at the inline start of
@@ -3099,10 +3249,11 @@ export class BlockLayout {
                     }
                     const definite: number | undefined = balanced || blockSize === undefined ? undefined : Math.max(0, blockSize - subject);
                     const reach: number | undefined = ceiling === undefined ? undefined : Math.max(0, ceiling - subject);
-                    let set: ColumnSet = this.columnSet(part.box, columns, definite, reach, Math.max(MINIMUM_FRAGMENTAINER, room - offset), fragmenting, balanced, resume);
+                    let set: ColumnSet = this.columnSet(part.box, columns, definite, reach, Math.max(MINIMUM_FRAGMENTAINER, room - offset), fragmenting, balanced,
+                        discarding, resume);
                     if (!balanced && set.token !== undefined && this.spannerLevel(set.token) !== undefined) {
                         // The columns before a spanner are balanced whatever column-fill says, and are not given what is left of a definite block size.
-                        set = this.columnSet(part.box, columns, undefined, reach, Math.max(MINIMUM_FRAGMENTAINER, room - offset), fragmenting, true, resume);
+                        set = this.columnSet(part.box, columns, undefined, reach, Math.max(MINIMUM_FRAGMENTAINER, room - offset), fragmenting, true, discarding, resume);
                     }
                     for (const float of set.floats) {
                         float.block += offset;
@@ -3173,7 +3324,7 @@ export class BlockLayout {
     }
 
     private columnSet(content: ElementBox, columns: Columns, definite: number | undefined, reach: number | undefined, limit: number, fragmenting: boolean,
-        balanced: boolean, incoming?: BreakToken): ColumnSet {
+        balanced: boolean, discarding: boolean, incoming?: BreakToken): ColumnSet {
         // CSS Multicol 1 §7: the columns have the definite height, or with an automatic one the least in which the content fits them
         // (balance, found by trying), or what the fragmentainer around has left (column-fill: auto).
         const region: ReadonlyArray<string> = this.fragmenting?.region === undefined || this.fragmenting.kinds.includes(REGION) ? [] : [REGION];
@@ -3241,7 +3392,7 @@ export class BlockLayout {
         }
         // §8.2: with a declaration that constrains the column height, "additional column boxes are created in the inline direction", and
         // only explicit column breaks and a height the fragmentainer cannot give send columns "to the next fragment(s) for fragmented media".
-        const overflowing: boolean = fragmenting && bound !== undefined && bound <= limit + TOLERANCE;
+        const overflowing: boolean = fragmenting && !discarding && bound !== undefined && bound <= limit + TOLERANCE;
         const set: ColumnSet = lay(Math.max(MINIMUM_FRAGMENTAINER, height), !fragmenting || overflowing, overflowing);
         if (constrained !== undefined) {
             set.height = constrained;
@@ -3488,7 +3639,9 @@ export class BlockLayout {
         let early: Candidate | undefined = end;
         const tried: Array<Candidate> = [];
         for (;;) {
-            const state: Fragmentation = { kinds, extent, breadth, path: [], avoid: 0, filled: false, resumed: token !== undefined, forced, restart: false };
+            const state: Fragmentation = {
+                kinds, extent, breadth, path: [], avoid: 0, filled: false, resumed: token !== undefined, forced, restart: false, allowed: kinds === this.allowedKinds
+            };
             if (early !== undefined) {
                 state.early = early;
             }
@@ -3595,6 +3748,10 @@ export class BlockLayout {
     private keep(fragmenting: Fragmentation, candidate: Candidate): Candidate {
         // CSS Fragmentation 4 §4.5: among the break points that the rules allow equally, the latest one leaves the fewest
         // breaks and the fullest fragmentainers.
+        if (fragmenting.allowed && candidate.appeal < APPEAL_PERFECT) {
+            // Counting the columns of all allowed column breaks: a break point that §4.4 does not allow is never taken.
+            return candidate;
+        }
         if (fragmenting.best === undefined || candidate.appeal >= fragmenting.best.appeal) {
             if (fragmenting.best !== undefined) {
                 fragmenting.prior = fragmenting.best;
