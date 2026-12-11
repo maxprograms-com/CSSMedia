@@ -436,7 +436,7 @@ export class SvgPainter {
     }
 
     private passes(element: XMLElement): boolean {
-        // SVG 2 §5.6.4 and §5.6.5: CSSMedia supports no extension, and a PDF has no user language preference to match.
+        // SVG 2 §5.6.4 and §5.6.5: CSSPager supports no extension, and a PDF has no user language preference to match.
         return this.styles.attribute(element, "requiredExtensions") === undefined && this.styles.attribute(element, "systemLanguage") === undefined;
     }
 

@@ -2,7 +2,7 @@
 <!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
 <reference id="floats-reference">
     <title>Floats</title>
-    <shortdesc>This reference lists the properties that CSSMedia uses to float boxes to the side of their lines, to the edges of a page or of a column, and to wrap text around their shapes.</shortdesc>
+    <shortdesc>This reference lists the properties that CSSPager uses to float boxes to the side of their lines, to the edges of a page or of a column, and to wrap text around their shapes.</shortdesc>
     <refbody>
         <section id="floats-properties">
             <title>Float properties</title>

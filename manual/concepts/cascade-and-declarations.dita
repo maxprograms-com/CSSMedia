@@ -2,7 +2,7 @@
 <!DOCTYPE concept PUBLIC "-//OASIS//DTD DITA Concept//EN" "concept.dtd">
 <concept id="cascade-and-declarations">
     <title>Cascade and declarations</title>
-    <shortdesc>A stylesheet is a list of rules, and several rules often apply to the same element. This chapter explains how CSSMedia decides which rule wins, how elements get values from their parents, and how to write less CSS with shorthands, custom properties and conditions. The <xref href="../references/cascade-chapter-reference.dita#cascade-chapter-reference">cascade reference</xref> at the end lists the at-rules and media features.</shortdesc>
+    <shortdesc>A stylesheet is a list of rules, and several rules often apply to the same element. This chapter explains how CSSPager decides which rule wins, how elements get values from their parents, and how to write less CSS with shorthands, custom properties and conditions. The <xref href="../references/cascade-chapter-reference.dita#cascade-chapter-reference">cascade reference</xref> at the end lists the at-rules and media features.</shortdesc>
     <conbody>
         <p>A <xref href="../glossaries/CSS.dita">CSS</xref> rule has a selector and a list of declarations between braces. The selector says which elements the rule is for. Each declaration has a property, a colon, a value and a semicolon:</p>
         <pre outputclass="language-css21">chapter {
@@ -10,9 +10,9 @@
     margin: 1em;
 }
 </pre>
-        <p>CSSMedia reads your stylesheets and applies them to your <xref href="../glossaries/XML.dita">XML</xref>. It has almost no built-in rules of its own, so what you see in the PDF is what your rules say. A declaration that CSSMedia does not understand, because the property is unknown or the value is not valid, is ignored, and the other declarations still apply.</p>
+        <p>CSSPager reads your stylesheets and applies them to your <xref href="../glossaries/XML.dita">XML</xref>. It has almost no built-in rules of its own, so what you see in the PDF is what your rules say. A declaration that CSSPager does not understand, because the property is unknown or the value is not valid, is ignored, and the other declarations still apply.</p>
         <p>One element can match many rules, and two rules can set the same property with different values. The <term>cascade</term> is the set of steps that picks one value for each property of each element. It works on every property alone: one rule can win for <codeph>color</codeph> while another wins for <codeph>margin</codeph>.</p>
-        <p>The cascade picks a value when at least one rule sets the property. When no rule does, the element takes the value of its parent or the initial value of the property. After that, CSSMedia computes the final value. For example, it turns <codeph>2em</codeph> into a length in pixels and replaces <codeph>var()</codeph> with the value of a custom property.</p>
+        <p>The cascade picks a value when at least one rule sets the property. When no rule does, the element takes the value of its parent or the initial value of the property. After that, CSSPager computes the final value. For example, it turns <codeph>2em</codeph> into a length in pixels and replaces <codeph>var()</codeph> with the value of a custom property.</p>
         <p>The topics of this chapter follow what you need to know:</p>
         <ul>
             <li><xref href="cascade-order.dita"/></li>

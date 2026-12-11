@@ -172,7 +172,7 @@ export class SupportsEvaluator {
     }
 
     private feature(rawName: string, argument: string): boolean {
-        // CSS Conditional 5 §2.1: a font format or technology is supported when CSSMedia can use it in layout and rendering.
+        // CSS Conditional 5 §2.1: a font format or technology is supported when CSSPager can use it in layout and rendering.
         const name: string = this.asciiCase.foldLower(rawName);
         const value: string = this.asciiCase.foldLower(argument.trim());
         switch (name) {

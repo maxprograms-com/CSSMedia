@@ -595,7 +595,7 @@ export class ImageFormats {
         }
         const registration: Registration | undefined = this.formats.find((candidate: Registration) => candidate.accepts(read, href));
         if (registration === undefined) {
-            this.report(href, "is not in an image format that CSSMedia reads");
+            this.report(href, "is not in an image format that CSSPager reads");
         }
         this.found.set(href, registration ?? null);
         return registration === undefined ? undefined : this.instance(registration);

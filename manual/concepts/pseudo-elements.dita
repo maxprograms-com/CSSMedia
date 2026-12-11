@@ -7,7 +7,7 @@
         <pre outputclass="language-css21">paragraph::first-letter { color: navy; }
 paragraph::before { content: "Note: "; }
 </pre>
-        <p>The <xref href="../references/selector-chapter-reference.dita#selector-chapter-reference/selector-chapter-pseudo-elements">selector reference</xref> lists every pseudo-element that CSSMedia accepts.</p>
+        <p>The <xref href="../references/selector-chapter-reference.dita#selector-chapter-reference/selector-chapter-pseudo-elements">selector reference</xref> lists every pseudo-element that CSSPager accepts.</p>
         <section id="text-parts">
             <title>Text parts</title>
             <p><codeph>::first-line</codeph> selects the first formatted line of a block. <codeph>::first-letter</codeph> selects its first letter, together with the punctuation around it. <codeph>::first-letter::prefix</codeph> and <codeph>::first-letter::suffix</codeph> select that punctuation.</p>
@@ -34,7 +34,7 @@ figure-title::after { content: " [" content(before) "]"; }
         </section>
         <section id="pseudo-elements-without-a-target">
             <title>Pseudo-elements without a target in a PDF</title>
-            <p>Some pseudo-elements select ranges or widgets that exist only on screen. <codeph>::selection</codeph>, <codeph>::search-text</codeph>, <codeph>::target-text</codeph>, <codeph>::spelling-error</codeph>, <codeph>::grammar-error</codeph> and <codeph>::highlight()</codeph> select highlighted text. <codeph>::placeholder</codeph>, <codeph>::file-selector-button</codeph>, <codeph>::details-content</codeph> and <codeph>::backdrop</codeph> select parts of form controls and interactive elements. CSSMedia accepts them, but an XML document has nothing for them to select.</p>
+            <p>Some pseudo-elements select ranges or widgets that exist only on screen. <codeph>::selection</codeph>, <codeph>::search-text</codeph>, <codeph>::target-text</codeph>, <codeph>::spelling-error</codeph>, <codeph>::grammar-error</codeph> and <codeph>::highlight()</codeph> select highlighted text. <codeph>::placeholder</codeph>, <codeph>::file-selector-button</codeph>, <codeph>::details-content</codeph> and <codeph>::backdrop</codeph> select parts of form controls and interactive elements. CSSPager accepts them, but an XML document has nothing for them to select.</p>
         </section>
     </conbody>
 </concept>

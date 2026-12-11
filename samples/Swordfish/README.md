@@ -1,6 +1,6 @@
 # Swordfish
 
-The User Guide of [Swordfish](https://maxprograms.com/products/swordfish.html), a real product, originally written in DITA. CSSMedia reads one XML file, so the map and its topics were merged in two ways. Each merged file has a different structure and needs its own stylesheet.
+The User Guide of [Swordfish](https://maxprograms.com/products/swordfish.html), a real product, originally written in DITA. CSSPager reads one XML file, so the map and its topics were merged in two ways. Each merged file has a different structure and needs its own stylesheet.
 
 | Merged with | XML | Images | Stylesheet | PDF |
 | ----------- | --- | ------ | ---------- | --- |
@@ -13,9 +13,9 @@ The User Guide of [Swordfish](https://maxprograms.com/products/swordfish.html), 
 Run the commands from the `samples` folder, the parent of this one:
 
 ```bash
-cssmedia -x Swordfish/typesditac/swordfish.xml -c ditac.css -p Swordfish/typesditac/swordfish.pdf
-cssmedia -x Swordfish/typesditac/swordfish.xml -c ditac_hyphens.css -p Swordfish/typesditac/swordfish_hyphens.pdf
-cssmedia -x Swordfish/dita-ot/swordfish_dita-ot.xml -c dita-ot.css -p Swordfish/dita-ot/swordfish_dita-ot.pdf
+csspager -x Swordfish/typesditac/swordfish.xml -c ditac.css -p Swordfish/typesditac/swordfish.pdf
+csspager -x Swordfish/typesditac/swordfish.xml -c ditac_hyphens.css -p Swordfish/typesditac/swordfish_hyphens.pdf
+csspager -x Swordfish/dita-ot/swordfish_dita-ot.xml -c dita-ot.css -p Swordfish/dita-ot/swordfish_dita-ot.pdf
 ```
 
 ## The stylesheets

@@ -11,7 +11,7 @@ A DocBook 5 article with mathematics, "From Basel to Gauss: Sums, Products and I
 Run the command from the `samples` folder, the parent of this one:
 
 ```bash
-cssmedia -x mathml/mathml.xml -c docbook.css -p mathml/mathml.pdf
+csspager -x mathml/mathml.xml -c docbook.css -p mathml/mathml.pdf
 ```
 
 The article is a DocBook 5 document, so it has no DTD and needs no catalog.

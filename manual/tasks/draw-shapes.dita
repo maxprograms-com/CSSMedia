@@ -131,7 +131,7 @@
                             </tbody>
                         </tgroup>
                     </table>
-                    <p>If the data has an error, CSSMedia draws the path up to the command before the error and ignores the rest.</p>
+                    <p>If the data has an error, CSSPager draws the path up to the command before the error and ignores the rest.</p>
                 </info>
             </step>
             <step id="group-and-transform">
@@ -185,7 +185,7 @@
             <step id="choose-between-alternatives">
                 <cmd>Draw the first alternative that applies</cmd>
                 <info>
-                    <p>A <codeph>switch</codeph> element draws only its first child that has neither the <codeph>systemLanguage</codeph> nor the <codeph>requiredExtensions</codeph> attribute. CSSMedia supports no extension and has no language preference, so the children with these attributes never apply. Put the fallback last, without them.</p>
+                    <p>A <codeph>switch</codeph> element draws only its first child that has neither the <codeph>systemLanguage</codeph> nor the <codeph>requiredExtensions</codeph> attribute. CSSPager supports no extension and has no language preference, so the children with these attributes never apply. Put the fallback last, without them.</p>
                 </info>
             </step>
             <step id="nest-drawings">

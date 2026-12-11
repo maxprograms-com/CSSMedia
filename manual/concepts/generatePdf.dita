@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE concept PUBLIC "-//OASIS//DTD DITA Concept//EN" "concept.dtd">
 <concept id="generatePdf">
-    <title>Run CSSMedia</title>
-    <shortdesc>Run CSSMedia from the command line with an <xref href="../glossaries/XML.dita">XML</xref> file, a <xref href="../glossaries/CSS.dita">CSS</xref> file and the name of the <xref href="../glossaries/PDF.dita">PDF</xref>
+    <title>Run CSSPager</title>
+    <shortdesc>Run CSSPager from the command line with an <xref href="../glossaries/XML.dita">XML</xref> file, a <xref href="../glossaries/CSS.dita">CSS</xref> file and the name of the <xref href="../glossaries/PDF.dita">PDF</xref>
         to write.</shortdesc>
     <conbody>
         <p>This command generates a PDF from your XML and your stylesheet:</p>
-        <pre>cssmedia -x document.xml -c document.css -p document.pdf</pre>
-        <p>If you built CSSMedia from source and did not install it globally, run
-                <codeph>node dist/cssmedia.js</codeph> instead of <codeph>cssmedia</codeph>.</p>
-        <p>Running CSSMedia without parameters displays this help:</p>
-        <pre>Usage: cssmedia -x &lt;file> -c &lt;file> -p &lt;file> [-f &lt;fontsFolder>] [-g &lt;catalog>] [-l]
+        <pre>csspager -x document.xml -c document.css -p document.pdf</pre>
+        <p>If you built CSSPager from source and did not install it globally, run
+                <codeph>node dist/csspager.js</codeph> instead of <codeph>csspager</codeph>.</p>
+        <p>Running CSSPager without parameters displays this help:</p>
+        <pre>Usage: csspager -x &lt;file> -c &lt;file> -p &lt;file> [-f &lt;fontsFolder>] [-g &lt;catalog>] [-l]
 
   -x, --xml &lt;file>       XML file to format
   -c, --css &lt;file>       CSS stylesheet to apply
@@ -24,8 +24,8 @@
         <p>Use <codeph>-l</codeph> to write a linearized PDF. A viewer can show the first
             page of a linearized PDF before the whole file has downloaded.</p>
         <p>When something in the XML or the stylesheet cannot be used, for example an image that
-            cannot be read, CSSMedia still writes the PDF and prints a warning for each problem after
-            the run. If a file is missing or an error stops the run, CSSMedia prints the error and
+            cannot be read, CSSPager still writes the PDF and prints a warning for each problem after
+            the run. If a file is missing or an error stops the run, CSSPager prints the error and
             does not write the PDF.</p>
     </conbody>
 </concept>

@@ -6,6 +6,6 @@
             href="https://www.iso.org/standard/75839.html" format="html" scope="external">ISO
             32000</xref>, for
         documents that look the same on any device. A PDF holds pages with text, fonts, images and
-        vector graphics at fixed positions, and may also hold links and bookmarks. CSSMedia writes
+        vector graphics at fixed positions, and may also hold links and bookmarks. CSSPager writes
         a PDF file from an XML file and a CSS file.</glossdef>
 </glossentry>

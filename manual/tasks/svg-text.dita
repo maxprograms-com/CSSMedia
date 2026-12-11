@@ -27,7 +27,7 @@
                         <li><codeph>rotate</codeph> turns each character, by the angles of its list in degrees. The last angle is used for the rest of the characters.</li>
                     </ul>
                     <p>The property <codeph>baseline-shift</codeph> raises or lowers a part of the line, with the values <codeph>super</codeph> and <codeph>sub</codeph> or a length. The property <codeph>dominant-baseline</codeph> chooses the baseline of the text that is placed at the y, such as <codeph>middle</codeph> or <codeph>hanging</codeph>.</p>
-                    <p>The properties <codeph>letter-spacing</codeph>, <codeph>word-spacing</codeph> and <codeph>text-decoration</codeph> work as in the rest of your document. The attribute <codeph>textLength</codeph> gives the length that the text must have. The attribute <codeph>lengthAdjust</codeph> chooses how CSSMedia reaches it: <codeph>spacing</codeph>, the initial value, changes the space between characters, and <codeph>spacingAndGlyphs</codeph> stretches the characters too.</p>
+                    <p>The properties <codeph>letter-spacing</codeph>, <codeph>word-spacing</codeph> and <codeph>text-decoration</codeph> work as in the rest of your document. The attribute <codeph>textLength</codeph> gives the length that the text must have. The attribute <codeph>lengthAdjust</codeph> chooses how CSSPager reaches it: <codeph>spacing</codeph>, the initial value, changes the space between characters, and <codeph>spacingAndGlyphs</codeph> stretches the characters too.</p>
                 </info>
             </step>
             <step id="write-along-a-path">

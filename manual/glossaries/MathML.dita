@@ -5,6 +5,6 @@
     <glossdef><xref href="https://www.w3.org/Math/" format="html" scope="external">Mathematical
             Markup Language</xref> (MathML) is a W3C <xref href="XML.dita">XML</xref> language for
         writing mathematical notation. A MathML formula describes the structure of an expression,
-        such as fractions, roots and subscripts. CSSMedia draws MathML found in a document as an
+        such as fractions, roots and subscripts. CSSPager draws MathML found in a document as an
         image.</glossdef>
 </glossentry>

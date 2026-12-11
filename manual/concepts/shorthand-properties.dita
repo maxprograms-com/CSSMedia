@@ -27,7 +27,7 @@ title {
         </section>
         <section id="shorthands-in-the-cascade">
             <title>Shorthands in the cascade</title>
-            <p>CSSMedia replaces a shorthand with its longhands at the position of the declaration. They compete with the other declarations like longhands that you wrote one by one:</p>
+            <p>CSSPager replaces a shorthand with its longhands at the position of the declaration. They compete with the other declarations like longhands that you wrote one by one:</p>
             <pre outputclass="language-css21">chapter {
     margin-left: 2em;
     margin: 1em;

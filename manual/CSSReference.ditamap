@@ -3,8 +3,8 @@
 <bookmap xml:lang="en">
     <booktitle>
         <mainbooktitle>
-            <ph>CSSMedia CSS Reference</ph>
-            <image href="images/CSSMedia-256.svg" placement="break"/>
+            <ph>CSSPager CSS Reference</ph>
+            <image href="images/CSSPager-256.svg" placement="break"/>
         </mainbooktitle>
         <booktitlealt>
             <ph>Copyright © 2026 Maxprograms</ph>

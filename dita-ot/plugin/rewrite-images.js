@@ -38,8 +38,8 @@ if (jobXmlPath === undefined || mergedXmlPath === undefined || rewrittenXmlPath 
 }
 
 const npmRoot = execSync("npm root -g", { encoding: "utf8" }).trim();
-const cssmediaRoot = join(npmRoot, "cssmedia");
-const require = createRequire(join(cssmediaRoot, "package.json"));
+const csspagerRoot = join(npmRoot, "csspager");
+const require = createRequire(join(csspagerRoot, "package.json"));
 const { SAXParser, DOMBuilder } = require("typesxml");
 
 function parseJob(path) {

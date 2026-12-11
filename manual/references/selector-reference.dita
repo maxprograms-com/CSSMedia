@@ -2,7 +2,7 @@
 <!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
 <reference id="selector-reference">
     <title>Selector reference</title>
-    <shortdesc>These tables list every selector that CSSMedia accepts. The <codeph>In a PDF</codeph> column says whether the selector matches elements while CSSMedia generates a <xref href="../glossaries/PDF.dita">PDF</xref>.</shortdesc>
+    <shortdesc>These tables list every selector that CSSPager accepts. The <codeph>In a PDF</codeph> column says whether the selector matches elements while CSSPager generates a <xref href="../glossaries/PDF.dita">PDF</xref>.</shortdesc>
     <refbody>
         <section id="selector-reference-basic">
             <title>Basic selectors</title>
@@ -252,7 +252,7 @@
                         </row>
                         <row id="row-lang" valign="middle">
                             <entry><codeph>:lang()</codeph></entry>
-                            <entry>Elements in a language. The language comes from <codeph>xml:lang</codeph> or the <codeph>-cssmedia-lang</codeph> property.</entry>
+                            <entry>Elements in a language. The language comes from <codeph>xml:lang</codeph> or the <codeph>-csspager-lang</codeph> property.</entry>
                             <entry>One or more language ranges, as identifiers or strings.</entry>
                             <entry>Matches</entry>
                             <entry><xref href="https://www.w3.org/TR/selectors-4/#the-lang-pseudo" scope="external" format="html">Selectors 4 §7.2</xref></entry>
@@ -266,7 +266,7 @@
                         </row>
                         <row id="row-link" valign="middle">
                             <entry><codeph>:link</codeph>, <codeph>:any-link</codeph></entry>
-                            <entry>Elements that are hyperlinks, because <codeph>-cssmedia-link</codeph> gives them a destination.</entry>
+                            <entry>Elements that are hyperlinks, because <codeph>-csspager-link</codeph> gives them a destination.</entry>
                             <entry/>
                             <entry>Matches</entry>
                             <entry><xref href="https://www.w3.org/TR/selectors-4/#the-any-link-pseudo" scope="external" format="html">Selectors 4 §8.1</xref>, <xref href="https://www.w3.org/TR/selectors-4/#visited-pseudo" scope="external" format="html">§8.2</xref></entry>
@@ -350,7 +350,7 @@
                         </row>
                         <row valign="middle">
                             <entry><codeph>:heading</codeph>, <codeph>:heading()</codeph></entry>
-                            <entry>Headings, as a document language defines them. CSSMedia does not give XML elements a heading role.</entry>
+                            <entry>Headings, as a document language defines them. CSSPager does not give XML elements a heading role.</entry>
                             <entry>A list of levels for <codeph>:heading()</codeph>.</entry>
                             <entry>Never matches</entry>
                             <entry><xref href="https://www.w3.org/TR/selectors-5/#headings" scope="external" format="html">Selectors 5 §7</xref></entry>

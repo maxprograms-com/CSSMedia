@@ -8,7 +8,7 @@
             <step id="write-the-formula">
                 <cmd>Write the formula in your XML</cmd>
                 <info>
-                    <p>Add a <codeph>math</codeph> element in the MathML namespace where the formula must appear. CSSMedia draws it on the line of the text that surrounds it, and the baseline of the formula is the baseline of the line:</p>
+                    <p>Add a <codeph>math</codeph> element in the MathML namespace where the formula must appear. CSSPager draws it on the line of the text that surrounds it, and the baseline of the formula is the baseline of the line:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-xml">&lt;para>Then &lt;math xmlns="http://www.w3.org/1998/Math/MathML">
@@ -17,7 +17,7 @@
 </pre>
                 </stepxmp>
                 <info>
-                    <p>You can declare the namespace with a prefix instead, as in <codeph>&lt;m:math xmlns:m="http://www.w3.org/1998/Math/MathML"></codeph>, and write <codeph>m:mi</codeph>, <codeph>m:mo</codeph> and so on. A <codeph>math</codeph> element in another namespace is an ordinary element of your XML, and CSSMedia does not draw it as a formula.</p>
+                    <p>You can declare the namespace with a prefix instead, as in <codeph>&lt;m:math xmlns:m="http://www.w3.org/1998/Math/MathML"></codeph>, and write <codeph>m:mi</codeph>, <codeph>m:mo</codeph> and so on. A <codeph>math</codeph> element in another namespace is an ordinary element of your XML, and CSSPager does not draw it as a formula.</p>
                 </info>
             </step>
             <step id="inline-or-display">
@@ -98,7 +98,7 @@ m|math {
 </pre>
                 </stepxmp>
                 <info>
-                    <p>With a font that has no MATH table, CSSMedia uses the fallback values of MathML Core for the bar of a fraction, the height of scripts and the like. Operators keep their normal glyphs, and nothing stretches.</p>
+                    <p>With a font that has no MATH table, CSSPager uses the fallback values of MathML Core for the bar of a fraction, the height of scripts and the like. Operators keep their normal glyphs, and nothing stretches.</p>
                     <p>An <codeph>mi</codeph> element that holds one letter is drawn in the mathematical italic style, as MathML asks for. Write <codeph>mathvariant="normal"</codeph> on the element to get an upright letter.</p>
                 </info>
             </step>

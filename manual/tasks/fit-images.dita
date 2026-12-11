@@ -51,7 +51,7 @@
             <step id="turn-the-image">
                 <cmd>Turn the image</cmd>
                 <info>
-                    <p>Cameras store a photo in the same way for every position and write in the file how to turn it. The <codeph>image-orientation</codeph> property decides what CSSMedia does with that. The initial value, <codeph>from-image</codeph>, turns the image as the file says. A quarter turn swaps the width and the height of the natural size. Other values:</p>
+                    <p>Cameras store a photo in the same way for every position and write in the file how to turn it. The <codeph>image-orientation</codeph> property decides what CSSPager does with that. The initial value, <codeph>from-image</codeph>, turns the image as the file says. A quarter turn swaps the width and the height of the natural size. Other values:</p>
                     <ul>
                         <li><codeph>none</codeph> shows the image as it is stored.</li>
                         <li>An angle, such as <codeph>90deg</codeph>, turns the image by that angle, rounded to a multiple of 90 degrees. It replaces what the file says.</li>

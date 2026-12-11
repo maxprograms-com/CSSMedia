@@ -40,7 +40,7 @@
                         </image>
                     </fig>
                     <p>The <codeph>paint-order</codeph> property decides what is painted first. The value <codeph>stroke</codeph> paints the outline under the fill, so a thick outline does not cover the inside of the shape. The value <codeph>fill stroke markers</codeph> is the initial one.</p>
-                    <p>The <codeph>pathLength</codeph> attribute of a shape tells CSSMedia to measure the shape as if it had that length, so lengths in <codeph>stroke-dasharray</codeph> scale with it. This line is 80 units long and counts as 100, so each dash of 10 is 8 units long:</p>
+                    <p>The <codeph>pathLength</codeph> attribute of a shape tells CSSPager to measure the shape as if it had that length, so lengths in <codeph>stroke-dasharray</codeph> scale with it. This line is 80 units long and counts as 100, so each dash of 10 is 8 units long:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-xml">&lt;line x1="10" y1="20" x2="90" y2="20" stroke="black" pathLength="100" stroke-dasharray="10 10"/>
@@ -97,7 +97,7 @@
             <step id="add-markers">
                 <cmd>Mark the vertices</cmd>
                 <info>
-                    <p>A <codeph>marker</codeph> is a small drawing that CSSMedia repeats on the vertices of a line, a polyline, a polygon or a path. Define it in <codeph>defs</codeph> and name it in these properties of the shape: <codeph>marker-start</codeph> for the first vertex, <codeph>marker-mid</codeph> for the ones between and <codeph>marker-end</codeph> for the last. The property <codeph>marker</codeph> sets the three at once.</p>
+                    <p>A <codeph>marker</codeph> is a small drawing that CSSPager repeats on the vertices of a line, a polyline, a polygon or a path. Define it in <codeph>defs</codeph> and name it in these properties of the shape: <codeph>marker-start</codeph> for the first vertex, <codeph>marker-mid</codeph> for the ones between and <codeph>marker-end</codeph> for the last. The property <codeph>marker</codeph> sets the three at once.</p>
                     <p>These attributes of the <codeph>marker</codeph> element control the mark:</p>
                     <ul>
                         <li><codeph>markerWidth</codeph> and <codeph>markerHeight</codeph> give its size, 3 by 3 initially. A <codeph>viewBox</codeph> scales the drawing to that size.</li>

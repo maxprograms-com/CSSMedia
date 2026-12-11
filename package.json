@@ -1,7 +1,7 @@
 {
-  "name": "cssmedia",
-  "productName": "CSSMedia",
-  "version": "0.1.0",
+  "name": "csspager",
+  "productName": "CSSPager",
+  "version": "0.1.1",
   "description": "Generate PDF from XML + CSS in TypeScript",
   "keywords": [
     "CSS",
@@ -25,7 +25,7 @@
   "license": "BUSL-1.1",
   "type": "module",
   "bin": {
-    "cssmedia": "dist/cssmedia.js"
+    "csspager": "dist/csspager.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -43,7 +43,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/maxprograms-com/CSSMedia.git"
+    "url": "https://github.com/maxprograms-com/CSSPager.git"
   },
   "dependencies": {
     "css-tree": "^3.2.1",

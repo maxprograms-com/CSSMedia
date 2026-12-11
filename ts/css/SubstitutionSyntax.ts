@@ -352,7 +352,7 @@ export class SubstitutionSyntax {
     }
 
     private attributeUrlArguments(contents: ReadonlyArray<Token>): Array<Array<Token>> | undefined {
-        // -cssmedia-url( <attr-name> , <declaration-value>? ): the URL of an attribute for style sheets that follow CSS Values 5,
+        // -csspager-url( <attr-name> , <declaration-value>? ): the URL of an attribute for style sheets that follow CSS Values 5,
         // whose attr() gives no URL; the name takes no <attr-type>.
         const args: Array<Array<Token>> | undefined = this.attrArguments(contents);
         return args === undefined || this.attrName(args[0])?.type !== undefined ? undefined : args;

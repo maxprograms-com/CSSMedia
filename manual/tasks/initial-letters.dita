@@ -2,7 +2,7 @@
 <!DOCTYPE task PUBLIC "-//OASIS//DTD DITA Task//EN" "task.dtd">
 <task id="initial-letters">
     <title>Initial letters</title>
-    <shortdesc>An initial letter is a large letter at the start of a paragraph, such as a drop cap. You give its size and its sink in lines, and CSSMedia sizes the font, places the letter and shortens the lines beside it. The <xref href="../references/font-chapter-reference.dita#font-chapter-reference">text and fonts reference</xref> lists the properties used here.</shortdesc>
+    <shortdesc>An initial letter is a large letter at the start of a paragraph, such as a drop cap. You give its size and its sink in lines, and CSSPager sizes the font, places the letter and shortens the lines beside it. The <xref href="../references/font-chapter-reference.dita#font-chapter-reference">text and fonts reference</xref> lists the properties used here.</shortdesc>
     <taskbody>
         <context>
             <p>The element names in the examples, such as <codeph>para</codeph>, are placeholders. Use the names that occur in your <xref href="../glossaries/XML.dita">XML</xref>.</p>
@@ -18,7 +18,7 @@
 </pre>
                 </stepxmp>
                 <info>
-                    <p>CSSMedia computes the font size of the letter from the line height of the paragraph and the font's cap height, so you do not set <codeph>font-size</codeph> on it. The lines beside the letter are shortened, and the lines below it take the full width again. The letter does not make its line taller.</p>
+                    <p>CSSPager computes the font size of the letter from the line height of the paragraph and the font's cap height, so you do not set <codeph>font-size</codeph> on it. The lines beside the letter are shortened, and the lines below it take the full width again. The letter does not make its line taller.</p>
                 </info>
             </step>
             <step id="sink-or-raise">
@@ -116,7 +116,7 @@ para > ornament { content: url("images/ornament.svg"); initial-letter: 3; }
             </step>
         </steps>
         <result>
-            <p>Your paragraphs start with an initial letter. A letter is never split between pages: CSSMedia avoids page breaks between the lines beside it. When a paragraph is shorter than its letter, the next paragraph wraps around the letter too, unless it starts with its own initial letter.</p>
+            <p>Your paragraphs start with an initial letter. A letter is never split between pages: CSSPager avoids page breaks between the lines beside it. When a paragraph is shorter than its letter, the next paragraph wraps around the letter too, unless it starts with its own initial letter.</p>
         </result>
     </taskbody>
 </task>

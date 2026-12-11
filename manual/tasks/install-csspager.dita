@@ -1,34 +1,34 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE task PUBLIC "-//OASIS//DTD DITA Task//EN" "task.dtd">
-<task id="install-cssmedia">
-    <title>Install CSSMedia</title>
-    <shortdesc>Follow these steps to build CSSMedia from source or to install it as a global
+<task id="install-csspager">
+    <title>Install CSSPager</title>
+    <shortdesc>Follow these steps to build CSSPager from source or to install it as a global
         command.</shortdesc>
     <taskbody>
         <steps>
             <step>
-                <cmd>Clone the CSSMedia project and build it with npm:</cmd>
+                <cmd>Clone the CSSPager project and build it with npm:</cmd>
                 <stepxmp>
-                    <pre>git clone https://github.com/maxprograms-com/CSSMedia.git
-cd CSSMedia
+                    <pre>git clone https://github.com/maxprograms-com/CSSPager.git
+cd CSSPager
 npm install
 npm run build</pre>
                 </stepxmp>
             </step>
             <step>
-                <cmd>Check that the build works by running CSSMedia:</cmd>
+                <cmd>Check that the build works by running CSSPager:</cmd>
                 <stepxmp>
-                    <pre>node dist/cssmedia.js</pre>
+                    <pre>node dist/csspager.js</pre>
                 </stepxmp>
                 <info>
-                    <p>Without parameters, CSSMedia displays its help.</p>
+                    <p>Without parameters, CSSPager displays its help.</p>
                 </info>
             </step>
             <step importance="optional">
-                <cmd>To use the <codeph>cssmedia</codeph> command from any folder, install the package
+                <cmd>To use the <codeph>csspager</codeph> command from any folder, install the package
                     globally:</cmd>
                 <stepxmp>
-                    <pre>npm i -g cssmedia</pre>
+                    <pre>npm i -g csspager</pre>
                 </stepxmp>
                 <info>
                     <p>This installs the published package from npm, without cloning or building the

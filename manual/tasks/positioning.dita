@@ -189,7 +189,7 @@ callout {
             <step id="try-other-places">
                 <cmd>Try other places when the box does not fit</cmd>
                 <info>
-                    <p>A box placed by its anchor can stick out of its containing block. <codeph>position-try-fallbacks</codeph> lists other places to try. When the box does not fit where its own declarations put it, CSSMedia tries the entries in their order and takes the first in which the box fits; when none fits, the box stays where it was. An entry is one of these:</p>
+                    <p>A box placed by its anchor can stick out of its containing block. <codeph>position-try-fallbacks</codeph> lists other places to try. When the box does not fit where its own declarations put it, CSSPager tries the entries in their order and takes the first in which the box fits; when none fits, the box stays where it was. An entry is one of these:</p>
                     <ul>
                         <li>A <codeph>position-area</codeph> value, such as <codeph>top center</codeph>.</li>
                         <li>A tactic that flips the box to the other side of its anchor: <codeph>flip-block</codeph> and <codeph>flip-inline</codeph> along the axes of the containing block, <codeph>flip-x</codeph> and <codeph>flip-y</codeph> along the physical ones, and <codeph>flip-start</codeph>, which swaps the two axes. A tactic swaps the insets, the margins, the alignment and the area of the box, and changes the edges in its <codeph>anchor()</codeph> functions to match. Two tactics can follow each other.</li>
@@ -210,7 +210,7 @@ note {
 </pre>
                 </stepxmp>
                 <info>
-                    <p>An <codeph>@position-try</codeph> rule holds the declarations of one place: insets, margins, sizes, <codeph>justify-self</codeph>, <codeph>align-self</codeph>, <codeph>position-anchor</codeph> and <codeph>position-area</codeph>. Other properties, and declarations with <codeph>!important</codeph>, are ignored. Its declarations replace those of the box while CSSMedia tries the place.</p>
+                    <p>An <codeph>@position-try</codeph> rule holds the declarations of one place: insets, margins, sizes, <codeph>justify-self</codeph>, <codeph>align-self</codeph>, <codeph>position-anchor</codeph> and <codeph>position-area</codeph>. Other properties, and declarations with <codeph>!important</codeph>, are ignored. Its declarations replace those of the box while CSSPager tries the place.</p>
                     <p><codeph>position-try-order</codeph> changes the order of the tries: <codeph>most-width</codeph>, <codeph>most-height</codeph>, <codeph>most-inline-size</codeph> and <codeph>most-block-size</codeph> try first the place that leaves the box the most room along that axis. The shorthand <codeph>position-try</codeph> sets both, as in <codeph>position-try: most-height flip-block, --above</codeph>.</p>
                     <fig id="positioning-fallbacks-figure">
                         <title>A fallback that flips a box</title>

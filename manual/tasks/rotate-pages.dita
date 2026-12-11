@@ -47,7 +47,7 @@ wide {
 </pre>
                 </stepxmp>
                 <info>
-                    <p>CSSMedia lays out the page as usual and then turns it when it is shown: <codeph>rotate-left</codeph> turns it a quarter turn to the left (counterclockwise) and <codeph>rotate-right</codeph> a quarter turn to the right (clockwise). <codeph>upright</codeph>, the initial value, does not turn it. The landscape page of the example is then shown as a portrait page, with the table reading from the bottom to the top, as in a printed book.</p>
+                    <p>CSSPager lays out the page as usual and then turns it when it is shown: <codeph>rotate-left</codeph> turns it a quarter turn to the left (counterclockwise) and <codeph>rotate-right</codeph> a quarter turn to the right (clockwise). <codeph>upright</codeph>, the initial value, does not turn it. The landscape page of the example is then shown as a portrait page, with the table reading from the bottom to the top, as in a printed book.</p>
                     <p>The layout does not change: the margin boxes, the page number and the rest of the page are laid out on the page as it is, and they turn with it. A page that you do not name keeps <codeph>upright</codeph>, so only the pages of the named rule turn. You can also turn the pages of a selector, such as <codeph>@page :left</codeph>.</p>
                 </info>
             </step>

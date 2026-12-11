@@ -7,5 +7,5 @@
             specification</xref>, that declares the elements and attributes an XML document may
         use. A document points to its DTD in its document type declaration. When the DTD is not at
         the location the document names, an <xref href="OASISCatalog.dita">OASIS Catalog</xref>
-        tells CSSMedia where to find it.</glossdef>
+        tells CSSPager where to find it.</glossdef>
 </glossentry>

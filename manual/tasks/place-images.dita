@@ -20,7 +20,7 @@
             <step id="read-the-file-name-from-your-xml">
                 <cmd>Read the file name from your XML</cmd>
                 <info>
-                    <p>When each element has its own file, keep the name in an attribute and read it with <codeph>attr()</codeph>. Add the type <codeph>url</codeph> so that CSSMedia reads the value as a file name:</p>
+                    <p>When each element has its own file, keep the name in an attribute and read it with <codeph>attr()</codeph>. Add the type <codeph>url</codeph> so that CSSPager reads the value as a file name:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">figure {
@@ -31,13 +31,13 @@
                 </stepxmp>
                 <info>
                     <p>This rule shows <codeph>&lt;figure src="images/pump.jpg"/&gt;</codeph> as the picture <codeph>images/pump.jpg</codeph>.</p>
-                    <p>The type <codeph>url</codeph> comes from <xref href="https://www.w3.org/TR/2013/CR-css3-values-20130730/#attr-notation" scope="external" format="html">CSS Values 3 §8.3</xref>, the 2013 Candidate Recommendation. <xref href="https://www.w3.org/TR/css-values-5/#attr-security" scope="external" format="html">CSS Values 5 §7.7.2</xref>, its successor, removed it for security reasons. A browser loads every URL that a page uses. If a URL could be made from an attribute, a stylesheet from another site could send the values of the attributes of a page, which can be private, to a server of its choice. CSSMedia makes PDF files from your own XML and your own stylesheets, so it keeps the type <codeph>url</codeph> of CSS Values 3.</p>
-                    <p>If you want your stylesheets to follow CSS Values 5, use the CSSMedia function <codeph>-cssmedia-url()</codeph> instead. It takes the name of the attribute and gives the same URL as <codeph>attr()</codeph> with the type <codeph>url</codeph>:</p>
+                    <p>The type <codeph>url</codeph> comes from <xref href="https://www.w3.org/TR/2013/CR-css3-values-20130730/#attr-notation" scope="external" format="html">CSS Values 3 §8.3</xref>, the 2013 Candidate Recommendation. <xref href="https://www.w3.org/TR/css-values-5/#attr-security" scope="external" format="html">CSS Values 5 §7.7.2</xref>, its successor, removed it for security reasons. A browser loads every URL that a page uses. If a URL could be made from an attribute, a stylesheet from another site could send the values of the attributes of a page, which can be private, to a server of its choice. CSSPager makes PDF files from your own XML and your own stylesheets, so it keeps the type <codeph>url</codeph> of CSS Values 3.</p>
+                    <p>If you want your stylesheets to follow CSS Values 5, use the CSSPager function <codeph>-csspager-url()</codeph> instead. It takes the name of the attribute and gives the same URL as <codeph>attr()</codeph> with the type <codeph>url</codeph>:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">figure {
     display: block;
-    content: -cssmedia-url(src);
+    content: -csspager-url(src);
 }
 </pre>
                 </stepxmp>
@@ -46,7 +46,7 @@
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">panel {
-    background-image: -cssmedia-url(texture);
+    background-image: -csspager-url(texture);
 }
 </pre>
                 </stepxmp>
@@ -55,12 +55,12 @@
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">figure {
-    content: -cssmedia-url(src, url("images/missing.png"));
+    content: -csspager-url(src, url("images/missing.png"));
 }
 </pre>
                 </stepxmp>
                 <info>
-                    <p><codeph>-cssmedia-url()</codeph> takes no type after the name, because its value is always a URL. A name with a namespace prefix, such as <codeph>-cssmedia-url(xlink|href)</codeph>, needs an <codeph>@namespace</codeph> rule for the prefix.</p>
+                    <p><codeph>-csspager-url()</codeph> takes no type after the name, because its value is always a URL. A name with a namespace prefix, such as <codeph>-csspager-url(xlink|href)</codeph>, needs an <codeph>@namespace</codeph> rule for the prefix.</p>
                 </info>
             </step>
             <step id="say-where-the-file-is">
@@ -68,14 +68,14 @@
                 <info>
                     <p>A file name can be written in these ways:</p>
                     <ul>
-                        <li>A relative name in <codeph>attr()</codeph> or <codeph>-cssmedia-url()</codeph> is found from the location of the XML file, or from the <codeph>xml:base</codeph> of the element, if there is one.</li>
-                        <li>A relative name in the fallback of <codeph>-cssmedia-url()</codeph> is found from the location of the stylesheet, as in any <codeph>url()</codeph> of the stylesheet.</li>
+                        <li>A relative name in <codeph>attr()</codeph> or <codeph>-csspager-url()</codeph> is found from the location of the XML file, or from the <codeph>xml:base</codeph> of the element, if there is one.</li>
+                        <li>A relative name in the fallback of <codeph>-csspager-url()</codeph> is found from the location of the stylesheet, as in any <codeph>url()</codeph> of the stylesheet.</li>
                         <li>A relative name in a <codeph>url()</codeph> of the stylesheet is found from the location of the stylesheet.</li>
                         <li>An absolute name can be a <codeph>file:</codeph> URL.</li>
-                        <li>An <codeph>http:</codeph> or <codeph>https:</codeph> URL is downloaded when CSSMedia makes the PDF.</li>
+                        <li>An <codeph>http:</codeph> or <codeph>https:</codeph> URL is downloaded when CSSPager makes the PDF.</li>
                         <li>A <codeph>data:</codeph> URL holds the file itself, for example <codeph>data:image/png;base64,</codeph> followed by the data.</li>
                     </ul>
-                    <p>If CSSMedia cannot read a file, or cannot decode it, the box stays empty and the messages at the end of the run name the file.</p>
+                    <p>If CSSPager cannot read a file, or cannot decode it, the box stays empty and the messages at the end of the run name the file.</p>
                 </info>
             </step>
             <step id="put-an-image-in-a-line">
@@ -95,7 +95,7 @@
             <step id="size-an-image">
                 <cmd>Set the size</cmd>
                 <info>
-                    <p>Without a width and a height, an image has its natural size, which is the size that the file has. One pixel of the image is one CSS pixel, or 0.75pt, so a photo of 1200 x 800 pixels is 900 x 600pt. Set <codeph>width</codeph>, <codeph>height</codeph>, or both. If you set only one, CSSMedia calculates the other to keep the proportions of the image.</p>
+                    <p>Without a width and a height, an image has its natural size, which is the size that the file has. One pixel of the image is one CSS pixel, or 0.75pt, so a photo of 1200 x 800 pixels is 900 x 600pt. Set <codeph>width</codeph>, <codeph>height</codeph>, or both. If you set only one, CSSPager calculates the other to keep the proportions of the image.</p>
                     <p>A common rule keeps wide pictures in the page:</p>
                 </info>
                 <stepxmp>

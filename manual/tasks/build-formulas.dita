@@ -15,7 +15,7 @@
                         <li><codeph>mo</codeph> is an operator, a fence or a separator, such as <codeph>+</codeph>, <codeph>(</codeph> or <codeph>,</codeph>.</li>
                         <li><codeph>mtext</codeph> is text that is not math, and <codeph>ms</codeph> is a string.</li>
                     </ul>
-                    <p>CSSMedia puts the space around an operator that the language asks for: a binary operator such as <codeph>+</codeph> gets space on both sides, and a minus sign at the start of a group is a sign and gets none. To change this, set the <codeph>form</codeph> of the operator to <codeph>prefix</codeph>, <codeph>infix</codeph> or <codeph>postfix</codeph>, or set <codeph>lspace</codeph> and <codeph>rspace</codeph> to lengths.</p>
+                    <p>CSSPager puts the space around an operator that the language asks for: a binary operator such as <codeph>+</codeph> gets space on both sides, and a minus sign at the start of a group is a sign and gets none. To change this, set the <codeph>form</codeph> of the operator to <codeph>prefix</codeph>, <codeph>infix</codeph> or <codeph>postfix</codeph>, or set <codeph>lspace</codeph> and <codeph>rspace</codeph> to lengths.</p>
                     <p>Use the minus sign <codeph>&amp;#x2212;</codeph> and not a hyphen for a minus.</p>
                 </info>
             </step>
@@ -180,7 +180,7 @@
                     <ul>
                         <li><codeph>stackalign</codeph> chooses the column on which the rows are aligned: <codeph>decimalpoint</codeph> (the default), <codeph>left</codeph>, <codeph>center</codeph> or <codeph>right</codeph>. With <codeph>decimalpoint</codeph>, a row is aligned on its decimal point, or on the right of its first number when it has none. The attribute <codeph>decimalcharacter</codeph> is the character of the decimal point, <codeph>.</codeph> by default.</li>
                         <li><codeph>charalign</codeph> places a digit that is narrower than its column at the <codeph>left</codeph>, the <codeph>center</codeph> or the <codeph>right</codeph> of the column, which is the default.</li>
-                        <li><codeph>charspacing</codeph> is a length: the space between columns. Without it, CSSMedia spaces the columns so that carries that are wider than a digit do not overlap.</li>
+                        <li><codeph>charspacing</codeph> is a length: the space between columns. Without it, CSSPager spaces the columns so that carries that are wider than a digit do not overlap.</li>
                         <li><codeph>align</codeph> is the row of the stack that is on the baseline of the line: <codeph>baseline</codeph>, which is the default, <codeph>center</codeph>, <codeph>axis</codeph>, <codeph>top</codeph> or <codeph>bottom</codeph>, and after a space the number of a row, counted from the bottom when it is negative. <codeph>center</codeph> and <codeph>baseline</codeph> put the middle of the stack on the baseline.</li>
                     </ul>
                     <p>These attributes work on the rows:</p>
@@ -268,7 +268,7 @@
             <step id="hide-and-select">
                 <cmd>Show only one of several forms</cmd>
                 <info>
-                    <p>CSSMedia draws one child of <codeph>semantics</codeph>, the first, and ignores the annotations. It draws one child of <codeph>maction</codeph>, the one that <codeph>selection</codeph> chooses, and the first when the attribute is missing or wrong.</p>
+                    <p>CSSPager draws one child of <codeph>semantics</codeph>, the first, and ignores the annotations. It draws one child of <codeph>maction</codeph>, the one that <codeph>selection</codeph> chooses, and the first when the attribute is missing or wrong.</p>
                 </info>
             </step>
         </steps>

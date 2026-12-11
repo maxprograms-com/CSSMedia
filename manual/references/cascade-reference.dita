@@ -2,7 +2,7 @@
 <!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
 <reference id="cascade-reference">
     <title>Cascade reference</title>
-    <shortdesc>The <codeph>Default</codeph> column lists values used by CSSMedia’s current PDF-oriented rule evaluation. Media-query width, height and ratio values use the A4 default page size.</shortdesc>
+    <shortdesc>The <codeph>Default</codeph> column lists values used by CSSPager’s current PDF-oriented rule evaluation. Media-query width, height and ratio values use the A4 default page size.</shortdesc>
     <refbody>
         <section id="property-and-at-rule-reference">
             <title>Property and at-rule reference</title>
@@ -152,7 +152,7 @@
                             <entry>
                                 <codeph>@supports</codeph>
                             </entry>
-                            <entry>Includes rules when CSSMedia accepts a declaration, selector or supported feature test.</entry>
+                            <entry>Includes rules when CSSPager accepts a declaration, selector or supported feature test.</entry>
                             <entry>
                                 <codeph>@supports &lt;supports-condition&gt; { &lt;rule-list&gt; }</codeph>
                             </entry>

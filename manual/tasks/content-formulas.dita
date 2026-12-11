@@ -2,10 +2,10 @@
 <!DOCTYPE task PUBLIC "-//OASIS//DTD DITA Task//EN" "task.dtd">
 <task id="content-formulas">
     <title>Write a formula with Content MathML</title>
-    <shortdesc>Content MathML describes what a formula means, not how it looks. You write the operator and its arguments, and CSSMedia draws the usual notation for them.</shortdesc>
+    <shortdesc>Content MathML describes what a formula means, not how it looks. You write the operator and its arguments, and CSSPager draws the usual notation for them.</shortdesc>
     <taskbody>
         <context>
-            <p>With <term>Content MathML</term>, the formula <codeph>a + b</codeph> is an <codeph>apply</codeph> element that holds the operator <codeph>plus</codeph> and two arguments. CSSMedia draws each element as the presentation markup that MathML 4 gives for it, so you can mix both kinds in one formula. The elements are in the same namespace as the presentation elements.</p>
+            <p>With <term>Content MathML</term>, the formula <codeph>a + b</codeph> is an <codeph>apply</codeph> element that holds the operator <codeph>plus</codeph> and two arguments. CSSPager draws each element as the presentation markup that MathML 4 gives for it, so you can mix both kinds in one formula. The elements are in the same namespace as the presentation elements.</p>
             <fig id="math-content-arithmetic-sample">
                 <title>An equation written with Content MathML</title>
                 <mathml><mathmlref href="../images/math-content-arithmetic.mml"/></mathml>
@@ -24,7 +24,7 @@
             <step id="write-numbers-and-names">
                 <cmd>Write numbers, names and constants</cmd>
                 <info>
-                    <p><codeph>cn</codeph> is a number, <codeph>ci</codeph> is the name of a variable, <codeph>csymbol</codeph> is a symbol, and <codeph>cs</codeph> is a string, which is shown in quotes. When these hold presentation markup, such as an <codeph>msup</codeph>, CSSMedia uses that markup as it is. Otherwise it draws the text of a <codeph>ci</codeph> or a <codeph>csymbol</codeph> as an identifier.</p>
+                    <p><codeph>cn</codeph> is a number, <codeph>ci</codeph> is the name of a variable, <codeph>csymbol</codeph> is a symbol, and <codeph>cs</codeph> is a string, which is shown in quotes. When these hold presentation markup, such as an <codeph>msup</codeph>, CSSPager uses that markup as it is. Otherwise it draws the text of a <codeph>ci</codeph> or a <codeph>csymbol</codeph> as an identifier.</p>
                     <p>The attribute <codeph>type</codeph> of <codeph>cn</codeph> chooses how a number is written. The element <codeph>sep</codeph> separates its parts, and the attribute <codeph>base</codeph> gives a base other than 10:</p>
                     <table frame="all">
                         <tgroup cols="3">
@@ -88,7 +88,7 @@
             <step id="apply-an-operator">
                 <cmd>Apply an operator</cmd>
                 <info>
-                    <p><codeph>apply</codeph> holds an operator and its arguments. When a sum is an operand of a product, or a negation, CSSMedia puts it in parentheses, as the notation requires. These operators are written between their arguments:</p>
+                    <p><codeph>apply</codeph> holds an operator and its arguments. When a sum is an operand of a product, or a negation, CSSPager puts it in parentheses, as the notation requires. These operators are written between their arguments:</p>
                     <table frame="all">
                         <tgroup cols="2">
                             <colspec colname="c1" colwidth="2*"/>

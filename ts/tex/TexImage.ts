@@ -64,7 +64,7 @@ interface GraphicFormula {
 
 const READ_CHUNK: number = 1048576;
 const SNIFF_LENGTH: number = 4096;
-const GRAPHIC_PREFIX: string = "data:,%5Crelax%25cssmedia-tex-";
+const GRAPHIC_PREFIX: string = "data:,%5Crelax%25csspager-tex-";
 const RULER: string = GRAPHIC_PREFIX + "ruler";
 const RULER_REM: number = 10;
 const EXTENSION: RegExp = /\.(?:tex|latex|ltx)$/i;
@@ -181,8 +181,8 @@ export class TexImage extends MathImage {
     }
 
     private font(declared: ReadonlyArray<string>): TexFont {
-        // CSSMedia's rule for the fonts of a TeX file: each font the file sets that an @font-face rule of the document gives, and the font
-        // of -cssmedia-default-tex-font for the others, which every TeX file shares; Times takes what neither of them has.
+        // CSSPager's rule for the fonts of a TeX file: each font the file sets that an @font-face rule of the document gives, and the font
+        // of -csspager-default-tex-font for the others, which every TeX file shares; Times takes what neither of them has.
         const rules: Map<string, FontFaceRule> = new Map<string, FontFaceRule>();
         for (const name of declared) {
             const rule: FontFaceRule | undefined = this.input.fontFaces.find((face: FontFaceRule) => this.gives(face, name));

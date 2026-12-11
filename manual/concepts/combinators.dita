@@ -32,7 +32,7 @@ title ~ paragraph { color: purple; }
         </section>
         <section id="column-combinator">
             <title>Column combinator</title>
-            <p>The column combinator <codeph>||</codeph>, from <xref href="https://www.w3.org/TR/selectors-5/#the-column-combinator" scope="external" format="html">Selectors Level 5</xref>, selects the cells of the column that a column element describes. CSSMedia finds columns and cells by the <codeph>display</codeph> values <codeph>table-column</codeph>, <codeph>table-column-group</codeph> and <codeph>table-cell</codeph>, not by element names. Columns must come before the first row. CSS gives a cell no span, so each cell takes the next column of its row.</p>
+            <p>The column combinator <codeph>||</codeph>, from <xref href="https://www.w3.org/TR/selectors-5/#the-column-combinator" scope="external" format="html">Selectors Level 5</xref>, selects the cells of the column that a column element describes. CSSPager finds columns and cells by the <codeph>display</codeph> values <codeph>table-column</codeph>, <codeph>table-column-group</codeph> and <codeph>table-cell</codeph>, not by element names. Columns must come before the first row. CSS gives a cell no span, so each cell takes the next column of its row.</p>
             <pre outputclass="language-css21">colspec || entry { color: navy; }
 </pre>
             <p>This selects every <codeph>entry</codeph> in a column described by a <codeph>colspec</codeph>, when the stylesheet gives <codeph>colspec</codeph> the display value <codeph>table-column</codeph> and <codeph>entry</codeph> the value <codeph>table-cell</codeph>.</p>

@@ -1,25 +1,25 @@
-# CSSMedia
+# CSSPager
 
 [![license](https://img.shields.io/badge/license-BUSL--1.1-lightgrey)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/implementation-native%20TypeScript-3178c6)](https://www.typescriptlang.org/)
 
 <table>
   <tr>
-    <td><img src="CSSMedia.png" alt="CSSMedia logo"></td>
+    <td><img src="CSSPager.png" alt="CSSPager logo"></td>
     <td><h2>XML + CSS = PDF</h2></td>
   </tr>
 </table>
 
-CSSMedia is a TypeScript / Node.js engine that reads an XML file and a CSS stylesheet and generates a PDF that follows what the CSS specifications say must be done with that stylesheet.
+CSSPager is a TypeScript / Node.js engine that reads an XML file and a CSS stylesheet and generates a PDF that follows what the CSS specifications say must be done with that stylesheet.
 
 Styling comes from CSS alone. The engine makes no assumptions about element names or attribute semantics, so any well-formed XML can be styled, not just a specific vocabulary like DITA or DocBook. PDF is the only output.
 
-> **Work in progress.** CSSMedia already generates PDF files and is under active development. Support for CSS features is not complete yet, and more is being added.
+> **Work in progress.** CSSPager already generates PDF files and is under active development. Support for CSS features is not complete yet, and more is being added.
 
-- **[User Manual](manual/CSSMedia.pdf)**: how to run CSSMedia and write stylesheets for it.
-- **[CSS Reference](manual/CSSReference.pdf)**: every selector, property, at-rule and descriptor that CSSMedia supports, with the CSS specification that defines it.
+- **[User Manual](manual/CSSPager.pdf)**: how to run CSSPager and write stylesheets for it.
+- **[CSS Reference](manual/CSSReference.pdf)**: every selector, property, at-rule and descriptor that CSSPager supports, with the CSS specification that defines it.
 - **[Quick Start](#quick-start)**
-- **[Why CSSMedia](#why-cssmedia)**
+- **[Why CSSPager](#why-csspager)**
 - **[Features](#features)**
 - **[Samples](#samples)**
 - **[Usage](#usage)**
@@ -44,22 +44,22 @@ One article in three languages, formatted by the same stylesheet:
 
 ## Quick Start
 
-After [installing](#installation) CSSMedia, run it on the English sample from the `samples` folder:
+After [installing](#installation) CSSPager, run it on the English sample from the `samples` folder:
 
 ```bash
 cd samples
-cssmedia -x xml_gap/xml_gap.xml -c docbook.css -p xml_gap/xml_gap.pdf
+csspager -x xml_gap/xml_gap.xml -c docbook.css -p xml_gap/xml_gap.pdf
 ```
 
 The command prints a warning about the DocBook DTD and generates `xml_gap/xml_gap.pdf`. See [xml_gap](#xml_gap) for the explanation and for the stylesheet techniques that the sample shows.
 
-## Why CSSMedia
+## Why CSSPager
 
 An XML document describes content, not pages. To publish it as a PDF you have to say how it looks on paper: page size and margins, fonts, headers and footers, page numbers, line breaking for each language.
 
 The traditional way to do that is a two-step pipeline: an XSLT stylesheet transforms the XML into XSL-FO, and an FO processor renders the result. Both steps need specialized knowledge, and the stylesheets are usually written for one XML vocabulary, so each new vocabulary needs new stylesheets.
 
-CSSMedia replaces that pipeline with a single CSS stylesheet applied directly to the XML. This is what changes:
+CSSPager replaces that pipeline with a single CSS stylesheet applied directly to the XML. This is what changes:
 
 - **The design is written in CSS.** A CSS rule says how an element looks. There are no templates, modes or XPath expressions to write, and no intermediate XSL-FO document to produce and debug. If you know XSL-FO, you can reuse that knowledge: many XSL-FO properties, such as `font-family`, `text-align` and `padding`, are also CSS properties.
 - **The XML is styled directly.** The source document is not converted to another format first, so the structure of the output follows the structure of the document.
@@ -70,14 +70,14 @@ CSSMedia replaces that pipeline with a single CSS stylesheet applied directly to
 ## Features
 
 - **Multiple languages and scripts**: documents can be in any language, including right-to-left scripts such as Arabic and CJK languages such as Japanese. The [xml_gap samples](#xml_gap) show the same article in English, Arabic, Japanese and Russian, all styled by one stylesheet.
-- **Hyphenation by language**: with `hyphens: auto`, words are hyphenated using the patterns of the language declared in the document by using `xml:lang`. CSSMedia includes 75 hyphenation pattern sets, which cover many languages and some of their variants, such as `en-us` and `en-gb`. The [swordfish_hyphens.pdf](samples/Swordfish/typesditac/swordfish_hyphens.pdf) sample is generated with hyphenation turned on.
-- **CSS-only styling**: the XML is styled by CSS alone. Selector matching, specificity, cascade, inheritance and value resolution are CSSMedia's own code; `css-tree` is used only to parse CSS syntax.
+- **Hyphenation by language**: with `hyphens: auto`, words are hyphenated using the patterns of the language declared in the document by using `xml:lang`. CSSPager includes 75 hyphenation pattern sets, which cover many languages and some of their variants, such as `en-us` and `en-gb`. The [swordfish_hyphens.pdf](samples/Swordfish/typesditac/swordfish_hyphens.pdf) sample is generated with hyphenation turned on.
+- **CSS-only styling**: the XML is styled by CSS alone. Selector matching, specificity, cascade, inheritance and value resolution are CSSPager's own code; `css-tree` is used only to parse CSS syntax.
 - **Fonts**: OpenType, TrueType, collections, WOFF and WOFF 2.0 files, loaded from `@font-face` rules or a fonts folder, plus the 14 standard PDF fonts.
-- **Images**: readers for PNG, JPEG, JPEG 2000 and WebP, written in CSSMedia's own code.
+- **Images**: readers for PNG, JPEG, JPEG 2000 and WebP, written in CSSPager's own code.
 - **SVG and MathML**: SVG and MathML found in a document are handled as images.
 - **TeX and LaTeX formulas**: files with formulas written in TeX or LaTeX are converted to MathML and handled as images.
-- **DITA-OT plugin**: a plugin for the DITA Open Toolkit adds a `cssmedia` transformation type, so a DITA map is published as a PDF by CSSMedia. See the [DITA-OT plugin](#dita-ot-plugin) section.
-- **Documentation**: the [User Manual](manual/CSSMedia.pdf) explains how to use CSSMedia, and the [CSS Reference](manual/CSSReference.pdf) is a separate PDF that lists everything the stylesheets can use, with a link to the specification of each entry.
+- **DITA-OT plugin**: a plugin for the DITA Open Toolkit adds a `csspager` transformation type, so a DITA map is published as a PDF by CSSPager. See the [DITA-OT plugin](#dita-ot-plugin) section.
+- **Documentation**: the [User Manual](manual/CSSPager.pdf) explains how to use CSSPager, and the [CSS Reference](manual/CSSReference.pdf) is a separate PDF that lists everything the stylesheets can use, with a link to the specification of each entry.
 - **Dependencies**: XML is parsed with [TypesXML](https://www.npmjs.com/package/typesxml), language tags are handled with [TypesBCP47](https://www.npmjs.com/package/typesbcp47), CSS syntax is parsed with `css-tree`, and `pdfnative` provides font data and the shaping of Indic and other complex scripts.
 
 ## Samples
@@ -95,7 +95,7 @@ A DocBook article in four languages, all formatted with [docbook.css](samples/do
 | Japanese | [xml_gap_ja.xml](samples/xml_gap/xml_gap_ja.xml) | [xml_gap_ja.pdf](samples/xml_gap/xml_gap_ja.pdf) |
 | Russian | [xml_gap_ru.xml](samples/xml_gap/xml_gap_ru.xml) | [xml_gap_ru.pdf](samples/xml_gap/xml_gap_ru.pdf) |
 
-The files declare a DocBook DTD. Without a catalog, CSSMedia prints the warning `External subset not found: docbook/docbookx.dtd` and still generates the PDF. To avoid the warning, pass a catalog that resolves the DTD with `-g`, such as the one in [TypesBook](https://github.com/maxprograms-com/TypesBook).
+The files declare a DocBook DTD. Without a catalog, CSSPager prints the warning `External subset not found: docbook/docbookx.dtd` and still generates the PDF. To avoid the warning, pass a catalog that resolves the DTD with `-g`, such as the one in [TypesBook](https://github.com/maxprograms-com/TypesBook).
 
 These are the techniques that the stylesheet uses:
 
@@ -103,11 +103,11 @@ These are the techniques that the stylesheet uses:
 | ------ | --- |
 | Local fonts | `@font-face` rules with `src: url("./fonts/NotoSans-Regular.ttf")` |
 | Page size, margins and a footer with the document title and the page number | `@page` with `@bottom-left` and `@bottom-right`, `string-set: doc-title content()` on the title and `counter(page)` |
-| The language of each element | DocBook 5 gives it in `xml:lang`, which CSSMedia reads by itself. DocBook 4 gives it in `lang`, so `* { -cssmedia-lang: attr(lang); }` makes that attribute the language of each element |
+| The language of each element | DocBook 5 gives it in `xml:lang`, which CSSPager reads by itself. DocBook 4 gives it in `lang`, so `* { -csspager-lang: attr(lang); }` makes that attribute the language of each element |
 | A different font for each language | the pseudo-class `:lang()`, with selectors such as `article:lang(ar)` and `article:lang(ja)`. It matches the elements in that language, and the ones inside them |
 | Right-to-left text in Arabic | `direction: rtl` |
 | Stricter line breaking in Japanese | `line-break: strict` |
-| Links from an XML attribute | `-cssmedia-link: attr(url)` on `ulink` |
+| Links from an XML attribute | `-csspager-link: attr(url)` on `ulink` |
 | An image from an XML attribute | `content: attr(fileref url)` on `imagedata` |
 | The photo at the start side of the text, on the right in Arabic and on the left in the other languages | `float: inline-start` on `mediaobject` |
 | Code listings in a monospace font | `font-family: "Noto Sans Mono", monospace` with `white-space: pre` |
@@ -123,7 +123,7 @@ A DocBook 5 article with mathematics, "From Basel to Gauss: Sums, Products and I
 Run the command from the `samples` folder:
 
 ```bash
-cssmedia -x mathml/mathml.xml -c docbook.css -p mathml/mathml.pdf
+csspager -x mathml/mathml.xml -c docbook.css -p mathml/mathml.pdf
 ```
 
 The article is a DocBook 5 document, so it has no DTD and the command prints no warning. These are the techniques that the stylesheet uses for it:
@@ -132,7 +132,7 @@ The article is a DocBook 5 document, so it has no DTD and the command prints no 
 | ------ | --- |
 | Formulas in a math font | `@font-face` for Noto Sans Math, and `font-family` on `m\|math` with the MathML namespace declared by `@namespace` |
 | Display equations numbered at the right margin | an empty `mtd` with `class="eqnum"` at the end of the row of each equation, `counter-increment` on `informalequation` and `m\|mtd.eqnum::before { content: "(" counter(eqnum) ")"; }` |
-| References that show the number of an equation or of a section | `-cssmedia-link-counter()` in the `content` of `xref[xrefstyle="equation"]::after` and `xref[xrefstyle="section"]::after`, with the link from `-cssmedia-link: "#" attr(linkend)` |
+| References that show the number of an equation or of a section | `-csspager-link-counter()` in the `content` of `xref[xrefstyle="equation"]::after` and `xref[xrefstyle="section"]::after`, with the link from `-csspager-link: "#" attr(linkend)` |
 | Numbered section headings, only in an article with `role="numbered"` | `counter-increment` on `section` and `counter()` in `article[role~="numbered"] > section > title::before` |
 | Theorems and proofs | `example[role="theorem"]` and `para[role~="proof"]` |
 | Table captions numbered in order | `counter-increment` on `table` and `counter(table)` in `table > title::before` |
@@ -157,32 +157,32 @@ Differences between the stylesheets:
 
 ### Merging a DITA map
 
-CSSMedia reads one XML file, so a DITA map and its topics have to be merged first. The commands below use the map of the CSSMedia manual, [manual/CSSMedia.ditamap](manual/CSSMedia.ditamap), as the example.
+CSSPager reads one XML file, so a DITA map and its topics have to be merged first. The commands below use the map of the CSSPager manual, [manual/CSSPager.ditamap](manual/CSSPager.ditamap), as the example.
 
 **With TypesDitac**, use the `--merge` option and name the output file with `-o`:
 
 ```bash
-typesditac CSSMedia.ditamap --merge -o CSSMedia_MERGED.xml
+typesditac CSSPager.ditamap --merge -o CSSPager_MERGED.xml
 ```
 
 **With the DITA Open Toolkit**, the PDF transformation writes the merged file to its temporary directory, and DITA-OT deletes that directory after the build. To keep the merged file, set `clean.temp` to `no`:
 
 ```bash
-dita --input=CSSMedia.ditamap --format=pdf --output=out --temp=temp --clean.temp=no
+dita --input=CSSPager.ditamap --format=pdf --output=out --temp=temp --clean.temp=no
 ```
 
-The merged file is `temp/CSSMedia_MERGED.xml`: the name of the map without its extension, followed by `_MERGED.xml`. The `--temp` option is optional and makes the location predictable.
+The merged file is `temp/CSSPager_MERGED.xml`: the name of the map without its extension, followed by `_MERGED.xml`. The `--temp` option is optional and makes the location predictable.
 
 ### DITA-OT plugin
 
-A DITA Open Toolkit plugin is available in the [dita-ot/](dita-ot/) folder. It registers a `cssmedia` transformation type with the DITA toolkit: the pipeline does the merge, and CSSMedia renders the merged file with a bundled stylesheet and fonts. See [dita-ot/README.md](dita-ot/README.md) for build and usage instructions; `pack.sh` in that folder produces the installable plugin archive.
+A DITA Open Toolkit plugin is available in the [dita-ot/](dita-ot/) folder. It registers a `csspager` transformation type with the DITA toolkit: the pipeline does the merge, and CSSPager renders the merged file with a bundled stylesheet and fonts. See [dita-ot/README.md](dita-ot/README.md) for build and usage instructions; `pack.sh` in that folder produces the installable plugin archive.
 
 ## Usage
 
-Run `cssmedia` and the program prints this help text:
+Run `csspager` and the program prints this help text:
 
 ```text
-Usage: cssmedia -x <file> -c <file> -p <file> [-f <fontsFolder>] [-g <catalog>] [-l]
+Usage: csspager -x <file> -c <file> -p <file> [-f <fontsFolder>] [-g <catalog>] [-l]
 
   -x, --xml <file>       XML file to format
   -c, --css <file>       CSS stylesheet to apply
@@ -195,24 +195,24 @@ Usage: cssmedia -x <file> -c <file> -p <file> [-f <fontsFolder>] [-g <catalog>] 
 Example:
 
 ```bash
-cssmedia -x document.xml -c document.css -p document.pdf
+csspager -x document.xml -c document.css -p document.pdf
 ```
 
 Use `-g` to pass a custom OASIS catalog, so that the XML file is read with its associated grammars:
 
 ```bash
-cssmedia -x document.xml -c document.css -p document.pdf -g catalog.xml
+csspager -x document.xml -c document.css -p document.pdf -g catalog.xml
 ```
 
 Warnings are printed to stderr. When processing fails, the program prints the error and exits with code 1; wrong arguments exit with code 2.
 
 ### Fonts
 
-Fonts come from the `@font-face` rules of the stylesheet, then from the folder given with `-f`. CSSMedia does not search the fonts installed on the computer. The 14 standard PDF fonts are always available under the family names `Times`, `Helvetica`, `Courier`, `Symbol` and `ZapfDingbats`. A family declared with `@font-face` takes precedence over a standard family with the same name, and a standard family takes precedence over a family in the `-f` folder with the same name.
+Fonts come from the `@font-face` rules of the stylesheet, then from the folder given with `-f`. CSSPager does not search the fonts installed on the computer. The 14 standard PDF fonts are always available under the family names `Times`, `Helvetica`, `Courier`, `Symbol` and `ZapfDingbats`. A family declared with `@font-face` takes precedence over a standard family with the same name, and a standard family takes precedence over a family in the `-f` folder with the same name.
 
-CSSMedia loads OpenType and TrueType (`.otf`, `.ttf`), OpenType collections (`.otc`, `.ttc`), WOFF 1.0 (`.woff`) and WOFF 2.0 (`.woff2`) fonts. The User Manual describes the `@font-face` descriptors, the `format()` and `tech()` values that are supported, and the sources that are skipped.
+CSSPager loads OpenType and TrueType (`.otf`, `.ttf`), OpenType collections (`.otc`, `.ttc`), WOFF 1.0 (`.woff`) and WOFF 2.0 (`.woff2`) fonts. The User Manual describes the `@font-face` descriptors, the `format()` and `tech()` values that are supported, and the sources that are skipped.
 
-### Using CSSMedia as a Library
+### Using CSSPager as a Library
 
 `PdfGenerator.generate()` writes the PDF. The constructor takes the optional font folder and the optional XML catalog, and the warnings of the last run are in `warnings`:
 
@@ -229,13 +229,13 @@ generator.warnings.forEach((warning: string): void => console.error(warning));
 You need Node.js 24 or newer and npm.
 
 ```bash
-npm install -g cssmedia
+npm install -g csspager
 ```
 
-The `-g` option installs the package globally and adds the `cssmedia` command, which you can run from any folder. To install it locally in a project instead:
+The `-g` option installs the package globally and adds the `csspager` command, which you can run from any folder. To install it locally in a project instead:
 
 ```bash
-npm install cssmedia
+npm install csspager
 ```
 
 ### From source
@@ -243,8 +243,8 @@ npm install cssmedia
 You need Node.js 24 or newer and npm.
 
 ```bash
-git clone https://github.com/maxprograms-com/CSSMedia.git
-cd CSSMedia
+git clone https://github.com/maxprograms-com/CSSPager.git
+cd CSSPager
 npm install
 npm run build
 ```
@@ -252,22 +252,22 @@ npm run build
 `npm run build` compiles `ts/` to `dist/`. The command is then available as:
 
 ```bash
-node ./dist/cssmedia.js [options]
+node ./dist/csspager.js [options]
 ```
 
 ## User Manual and CSS Reference
 
-The [CSSMedia User Guide](manual/CSSMedia.pdf) (PDF) explains how to run CSSMedia and how to write stylesheets for it. It is still a work in progress.
+The [CSSPager User Guide](manual/CSSPager.pdf) (PDF) explains how to run CSSPager and how to write stylesheets for it. It is still a work in progress.
 
-The [CSSMedia CSS Reference](manual/CSSReference.pdf) (PDF) is the complete reference for CSSMedia. It has the tables of selectors, properties, at-rules and descriptors, grouped by subject, with the values and the specification of each entry. The same tables end the chapters of the User Guide.
+The [CSSPager CSS Reference](manual/CSSReference.pdf) (PDF) is the complete reference for CSSPager. It has the tables of selectors, properties, at-rules and descriptors, grouped by subject, with the values and the specification of each entry. The same tables end the chapters of the User Guide.
 
-Both documents are written in DITA XML and their PDFs are generated with CSSMedia itself, so they are also examples of what CSSMedia produces. See [manual/README.md](manual/README.md) for the build instructions.
+Both documents are written in DITA XML and their PDFs are generated with CSSPager itself, so they are also examples of what CSSPager produces. See [manual/README.md](manual/README.md) for the build instructions.
 
 ## Related Projects
 
-- **[TypesXML](https://github.com/maxprograms-com/TypesXML)** parses the XML documents that CSSMedia formats.
+- **[TypesXML](https://github.com/maxprograms-com/TypesXML)** parses the XML documents that CSSPager formats.
 - **[TypesBCP47](https://github.com/maxprograms-com/TypesBCP47)** validates and normalizes the language tags found in documents.
-- **[TypesDitac](https://github.com/maxprograms-com/TypesDitac)** merges a DITA map and its topics into the single XML file. The User Guide is built by processing the files in `manual` with TypesDitac and CSSMedia.
+- **[TypesDitac](https://github.com/maxprograms-com/TypesDitac)** merges a DITA map and its topics into the single XML file. The User Guide is built by processing the files in `manual` with TypesDitac and CSSPager.
 - **[TypesBook](https://github.com/maxprograms-com/TypesBook)** merges a set of DocBook XML documents into a single XML.
 
 ## Support
@@ -285,4 +285,4 @@ Report problems and request features using GitHub Issues. For support, write to 
 
 ## Legal
 
-CSSMedia is Copyright © 2026 Maxprograms. See the [LICENSE](LICENSE) file for the terms of use. License information for all included components is available in the [licenses](licenses/README.md) directory.
+CSSPager is Copyright © 2026 Maxprograms. See the [LICENSE](LICENSE) file for the terms of use. License information for all included components is available in the [licenses](licenses/README.md) directory.

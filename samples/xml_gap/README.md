@@ -16,10 +16,10 @@ The Arabic, Japanese and Russian files were translated automatically with DeepL.
 Run the command from the `samples` folder, the parent of this one:
 
 ```bash
-cssmedia -x xml_gap/xml_gap.xml -c docbook.css -p xml_gap/xml_gap.pdf
+csspager -x xml_gap/xml_gap.xml -c docbook.css -p xml_gap/xml_gap.pdf
 ```
 
-The files declare a DocBook DTD. Without a catalog, CSSMedia prints the warning `External subset not found: docbook/docbookx.dtd` and still generates the PDF. To avoid the warning, pass a catalog that resolves the DTD with `-g`.
+The files declare a DocBook DTD. Without a catalog, CSSPager prints the warning `External subset not found: docbook/docbookx.dtd` and still generates the PDF. To avoid the warning, pass a catalog that resolves the DTD with `-g`.
 
 ## What to look at
 

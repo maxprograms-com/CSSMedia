@@ -2,7 +2,7 @@
 <!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
 <reference id="toc-reference">
     <title>Table of contents</title>
-    <shortdesc>This reference lists the properties, functions and at-rules that CSSMedia uses for bookmarks and tables of contents.</shortdesc>
+    <shortdesc>This reference lists the properties, functions and at-rules that CSSPager uses for bookmarks and tables of contents.</shortdesc>
     <refbody>
         <section id="toc-properties">
             <title>Properties and functions</title>

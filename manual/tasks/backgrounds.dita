@@ -100,7 +100,7 @@ summary::before {
                 <info>
                     <p>The <codeph>background-size</codeph> property sets the size of an image. The initial value, <codeph>auto</codeph>, is the size of the image. These are the other values:</p>
                     <ul>
-                        <li>A length or a percentage of the positioning area sets the width. A second value sets the height. If you give only one, the height is <codeph>auto</codeph>, and CSSMedia keeps the proportions of the image.</li>
+                        <li>A length or a percentage of the positioning area sets the width. A second value sets the height. If you give only one, the height is <codeph>auto</codeph>, and CSSPager keeps the proportions of the image.</li>
                         <li><codeph>cover</codeph> makes the image as small as possible so that it covers the whole area. A part of the image can be left out.</li>
                         <li><codeph>contain</codeph> makes the image as large as possible so that all of it fits in the area. A part of the area can stay empty.</li>
                     </ul>

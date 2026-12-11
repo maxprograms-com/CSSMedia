@@ -19,9 +19,9 @@
                 </stepxmp>
             </step>
             <step id="share-the-width">
-                <cmd>Let CSSMedia share the width between the columns</cmd>
+                <cmd>Let CSSPager share the width between the columns</cmd>
                 <info>
-                    <p>With the initial layout, <codeph>table-layout: auto</codeph>, CSSMedia measures the content of all the cells of a column. A column is never narrower than its longest word or other unbreakable content, and it is as wide as its content when there is room. When the table is wider than the content needs, the extra width goes to the columns without a width of their own, in proportion to the width their content asks for. This layout looks at every row, so it gives the best result for most tables, but it must measure all the cells.</p>
+                    <p>With the initial layout, <codeph>table-layout: auto</codeph>, CSSPager measures the content of all the cells of a column. A column is never narrower than its longest word or other unbreakable content, and it is as wide as its content when there is room. When the table is wider than the content needs, the extra width goes to the columns without a width of their own, in proportion to the width their content asks for. This layout looks at every row, so it gives the best result for most tables, but it must measure all the cells.</p>
                 </info>
             </step>
             <step id="set-column-widths">
@@ -40,7 +40,7 @@
             <step id="fix-the-layout">
                 <cmd>Use a fixed layout when you know the widths</cmd>
                 <info>
-                    <p>With <codeph>table-layout: fixed</codeph> and a table width, CSSMedia does not look at the content to find the widths. A column takes the width of its <codeph>table-column</codeph> element, or else of its cell in the first row. The columns without a width share the rest of the width of the table equally. The result does not change with the content, and a long word in a cell that is too narrow does not make the column wider. If the table has no width, or its width is <codeph>auto</codeph>, the layout is automatic:</p>
+                    <p>With <codeph>table-layout: fixed</codeph> and a table width, CSSPager does not look at the content to find the widths. A column takes the width of its <codeph>table-column</codeph> element, or else of its cell in the first row. The columns without a width share the rest of the width of the table equally. The result does not change with the content, and a long word in a cell that is too narrow does not make the column wider. If the table has no width, or its width is <codeph>auto</codeph>, the layout is automatic:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">table {

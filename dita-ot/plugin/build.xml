@@ -20,23 +20,23 @@
  * or in the LICENSE file provided in the root of this repository.
  *******************************************************************************/
 -->
-<project name="dita.cssmedia" basedir=".">
+<project name="dita.csspager" basedir=".">
 
-  <target name="dita2cssmedia" depends="dita2cssmedia.init, build-init, preprocess2, cssmedia.merge, cssmedia.build"/>
+  <target name="dita2csspager" depends="dita2csspager.init, build-init, preprocess2, csspager.merge, csspager.build"/>
 
-  <target name="dita2cssmedia.init" description="Initialize CSSMedia build">
-    <!-- flag and chunk files are for HTML and no-chunk PDF output; CSSMedia ignores them -->
+  <target name="dita2csspager.init" description="Initialize CSSPager build">
+    <!-- flag and chunk files are for HTML and no-chunk PDF output; CSSPager ignores them -->
     <property name="build-step.copy-flag" value="false"/>
     <property name="build-step.chunk" value="false"/>
     <property name="clean-preprocess.use-result-filename" value="false"/>
-    <!-- images are rendered from their source paths by cssmedia.build; the -->
+    <!-- images are rendered from their source paths by csspager.build; the -->
     <!-- output directory holds only the PDF -->
     <property name="build-step.copy-image" value="false"/>
     <!-- only the PDF is a deliverable; no files copied to the output directory -->
     <property name="build-step.copy-html" value="false"/>
   </target>
 
-  <target name="cssmedia.merge" description="Merge topics with the PDF plugin's merge step">
+  <target name="csspager.merge" description="Merge topics with the PDF plugin's merge step">
     <dirname property="dita.temp.dir.fullpath" file="${dita.temp.dir}${file.separator}dummy.file"/>
     <pipeline message="topicmerge" taskname="topic-merge" inputmap="${dita.temp.dir.fullpath}${file.separator}${user.input.file}">
       <module class="org.dita.dost.module.TopicMergeModule">
@@ -44,23 +44,23 @@
         <param name="style" location="${dita.plugin.org.dita.pdf2.dir}/xsl/common/topicmerge.xsl"/>
       </module>
     </pipeline>
-    <property name="cssmedia.merged.file" value="${dita.map.filename.root}_MERGED.xml"/>
+    <property name="csspager.merged.file" value="${dita.map.filename.root}_MERGED.xml"/>
   </target>
 
-  <target name="cssmedia.build" description="Generate the PDF with CSSMedia">
+  <target name="csspager.build" description="Generate the PDF with CSSPager">
     <condition property="outputFile.base" value="${args.output.base}" else="${dita.map.filename.root}">
       <isset property="args.output.base"/>
     </condition>
 
-    <condition property="cssmedia.css" value="${args.cssmedia.css}">
-      <isset property="args.cssmedia.css"/>
+    <condition property="csspager.css" value="${args.csspager.css}">
+      <isset property="args.csspager.css"/>
     </condition>
-    <condition property="cssmedia.css" value="${dita.plugin.com.maxprograms.cssmedia.dir}/dita-ot.css">
-      <not><isset property="args.cssmedia.css"/></not>
+    <condition property="csspager.css" value="${dita.plugin.com.maxprograms.csspager.dir}/dita-ot.css">
+      <not><isset property="args.csspager.css"/></not>
     </condition>
 
-    <condition property="cssmedia.linearize.flag" value="-l" else="">
-      <equals arg1="${args.cssmedia.linearize}" arg2="yes" casesensitive="false"/>
+    <condition property="csspager.linearize.flag" value="-l" else="">
+      <equals arg1="${args.csspager.linearize}" arg2="yes" casesensitive="false"/>
     </condition>
 
     <!-- Rewrite the hashed image references of the merged file to the absolute
@@ -68,20 +68,20 @@
          resolves them to), and render from the result - the merged file itself
          stays untouched -->
     <exec executable="node" failonerror="true">
-      <arg value="${dita.plugin.com.maxprograms.cssmedia.dir}/rewrite-images.js"/>
+      <arg value="${dita.plugin.com.maxprograms.csspager.dir}/rewrite-images.js"/>
       <arg value="${dita.temp.dir}/.job.xml"/>
-      <arg value="${dita.temp.dir}/${cssmedia.merged.file}"/>
-      <arg value="${dita.temp.dir}/${cssmedia.merged.file}.cssmedia.xml"/>
+      <arg value="${dita.temp.dir}/${csspager.merged.file}"/>
+      <arg value="${dita.temp.dir}/${csspager.merged.file}.csspager.xml"/>
     </exec>
 
-    <exec executable="cssmedia" failonerror="true">
+    <exec executable="csspager" failonerror="true">
       <arg value="-x"/>
-      <arg value="${dita.temp.dir}/${cssmedia.merged.file}.cssmedia.xml"/>
+      <arg value="${dita.temp.dir}/${csspager.merged.file}.csspager.xml"/>
       <arg value="-c"/>
-      <arg value="${cssmedia.css}"/>
+      <arg value="${csspager.css}"/>
       <arg value="-p"/>
       <arg value="${dita.output.dir}/${outputFile.base}.pdf"/>
-      <arg line="${cssmedia.linearize.flag}"/>
+      <arg line="${csspager.linearize.flag}"/>
     </exec>
   </target>
 

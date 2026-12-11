@@ -166,7 +166,7 @@
             <step id="keep-a-proportion">
                 <cmd>Keep a proportion</cmd>
                 <info>
-                    <p>The <codeph>aspect-ratio</codeph> property gives a box a ratio between its width and its height. When you set one of the two sizes, CSSMedia calculates the other. Write the ratio as two numbers separated by a slash, such as <codeph>16 / 9</codeph>, or as one number. A single number is a ratio to 1. The initial value is <codeph>auto</codeph>, which uses the ratio of an image if the box has one.</p>
+                    <p>The <codeph>aspect-ratio</codeph> property gives a box a ratio between its width and its height. When you set one of the two sizes, CSSPager calculates the other. Write the ratio as two numbers separated by a slash, such as <codeph>16 / 9</codeph>, or as one number. A single number is a ratio to 1. The initial value is <codeph>auto</codeph>, which uses the ratio of an image if the box has one.</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">video-frame {

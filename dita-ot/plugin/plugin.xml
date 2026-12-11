@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?xml-model href="https://www.dita-ot.org/rng/plugin.rnc" type="application/relax-ng-compact-syntax"?>
 
-<plugin id="com.maxprograms.cssmedia" version="0.1.0">
+<plugin id="com.maxprograms.csspager" version="0.1.0">
   <require plugin="org.dita.pdf2"/>
 
-  <transtype name="cssmedia" extends="pdf" desc="PDF via CSSMedia (XML + CSS)">
-    <param name="args.cssmedia.css" type="file" desc="Specifies a CSS stylesheet to apply. Defaults to the stylesheet bundled with the plug-in."/>
-    <param name="args.cssmedia.linearize" type="enum" desc="Specifies whether the PDF is linearized for Fast Web View.">
+  <transtype name="csspager" extends="pdf" desc="PDF via CSSPager (XML + CSS)">
+    <param name="args.csspager.css" type="file" desc="Specifies a CSS stylesheet to apply. Defaults to the stylesheet bundled with the plug-in."/>
+    <param name="args.csspager.linearize" type="enum" desc="Specifies whether the PDF is linearized for Fast Web View.">
       <val default="true">no</val>
       <val>yes</val>
     </param>
   </transtype>
 
-  <feature extension="dita.transtype.print" value="cssmedia"/>
+  <feature extension="dita.transtype.print" value="csspager"/>
   <feature extension="ant.import" file="build.xml"/>
 </plugin>

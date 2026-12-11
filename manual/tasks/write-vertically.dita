@@ -53,9 +53,9 @@ book {
                             <alt>Three vertical lines. Each one has two Chinese characters and the Latin word Word. With mixed, the characters are upright and the word is turned a quarter clockwise. With upright, the characters and the four letters of the word are all upright. With sideways, the characters and the word are all turned.</alt>
                         </image>
                     </fig>
-                    <p><codeph>glyph-orientation-vertical</codeph> is an older property that makes the same choice as <codeph>text-orientation</codeph>, and CSSMedia reads it as that property: <codeph>auto</codeph> is <codeph>mixed</codeph>, <codeph>0deg</codeph> is <codeph>upright</codeph> and <codeph>90deg</codeph> is <codeph>sideways</codeph>. Use <codeph>text-orientation</codeph> in new stylesheets.</p>
+                    <p><codeph>glyph-orientation-vertical</codeph> is an older property that makes the same choice as <codeph>text-orientation</codeph>, and CSSPager reads it as that property: <codeph>auto</codeph> is <codeph>mixed</codeph>, <codeph>0deg</codeph> is <codeph>upright</codeph> and <codeph>90deg</codeph> is <codeph>sideways</codeph>. Use <codeph>text-orientation</codeph> in new stylesheets.</p>
                     <p>With <codeph>mixed</codeph>, the Unicode property Vertical_Orientation of each character decides: characters marked upright stand upright, and the others are turned. A character with its accents or marks is one unit and turns as a whole, and a character inside an enclosing mark, such as a circle, stands upright.</p>
-                    <p>Upright characters use the vertical metrics of the font and its vertical forms, so the Japanese stop, the brackets and the long vowel mark are drawn in the forms made for vertical lines. Arabic letters set upright take their isolated forms. Turned text keeps the horizontal widths, ligatures and forms of the font. CSSMedia shapes complex scripts such as Arabic, Hebrew, Thai and Devanagari as a line first, and then turns the result, so letters still join and marks stay in place in sideways text.</p>
+                    <p>Upright characters use the vertical metrics of the font and its vertical forms, so the Japanese stop, the brackets and the long vowel mark are drawn in the forms made for vertical lines. Arabic letters set upright take their isolated forms. Turned text keeps the horizontal widths, ligatures and forms of the font. CSSPager shapes complex scripts such as Arabic, Hebrew, Thai and Devanagari as a line first, and then turns the result, so letters still join and marks stay in place in sideways text.</p>
                 </info>
             </step>
             <step id="combine-digits">
@@ -102,7 +102,7 @@ book {
             <step id="break-the-lines">
                 <cmd>Break the lines</cmd>
                 <info>
-                    <p>CSSMedia breaks vertical lines where horizontal ones are broken, with the rules of Chinese, Japanese and Korean text. A closing bracket, a comma or a stop does not start a line, an opening bracket does not end one, and a dash or an ellipsis of two characters is not split. <codeph>line-break</codeph> sets how strict the rules are:</p>
+                    <p>CSSPager breaks vertical lines where horizontal ones are broken, with the rules of Chinese, Japanese and Korean text. A closing bracket, a comma or a stop does not start a line, an opening bracket does not end one, and a dash or an ellipsis of two characters is not split. <codeph>line-break</codeph> sets how strict the rules are:</p>
                     <ul>
                         <li><codeph>normal</codeph> and <codeph>strict</codeph> keep small kana such as ゃ, the long vowel mark ー and the iteration marks such as 々 off the start of a line, and do not break between the dots of an ellipsis.</li>
                         <li><codeph>loose</codeph> allows those breaks.</li>
@@ -188,7 +188,7 @@ book {
 </pre>
                 </stepxmp>
                 <info>
-                    <p>Without a height, CSSMedia sizes the box for you. A short text that fits on one line makes the box as long as the text. A longer text is set in lines as long as the height of the parent when the parent has a fixed or maximum height, or else as long as the page area. The lines fill the width of the parent, and the text that does not fit goes on in a second band of lines below the first, as in columns. With <codeph>column-count</codeph> or <codeph>column-width</codeph> on the box, you choose the columns yourself. A float, an inline block or a table cell that holds such a box is as wide as the box. A table of the other writing mode takes the size of its content, and the text of a cell is broken into lines as long as the page area.</p>
+                    <p>Without a height, CSSPager sizes the box for you. A short text that fits on one line makes the box as long as the text. A longer text is set in lines as long as the height of the parent when the parent has a fixed or maximum height, or else as long as the page area. The lines fill the width of the parent, and the text that does not fit goes on in a second band of lines below the first, as in columns. With <codeph>column-count</codeph> or <codeph>column-width</codeph> on the box, you choose the columns yourself. A float, an inline block or a table cell that holds such a box is as wide as the box. A table of the other writing mode takes the size of its content, and the text of a cell is broken into lines as long as the page area.</p>
                     <p>A MathML formula is always laid out horizontally, whatever the writing mode of the text around it. In a vertical line it takes its place as one box, upright, and the line makes room for it. Images are never turned: an image keeps its width and its height on the page, and so does the default size of 300px by 150px of an image that has no size of its own.</p>
                 </info>
             </step>

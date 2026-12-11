@@ -34,7 +34,7 @@
             <step id="fade-a-group">
                 <cmd>Fade a group as one picture</cmd>
                 <info>
-                    <p>CSSMedia draws an element with an opacity below 1 as one picture, and then makes the picture transparent. When you set the opacity on a group, the shapes inside it do not show through each other where they overlap. When you set the same opacity on each shape, they do.</p>
+                    <p>CSSPager draws an element with an opacity below 1 as one picture, and then makes the picture transparent. When you set the opacity on a group, the shapes inside it do not show through each other where they overlap. When you set the same opacity on each shape, they do.</p>
                     <p>The properties <codeph>fill-opacity</codeph> and <codeph>stroke-opacity</codeph> are different. They make only the fill or only the outline of one shape transparent, and they do not group anything. Use them when you want the fill of a shape to be transparent and its outline to stay solid. The <xref href="../tasks/paint-shapes.dita#paint-shapes">SVG chapter</xref> explains them.</p>
                 </info>
                 <stepxmp>

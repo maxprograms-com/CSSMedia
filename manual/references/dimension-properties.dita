@@ -2,7 +2,7 @@
 <!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
 <reference id="dimension-properties">
     <title>Box sizes</title>
-    <shortdesc>This reference lists the properties that CSSMedia uses to size a box.</shortdesc>
+    <shortdesc>This reference lists the properties that CSSPager uses to size a box.</shortdesc>
     <refbody>
         <section id="preferred-sizes">
             <title>Preferred sizes</title>
@@ -282,7 +282,7 @@
                         </row>
                         <row>
                             <entry><codeph>-webkit-line-clamp</codeph></entry>
-                            <entry>The older form of <codeph>line-clamp</codeph>, with an ellipsis always. It sets <codeph>continue</codeph> to <codeph>-webkit-discard</codeph>, which acts only when the parent is a <codeph>-webkit-box</codeph>, a display type that CSSMedia does not have, so it has no effect.</entry>
+                            <entry>The older form of <codeph>line-clamp</codeph>, with an ellipsis always. It sets <codeph>continue</codeph> to <codeph>-webkit-discard</codeph>, which acts only when the parent is a <codeph>-webkit-box</codeph>, a display type that CSSPager does not have, so it has no effect.</entry>
                             <entry><codeph>none</codeph> or a positive integer</entry>
                             <entry><codeph>none</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-overflow-4/#webkit-line-clamp" scope="external" format="html">CSS Overflow 4 §5.1.1</xref></entry>

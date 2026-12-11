@@ -2,7 +2,7 @@
 <!DOCTYPE task PUBLIC "-//OASIS//DTD DITA Task//EN" "task.dtd">
 <task id="links">
     <title>Links</title>
-    <shortdesc>A link points from an element to another part of the document or to an external address. <xref href="../glossaries/XML.dita">XML</xref> has no standard names for links, so you use the CSSMedia property <codeph>-cssmedia-link</codeph> to tell CSSMedia which elements are links and where they go. The <xref href="../references/link-chapter-reference.dita#link-chapter-reference">link reference</xref> lists the property, the function and the pseudo-classes used for links.</shortdesc>
+    <shortdesc>A link points from an element to another part of the document or to an external address. <xref href="../glossaries/XML.dita">XML</xref> has no standard names for links, so you use the CSSPager property <codeph>-csspager-link</codeph> to tell CSSPager which elements are links and where they go. The <xref href="../references/link-chapter-reference.dita#link-chapter-reference">link reference</xref> lists the property, the function and the pseudo-classes used for links.</shortdesc>
     <taskbody>
         <context>
             <p>The element and attribute names in the examples, such as <codeph>xref</codeph> and <codeph>target</codeph>, are placeholders. Use the names that occur in your XML.</p>
@@ -11,12 +11,12 @@
             <step id="set-a-link-destination">
                 <cmd>Set a link destination</cmd>
                 <info>
-                    <p>The <codeph>-cssmedia-link</codeph> property sets the destination of an element. It is a CSSMedia extension, so its name has the prefix <codeph>-cssmedia-</codeph>. Its value is <codeph>none</codeph>, which is the initial value and means that the element is not a link, or one or more of these:</p>
+                    <p>The <codeph>-csspager-link</codeph> property sets the destination of an element. It is a CSSPager extension, so its name has the prefix <codeph>-csspager-</codeph>. Its value is <codeph>none</codeph>, which is the initial value and means that the element is not a link, or one or more of these:</p>
                     <ul>
                         <li>A string, such as <codeph>"chapter-2.xml#installation"</codeph> or <codeph>"#details"</codeph>.</li>
                         <li>A <codeph>url()</codeph> value.</li>
                     </ul>
-                    <p>CSSMedia joins the values in order, without spaces, to make the destination. The property is not inherited, so set it on each element that is a link. Use <codeph>none</codeph> to remove a link.</p>
+                    <p>CSSPager joins the values in order, without spaces, to make the destination. The property is not inherited, so set it on each element that is a link. Use <codeph>none</codeph> to remove a link.</p>
                     <p>This XML has an <codeph>xref</codeph> element with a <codeph>target</codeph> attribute:</p>
                 </info>
                 <stepxmp>
@@ -28,7 +28,7 @@
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">xref {
-    -cssmedia-link: attr(target);
+    -csspager-link: attr(target);
 }
 </pre>
                 </stepxmp>
@@ -42,7 +42,7 @@
                 </stepxmp>
                 <stepxmp>
                     <pre outputclass="language-css21">xref {
-    -cssmedia-link: "#" attr(target);
+    -csspager-link: "#" attr(target);
 }
 </pre>
                 </stepxmp>
@@ -52,13 +52,13 @@
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">xref[role="external"] {
-    -cssmedia-link: "https://example.org/manual/installation.html";
+    -csspager-link: "https://example.org/manual/installation.html";
 }
 </pre>
                 </stepxmp>
                 <info>
                     <p>A relative string, such as <codeph>"chapter-2.xml#installation"</codeph>, is resolved against the address of the XML document. A <codeph>url()</codeph> value is resolved against the address of the stylesheet. Use a string when the address is relative to the XML document.</p>
-                    <p>To take the address from an attribute as a URL, use <codeph>attr()</codeph> with the type <codeph>url</codeph>, or the CSSMedia function <codeph>-cssmedia-url()</codeph>. A relative address is then resolved against the address of the XML document, or against the <codeph>xml:base</codeph> of the element, if there is one. This links a document that sits next to the XML file:</p>
+                    <p>To take the address from an attribute as a URL, use <codeph>attr()</codeph> with the type <codeph>url</codeph>, or the CSSPager function <codeph>-csspager-url()</codeph>. A relative address is then resolved against the address of the XML document, or against the <codeph>xml:base</codeph> of the element, if there is one. This links a document that sits next to the XML file:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-xml">&lt;doclink href="specifications/pump.pdf"&gt;Pump specification&lt;/doclink&gt;
@@ -66,18 +66,18 @@
                 </stepxmp>
                 <stepxmp>
                     <pre outputclass="language-css21">doclink {
-    -cssmedia-link: -cssmedia-url(href);
+    -csspager-link: -csspager-url(href);
 }
 </pre>
                 </stepxmp>
                 <info>
-                    <p><codeph>-cssmedia-link: attr(href url)</codeph> gives the same link. <xref href="place-images.dita#place-images/read-the-file-name-from-your-xml">Read the file name from your XML</xref> explains why CSSMedia has both forms.</p>
+                    <p><codeph>-csspager-link: attr(href url)</codeph> gives the same link. <xref href="place-images.dita#place-images/read-the-file-name-from-your-xml">Read the file name from your XML</xref> explains why CSSPager has both forms.</p>
                 </info>
             </step>
             <step id="select-links">
                 <cmd>Style the links</cmd>
                 <info>
-                    <p>Setting <codeph>-cssmedia-link</codeph> does not change how a link looks. Use <codeph>:any-link</codeph> to select the elements that have a destination, and set the properties that you want:</p>
+                    <p>Setting <codeph>-csspager-link</codeph> does not change how a link looks. Use <codeph>:any-link</codeph> to select the elements that have a destination, and set the properties that you want:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">:any-link {
@@ -92,11 +92,11 @@
             <step id="select-links-by-destination">
                 <cmd>Select links by destination</cmd>
                 <info>
-                    <p><codeph>:local-link</codeph> selects the links that point to the same document. CSSMedia ignores the fragment when it compares the addresses, so a link to <codeph>#details</codeph> is a local link.</p>
+                    <p><codeph>:local-link</codeph> selects the links that point to the same document. CSSPager ignores the fragment when it compares the addresses, so a link to <codeph>#details</codeph> is a local link.</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">xref {
-    -cssmedia-link: attr(target);
+    -csspager-link: attr(target);
 }
 
 xref:local-link {
@@ -117,7 +117,7 @@ xref:local-link {
             <step id="show-a-counter-of-the-destination">
                 <cmd>Show a counter of the destination</cmd>
                 <info>
-                    <p><codeph>-cssmedia-link-counter()</codeph> gives the value of a counter at the destination of the link of an element. Use it in the <codeph>content</codeph> property, for example to show the number of the footnote that a link points to:</p>
+                    <p><codeph>-csspager-link-counter()</codeph> gives the value of a counter at the destination of the link of an element. Use it in the <codeph>content</codeph> property, for example to show the number of the footnote that a link points to:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-xml">&lt;footnoteref linkend="note-1"/&gt;
@@ -125,13 +125,13 @@ xref:local-link {
                 </stepxmp>
                 <stepxmp>
                     <pre outputclass="language-css21">footnoteref {
-    -cssmedia-link: "#" attr(linkend);
-    content: -cssmedia-link-counter(footnote);
+    -csspager-link: "#" attr(linkend);
+    content: -csspager-link-counter(footnote);
 }
 </pre>
                 </stepxmp>
                 <info>
-                    <p>The element links to the element with the ID <codeph>note-1</codeph> and shows the value of the <codeph>footnote</codeph> counter of that element. An optional second argument sets the counter style, as in <codeph>-cssmedia-link-counter(footnote, lower-alpha)</codeph>.</p>
+                    <p>The element links to the element with the ID <codeph>note-1</codeph> and shows the value of the <codeph>footnote</codeph> counter of that element. An optional second argument sets the counter style, as in <codeph>-csspager-link-counter(footnote, lower-alpha)</codeph>.</p>
                     <!-- TODO: document link-parameters when links to external resources support parameters -->
                 </info>
             </step>

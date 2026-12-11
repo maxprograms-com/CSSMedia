@@ -2,10 +2,10 @@
 <!DOCTYPE task PUBLIC "-//OASIS//DTD DITA Task//EN" "task.dtd">
 <task id="font-faces">
     <title>Font resources and descriptors</title>
-    <shortdesc>Load your own fonts with the <codeph>@font-face</codeph> rule or with a fonts folder. Each rule names a family, lists the sources of one face and describes what the face provides, so that CSSMedia can choose it.</shortdesc>
+    <shortdesc>Load your own fonts with the <codeph>@font-face</codeph> rule or with a fonts folder. Each rule names a family, lists the sources of one face and describes what the face provides, so that CSSPager can choose it.</shortdesc>
     <taskbody>
         <context>
-            <p>Use a fonts folder when you reuse the same fonts in many projects. Pass the folder with the <codeph>-f</codeph> option. CSSMedia reads the files with the extensions <codeph>.ttf</codeph>, <codeph>.otf</codeph>, <codeph>.ttc</codeph> and <codeph>.otc</codeph> in the folder and in its subfolders, and takes the family names from the fonts. Then you name a family in <codeph>font-family</codeph>, with no other declaration.</p>
+            <p>Use a fonts folder when you reuse the same fonts in many projects. Pass the folder with the <codeph>-f</codeph> option. CSSPager reads the files with the extensions <codeph>.ttf</codeph>, <codeph>.otf</codeph>, <codeph>.ttc</codeph> and <codeph>.otc</codeph> in the folder and in its subfolders, and takes the family names from the fonts. Then you name a family in <codeph>font-family</codeph>, with no other declaration.</p>
             <p>Use <codeph>@font-face</codeph> when you want to load a font from a file or a web address, or to give a font another family name:</p>
             <pre outputclass="language-css21">@font-face {
     font-family: "Example Serif";
@@ -18,15 +18,15 @@ chapter {
     font-family: "Example Serif", serif;
 }
 </pre>
-            <p>The descriptors inside the rule describe a font face, not an element of your <xref href="../glossaries/XML.dita">XML</xref>. Write one rule for each face of the family, such as the regular, bold and italic faces. Each rule needs a <codeph>font-family</codeph> and a <codeph>src</codeph> descriptor. CSSMedia ignores an invalid declaration, and when a descriptor occurs more than once in a rule, it uses the last valid value.</p>
-            <p>A family that you declare with <codeph>@font-face</codeph> hides an installed or standard family with the same name. When CSSMedia cannot load any source of a rule, it prints a warning and the family has no face from that rule.</p>
+            <p>The descriptors inside the rule describe a font face, not an element of your <xref href="../glossaries/XML.dita">XML</xref>. Write one rule for each face of the family, such as the regular, bold and italic faces. Each rule needs a <codeph>font-family</codeph> and a <codeph>src</codeph> descriptor. CSSPager ignores an invalid declaration, and when a descriptor occurs more than once in a rule, it uses the last valid value.</p>
+            <p>A family that you declare with <codeph>@font-face</codeph> hides an installed or standard family with the same name. When CSSPager cannot load any source of a rule, it prints a warning and the family has no face from that rule.</p>
         </context>
         <steps>
             <step id="name-the-family-and-source">
                 <cmd>Name the family and the sources</cmd>
                 <info>
-                    <p>The <codeph>font-family</codeph> descriptor gives the name that the <codeph>font-family</codeph> property uses. It replaces the names that are stored in the font file. Write the name as a string, or as one or more identifiers. Use a string when a word of the name is <codeph>inherit</codeph>, <codeph>initial</codeph>, <codeph>unset</codeph>, <codeph>revert</codeph>, <codeph>revert-layer</codeph> or <codeph>default</codeph>, or when the whole name is a generic family keyword, such as <codeph>serif</codeph>. Without the quotation marks, <xref href="../glossaries/CSS.dita">CSS</xref> reads the word as a keyword and not as a name, so CSSMedia ignores the declaration. The same applies to the name inside <codeph>local()</codeph>.</p>
-                    <p>The <codeph>src</codeph> descriptor is a comma-separated list of sources. CSSMedia tries them in order and uses the first that it can load:</p>
+                    <p>The <codeph>font-family</codeph> descriptor gives the name that the <codeph>font-family</codeph> property uses. It replaces the names that are stored in the font file. Write the name as a string, or as one or more identifiers. Use a string when a word of the name is <codeph>inherit</codeph>, <codeph>initial</codeph>, <codeph>unset</codeph>, <codeph>revert</codeph>, <codeph>revert-layer</codeph> or <codeph>default</codeph>, or when the whole name is a generic family keyword, such as <codeph>serif</codeph>. Without the quotation marks, <xref href="../glossaries/CSS.dita">CSS</xref> reads the word as a keyword and not as a name, so CSSPager ignores the declaration. The same applies to the name inside <codeph>local()</codeph>.</p>
+                    <p>The <codeph>src</codeph> descriptor is a comma-separated list of sources. CSSPager tries them in order and uses the first that it can load:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">@font-face {
@@ -42,23 +42,23 @@ chapter {
                         <li><codeph>url()</codeph> is the address of a font file. A relative address is resolved against the address of the stylesheet. It can be a file or a web address.</li>
                         <li><codeph>local()</codeph> is the full name or the PostScript name of a face in the fonts folder. It does not name a family.</li>
                     </ul>
-                    <p>CSSMedia reads <xref href="../glossaries/OpenType.dita">OpenType</xref> and TrueType fonts, font collections, and WOFF and WOFF 2.0 files. A <codeph>url()</codeph> value can end with a fragment that names the face to use from a collection, such as <codeph>url("fonts.ttc#Example-Bold")</codeph>. The fragment is the PostScript name of the face.</p>
+                    <p>CSSPager reads <xref href="../glossaries/OpenType.dita">OpenType</xref> and TrueType fonts, font collections, and WOFF and WOFF 2.0 files. A <codeph>url()</codeph> value can end with a fragment that names the face to use from a collection, such as <codeph>url("fonts.ttc#Example-Bold")</codeph>. The fragment is the PostScript name of the face.</p>
                     <div outputclass="role-h3" id="format-and-tech">Hints: format() and tech()</div>
-                    <p>A <codeph>url()</codeph> source can have two hints. They let CSSMedia skip a source without loading it. Write <codeph>format()</codeph> first and then <codeph>tech()</codeph>.</p>
-                    <p><codeph>format()</codeph> names the format of the file. CSSMedia supports <codeph>collection</codeph>, <codeph>opentype</codeph>, <codeph>truetype</codeph>, <codeph>woff</codeph> and <codeph>woff2</codeph>. It skips the sources with another format, such as <codeph>embedded-opentype</codeph> and <codeph>svg</codeph>. The strings <codeph>"woff2"</codeph>, <codeph>"woff"</codeph>, <codeph>"truetype"</codeph>, <codeph>"opentype"</codeph> and <codeph>"collection"</codeph> are accepted as well. The strings that end in <codeph>-variations</codeph>, such as <codeph>"woff2-variations"</codeph>, mean the format plus <codeph>tech(variations)</codeph>.</p>
-                    <p><codeph>tech()</codeph> lists the technologies that the font needs, separated by commas. CSSMedia skips the source when it does not support one of them. It supports these:</p>
+                    <p>A <codeph>url()</codeph> source can have two hints. They let CSSPager skip a source without loading it. Write <codeph>format()</codeph> first and then <codeph>tech()</codeph>.</p>
+                    <p><codeph>format()</codeph> names the format of the file. CSSPager supports <codeph>collection</codeph>, <codeph>opentype</codeph>, <codeph>truetype</codeph>, <codeph>woff</codeph> and <codeph>woff2</codeph>. It skips the sources with another format, such as <codeph>embedded-opentype</codeph> and <codeph>svg</codeph>. The strings <codeph>"woff2"</codeph>, <codeph>"woff"</codeph>, <codeph>"truetype"</codeph>, <codeph>"opentype"</codeph> and <codeph>"collection"</codeph> are accepted as well. The strings that end in <codeph>-variations</codeph>, such as <codeph>"woff2-variations"</codeph>, mean the format plus <codeph>tech(variations)</codeph>.</p>
+                    <p><codeph>tech()</codeph> lists the technologies that the font needs, separated by commas. CSSPager skips the source when it does not support one of them. It supports these:</p>
                     <ul>
                         <li><codeph>features-opentype</codeph> and <codeph>features-aat</codeph>: layout features of OpenType and of Apple Advanced Typography.</li>
                         <li><codeph>variations</codeph> and <codeph>avar2</codeph>: <xref href="../glossaries/VariableFont.dita">variable fonts</xref> and their axis remapping.</li>
                         <li><codeph>palettes</codeph>, <codeph>color-COLRv0</codeph>, <codeph>color-COLRv1</codeph>, <codeph>color-SVG</codeph>, <codeph>color-sbix</codeph> and <codeph>color-CBDT</codeph>: color fonts.</li>
                     </ul>
-                    <p>The technologies <codeph>features-graphite</codeph> and <codeph>incremental</codeph> are not supported, so CSSMedia skips the sources that need them.</p>
+                    <p>The technologies <codeph>features-graphite</codeph> and <codeph>incremental</codeph> are not supported, so CSSPager skips the sources that need them.</p>
                 </info>
             </step>
             <step id="describe-the-face">
                 <cmd>Describe the face</cmd>
                 <info>
-                    <p>The descriptors <codeph>font-weight</codeph>, <codeph>font-width</codeph> and <codeph>font-style</codeph> tell CSSMedia which requests the face can satisfy. Their initial value is <codeph>auto</codeph>, which reads the information from the font. Write one value, or two values to state a range that a <xref href="../glossaries/VariableFont.dita">variable font</xref> covers:</p>
+                    <p>The descriptors <codeph>font-weight</codeph>, <codeph>font-width</codeph> and <codeph>font-style</codeph> tell CSSPager which requests the face can satisfy. Their initial value is <codeph>auto</codeph>, which reads the information from the font. Write one value, or two values to state a range that a <xref href="../glossaries/VariableFont.dita">variable font</xref> covers:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">@font-face {
@@ -77,7 +77,7 @@ chapter {
                         <li><codeph>font-style</codeph> takes <codeph>normal</codeph>, <codeph>italic</codeph>, <codeph>left</codeph>, <codeph>right</codeph>, or <codeph>oblique</codeph> with no angle, one angle or two angles from -90deg to 90deg.</li>
                     </ul>
                     <p>The <codeph>font-size</codeph> descriptor limits the sizes for which the face is used. It takes one number, or two numbers for a range. The numbers are font sizes in CSS pixels, without a unit. Use it for fonts that have a face for each size, such as a text face and a display face.</p>
-                    <p>The <codeph>font-named-instance</codeph> descriptor selects a named instance of a variable font, such as <codeph>"Condensed Bold"</codeph>. The value is a string that CSSMedia compares with the names of the instances, without regard to case. A font can name an instance in several languages, and any of those names matches. If no instance has the name, the descriptor has no effect. The weight, width and style that you request are applied first, and the axes of the named instance replace them.</p>
+                    <p>The <codeph>font-named-instance</codeph> descriptor selects a named instance of a variable font, such as <codeph>"Condensed Bold"</codeph>. The value is a string that CSSPager compares with the names of the instances, without regard to case. A font can name an instance in several languages, and any of those names matches. If no instance has the name, the descriptor has no effect. The weight, width and style that you request are applied first, and the axes of the named instance replace them.</p>
                 </info>
             </step>
             <step id="limit-the-face-to-characters">
@@ -100,7 +100,7 @@ chapter {
 </pre>
                 </stepxmp>
                 <info>
-                    <p>Two rules with the same family and the same style make one family. CSSMedia uses the face of each character from the rules whose range includes it. If the ranges overlap, the rule that comes last wins. A range does not guarantee that the font has the glyph. If it does not, CSSMedia goes on with the next family of the list.</p>
+                    <p>Two rules with the same family and the same style make one family. CSSPager uses the face of each character from the rules whose range includes it. If the ranges overlap, the rule that comes last wins. A range does not guarantee that the font has the glyph. If it does not, CSSPager goes on with the next family of the list.</p>
                 </info>
             </step>
             <step id="set-face-defaults">

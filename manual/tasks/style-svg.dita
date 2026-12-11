@@ -99,7 +99,7 @@ svg|text {
             <step id="use-fonts">
                 <cmd>Choose the fonts of the text</cmd>
                 <info>
-                    <p>The text of a drawing in your XML uses the fonts of your document, including the fonts that its <codeph>@font-face</codeph> rules define. A <codeph>style</codeph> element in the drawing can define more fonts for that drawing. A drawing in a file does not see the fonts of your document: it uses the standard fonts, the fonts you give to CSSMedia with the option <codeph>-f</codeph>, and its own <codeph>@font-face</codeph> rules.</p>
+                    <p>The text of a drawing in your XML uses the fonts of your document, including the fonts that its <codeph>@font-face</codeph> rules define. A <codeph>style</codeph> element in the drawing can define more fonts for that drawing. A drawing in a file does not see the fonts of your document: it uses the standard fonts, the fonts you give to CSSPager with the option <codeph>-f</codeph>, and its own <codeph>@font-face</codeph> rules.</p>
                 </info>
             </step>
             <step id="link-from-a-drawing">

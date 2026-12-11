@@ -2,13 +2,13 @@
 <!DOCTYPE concept PUBLIC "-//OASIS//DTD DITA Concept//EN" "concept.dtd">
 <concept id="selector-matching">
     <title>Selectors</title>
-    <shortdesc>A selector tells CSSMedia which element or elements in the <xref href="../glossaries/XML.dita">XML</xref> file a <xref href="../glossaries/CSS.dita">CSS</xref> rule applies to. A rule has a selector followed by braces. Inside the braces, write declarations that set property values:</shortdesc>
+    <shortdesc>A selector tells CSSPager which element or elements in the <xref href="../glossaries/XML.dita">XML</xref> file a <xref href="../glossaries/CSS.dita">CSS</xref> rule applies to. A rule has a selector followed by braces. Inside the braces, write declarations that set property values:</shortdesc>
     <conbody>
         <pre outputclass="language-css21">chapter {
     color: navy;
 }
 </pre>
-        <p>Here, <codeph>chapter</codeph> is the selector and <codeph>color: navy;</codeph> is a declaration. CSSMedia reads XML names and attributes as data. It does not assign vocabulary-specific meanings to them.</p>
+        <p>Here, <codeph>chapter</codeph> is the selector and <codeph>color: navy;</codeph> is a declaration. CSSPager reads XML names and attributes as data. It does not assign vocabulary-specific meanings to them.</p>
         <p>The guides are grouped by selector type and matching behavior:</p>
         <ul>
             <li>

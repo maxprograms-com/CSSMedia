@@ -3,8 +3,8 @@
 <bookmap xml:lang="en">
     <booktitle>
         <mainbooktitle>
-            <ph>CSSMedia User Guide</ph>
-            <image href="images/CSSMedia-256.svg" placement="break"/>
+            <ph>CSSPager User Guide</ph>
+            <image href="images/CSSPager-256.svg" placement="break"/>
         </mainbooktitle>
         <booktitlealt>
             <ph>Copyright © 2026 Maxprograms</ph>
@@ -21,7 +21,7 @@
     <chapter href="concepts/features.dita"/>
 
     <chapter href="concepts/intro-get-started.dita">
-        <topicref href="tasks/install-cssmedia.dita"/>
+        <topicref href="tasks/install-csspager.dita"/>
         <topicref href="concepts/prepare-xml.dita"/>
         <topicref href="concepts/generatePdf.dita"/>
         <topicref href="tasks/first-stylesheet.dita"/>

@@ -2,7 +2,7 @@
 <!DOCTYPE task PUBLIC "-//OASIS//DTD DITA Task//EN" "task.dtd">
 <task id="quotation-marks">
     <title>Quotation marks</title>
-    <shortdesc>Each language has its own quotation marks. CSSMedia writes the marks of the language of the text when you generate quotes with <codeph>open-quote</codeph> and <codeph>close-quote</codeph>.</shortdesc>
+    <shortdesc>Each language has its own quotation marks. CSSPager writes the marks of the language of the text when you generate quotes with <codeph>open-quote</codeph> and <codeph>close-quote</codeph>.</shortdesc>
     <taskbody>
         <context>
             <p>The element name <codeph>q</codeph> in the examples is a placeholder. Use the name of the elements that hold quotations in your <xref href="../glossaries/XML.dita">XML</xref>.</p>

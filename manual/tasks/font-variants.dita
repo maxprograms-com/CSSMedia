@@ -2,7 +2,7 @@
 <!DOCTYPE task PUBLIC "-//OASIS//DTD DITA Task//EN" "task.dtd">
 <task id="font-variants">
     <title>Font variants and features</title>
-    <shortdesc>Many fonts have alternate letter shapes, number styles, <xref href="../glossaries/Ligature.dita">ligatures</xref> and other features. Use the properties of this topic to ask for them. The font must provide a feature for CSSMedia to use it.</shortdesc>
+    <shortdesc>Many fonts have alternate letter shapes, number styles, <xref href="../glossaries/Ligature.dita">ligatures</xref> and other features. Use the properties of this topic to ask for them. The font must provide a feature for CSSPager to use it.</shortdesc>
     <taskbody>
         <context>
             <p>An <xref href="../glossaries/OpenType.dita">OpenType</xref> font stores its features in tables, and each feature has a four-letter tag, such as <codeph>liga</codeph> for the common ligatures. The properties <codeph>font-variant-*</codeph> and <codeph>font-kerning</codeph> ask for groups of features by name. The property <codeph>font-feature-settings</codeph> sets one feature by its tag.</p>
@@ -54,8 +54,8 @@ code { font-variant-ligatures: none; }
 </pre>
                 </stepxmp>
                 <info>
-                    <p>When the font has no small capitals, CSSMedia creates them by scaling the capitals, unless <codeph>font-synthesis-small-caps</codeph> is <codeph>none</codeph>.</p>
-                    <p>Use <codeph>font-variant-position</codeph> to ask for subscript glyphs with <codeph>sub</codeph> or superscript glyphs with <codeph>super</codeph>. The value <codeph>normal</codeph> uses the ordinary glyphs. When the font has no such glyphs, CSSMedia scales and moves the ordinary glyphs, unless <codeph>font-synthesis-position</codeph> is <codeph>none</codeph>. The <codeph>@font-face</codeph> descriptors that <xref href="font-faces.dita#font-faces">Font resources and descriptors</xref> explains can change their size and position.</p>
+                    <p>When the font has no small capitals, CSSPager creates them by scaling the capitals, unless <codeph>font-synthesis-small-caps</codeph> is <codeph>none</codeph>.</p>
+                    <p>Use <codeph>font-variant-position</codeph> to ask for subscript glyphs with <codeph>sub</codeph> or superscript glyphs with <codeph>super</codeph>. The value <codeph>normal</codeph> uses the ordinary glyphs. When the font has no such glyphs, CSSPager scales and moves the ordinary glyphs, unless <codeph>font-synthesis-position</codeph> is <codeph>none</codeph>. The <codeph>@font-face</codeph> descriptors that <xref href="font-faces.dita#font-faces">Font resources and descriptors</xref> explains can change their size and position.</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">formula { font-variant-position: sub; }
@@ -130,14 +130,14 @@ h1 { font-variant-alternates: styleset(headings); }
 </pre>
                 </stepxmp>
                 <info>
-                    <p>Use <codeph>font-variant-emoji</codeph> to choose between the text and the emoji forms of the characters that have both. The value <codeph>text</codeph> asks for the text form, <codeph>emoji</codeph> for the emoji form and <codeph>unicode</codeph> for the default form that Unicode gives to each character. The value <codeph>normal</codeph> lets CSSMedia choose. A variation selector in the text, U+FE0E for text and U+FE0F for emoji, overrides the property.</p>
+                    <p>Use <codeph>font-variant-emoji</codeph> to choose between the text and the emoji forms of the characters that have both. The value <codeph>text</codeph> asks for the text form, <codeph>emoji</codeph> for the emoji form and <codeph>unicode</codeph> for the default form that Unicode gives to each character. The value <codeph>normal</codeph> lets CSSPager choose. A variation selector in the text, U+FE0E for text and U+FE0F for emoji, overrides the property.</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">label { font-variant-emoji: text; }
 </pre>
                 </stepxmp>
                 <info>
-                    <p>A font can have different glyphs for different languages. CSSMedia chooses the language system of the font from the language of the text, which comes from <codeph>xml:lang</codeph> or from <codeph>-cssmedia-lang</codeph>. Use <codeph>font-language-override</codeph> only when the font lacks the language system for your text but has another that suits it. The value is the OpenType language system tag in a string, such as <codeph>"SRB"</codeph> for Serbian. It is not a language tag such as <codeph>sr</codeph>. The tag has four characters, and CSSMedia pads shorter tags with spaces. A tag that the font does not have is ignored. The value <codeph>normal</codeph> uses the language of the text.</p>
+                    <p>A font can have different glyphs for different languages. CSSPager chooses the language system of the font from the language of the text, which comes from <codeph>xml:lang</codeph> or from <codeph>-csspager-lang</codeph>. Use <codeph>font-language-override</codeph> only when the font lacks the language system for your text but has another that suits it. The value is the OpenType language system tag in a string, such as <codeph>"SRB"</codeph> for Serbian. It is not a language tag such as <codeph>sr</codeph>. The tag has four characters, and CSSPager pads shorter tags with spaces. A tag that the font does not have is ignored. The value <codeph>normal</codeph> uses the language of the text.</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">chapter { font-language-override: "SRB"; }
@@ -162,7 +162,7 @@ table { font-variant: lining-nums tabular-nums; }
 </pre>
                 </stepxmp>
                 <info>
-                    <p>Tags are case-sensitive. CSSMedia ignores the whole declaration when a tag does not have exactly four printable ASCII characters. A tag that the font does not have is ignored. If a tag occurs more than once, the last value wins. The settings of this property come after the settings of the other properties, so they win. Prefer a higher-level property, such as <codeph>font-variant-ligatures</codeph>, when it describes the feature.</p>
+                    <p>Tags are case-sensitive. CSSPager ignores the whole declaration when a tag does not have exactly four printable ASCII characters. A tag that the font does not have is ignored. If a tag occurs more than once, the last value wins. The settings of this property come after the settings of the other properties, so they win. Prefer a higher-level property, such as <codeph>font-variant-ligatures</codeph>, when it describes the feature.</p>
                 </info>
             </step>
         </steps>

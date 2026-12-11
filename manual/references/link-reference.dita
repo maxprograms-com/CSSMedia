@@ -2,7 +2,7 @@
 <!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
 <reference id="link-reference">
     <title>Links</title>
-    <shortdesc>This reference lists the property, the function and the pseudo-classes that CSSMedia uses for links.</shortdesc>
+    <shortdesc>This reference lists the property, the function and the pseudo-classes that CSSPager uses for links.</shortdesc>
     <refbody>
         <section id="link-properties">
             <title>Property and function</title>
@@ -10,7 +10,7 @@
                 <tgroup cols="5">
                     <thead conkeyref="ref-headers/head-properties"><row><entry/><entry/><entry/><entry/><entry/></row></thead>
                     <tbody>
-                        <row conkeyref="ref-content/row-cssmedia-link"><entry/><entry/><entry/><entry/><entry/></row>
+                        <row conkeyref="ref-content/row-csspager-link"><entry/><entry/><entry/><entry/><entry/></row>
                         <row conkeyref="ref-content/row-link-counter"><entry/><entry/><entry/><entry/><entry/></row>
                     </tbody>
                 </tgroup>

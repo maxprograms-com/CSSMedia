@@ -2,7 +2,7 @@
 <!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
 <reference id="named-strings-reference">
     <title>Named strings</title>
-    <shortdesc>This reference lists the property and the functions that CSSMedia uses for named strings.</shortdesc>
+    <shortdesc>This reference lists the property and the functions that CSSPager uses for named strings.</shortdesc>
     <refbody>
         <section id="named-strings-properties">
             <table id="named-strings-properties__table">

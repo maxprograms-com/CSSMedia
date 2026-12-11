@@ -80,7 +80,7 @@ const UNKNOWN_SPACE_PARAMETERS: string = "<" + UNKNOWN_SPACE + "> [ <number> | <
 
 export class PropertyTable {
 
-    static readonly PREFIX: string = "-cssmedia-";
+    static readonly PREFIX: string = "-csspager-";
     static readonly LINK: string = PropertyTable.PREFIX + "link";
     static readonly LINK_COUNTER: string = PropertyTable.PREFIX + "link-counter";
     static readonly ATTRIBUTE_URL: string = PropertyTable.PREFIX + "url";
@@ -94,21 +94,21 @@ export class PropertyTable {
     static readonly TOC_LEADER: string = PropertyTable.PREFIX + "toc-leader";
     static readonly DEFAULT_TEX_FONT: string = PropertyTable.PREFIX + "default-tex-font";
 
-    private static readonly CSSMEDIA_TYPES: Readonly<Record<string, string>> = {
+    private static readonly CSSPAGER_TYPES: Readonly<Record<string, string>> = {
         // CSS Images 4 §2.7 and GCPM 3 §1.2.2 define two element() functions: only the one of an ID selector is an <image>.
         "image": "<url> | <image()> | <image-set()> | <cross-fade()> | element( <id-selector> ) | <gradient>",
         "target": "<target-counter()> | <target-counters()> | <target-text()> | <" + PropertyTable.LINK_COUNTER + "()>",
         [PropertyTable.LINK_COUNTER + "()"]: PropertyTable.LINK_COUNTER + "( <custom-ident> , <counter-style>? )"
     };
 
-    private static readonly CSSMEDIA_PROPERTIES: ReadonlyArray<CssPropertyDefinition> = [
+    private static readonly CSSPAGER_PROPERTIES: ReadonlyArray<CssPropertyDefinition> = [
         {
             name: PropertyTable.LINK, value: "none | [ <string> | <url> ]+", initial: "none", appliesTo: "all elements and pseudo-elements", inherited: "no",
-            percentages: "N/A", computedValue: "as specified", spec: "cssmedia"
+            percentages: "N/A", computedValue: "as specified", spec: "csspager"
         },
         {
             name: PropertyTable.LANGUAGE, value: "none | <string>", initial: "none", appliesTo: "all elements", inherited: "no", percentages: "N/A",
-            computedValue: "as specified", spec: "cssmedia"
+            computedValue: "as specified", spec: "csspager"
         },
         {
             name: "zoom", value: "<number [0,∞]> | <percentage [0,∞]>", initial: "1", appliesTo: "all <length> property values of all elements", inherited: "no",
@@ -117,35 +117,35 @@ export class PropertyTable {
         {
             name: "content", value: "normal | none | [ <content-replacement> | <content-list> ] [/ [ <string> | <counter> | <attr()> ]+ ]? | element( <custom-ident> , [ first | start | last | first-except ]? ) | " + PropertyTable.TOC + "()",
             initial: "normal", appliesTo: "all elements, tree-abiding pseudo-elements, and page margin boxes", inherited: "no", percentages: "n/a",
-            computedValue: "See prose below", spec: "cssmedia"
+            computedValue: "See prose below", spec: "csspager"
         },
         {
             name: PropertyTable.TOC_TITLE, value: "none | <content-list>", initial: "none", appliesTo: "elements and pseudo-elements whose content is " + PropertyTable.TOC + "()",
-            inherited: "no", percentages: "N/A", computedValue: "specified value", spec: "cssmedia"
+            inherited: "no", percentages: "N/A", computedValue: "specified value", spec: "csspager"
         },
         {
             name: PropertyTable.TOC_DEPTH, value: "all | <integer [1,∞]>", initial: "all", appliesTo: "elements and pseudo-elements whose content is " + PropertyTable.TOC + "()",
-            inherited: "no", percentages: "N/A", computedValue: "as specified", spec: "cssmedia"
+            inherited: "no", percentages: "N/A", computedValue: "as specified", spec: "csspager"
         },
         {
             name: PropertyTable.TOC_LABEL, value: "auto | <content-list>", initial: "auto", appliesTo: "elements with a bookmark-level", inherited: "no", percentages: "N/A",
-            computedValue: "specified value", spec: "cssmedia"
+            computedValue: "specified value", spec: "csspager"
         },
         {
             name: PropertyTable.TOC_DIVIDER, value: "none | <content-list>", initial: "none", appliesTo: "elements with a bookmark-level", inherited: "no", percentages: "N/A",
-            computedValue: "specified value", spec: "cssmedia"
+            computedValue: "specified value", spec: "csspager"
         },
         {
             name: PropertyTable.TOC_LEADER, value: "<leader-type>", initial: "dotted", appliesTo: "table of contents entries", inherited: "no", percentages: "N/A",
-            computedValue: "as specified", spec: "cssmedia"
+            computedValue: "as specified", spec: "csspager"
         },
         {
             name: PropertyTable.DEFAULT_TEX_FONT, value: "none | <family-name>", initial: "none", appliesTo: "the root element", inherited: "no", percentages: "N/A",
-            computedValue: "as specified", spec: "cssmedia"
+            computedValue: "as specified", spec: "csspager"
         }
     ];
 
-    private static readonly ALL_PROPERTIES: ReadonlyArray<CssPropertyDefinition> = [...CSS_PROPERTIES, ...PropertyTable.CSSMEDIA_PROPERTIES];
+    private static readonly ALL_PROPERTIES: ReadonlyArray<CssPropertyDefinition> = [...CSS_PROPERTIES, ...PropertyTable.CSSPAGER_PROPERTIES];
 
     private static readonly built: Map<DefinitionOverlay | undefined, SharedTables> = new Map<DefinitionOverlay | undefined, SharedTables>();
 
@@ -302,7 +302,7 @@ export class PropertyTable {
         // The grammars of the published specifications replace the built-in ones, except where a spec grammar references a
         // production that no specification defines and a working built-in definition exists.
         const typeNames: Set<string> = new Set<string>([...typeSources.map(([name]: readonly [string, string]) => name.replace(/^<|>$/g, "")), ...Object.keys(LEGACY_TYPES),
-            ...Object.keys(SIZING_TYPES), ...Object.keys(PropertyTable.CSSMEDIA_TYPES)]);
+            ...Object.keys(SIZING_TYPES), ...Object.keys(PropertyTable.CSSPAGER_TYPES)]);
         const propertyNames: Set<string> = new Set<string>(sources.map((property: CssPropertyDefinition) => property.name));
         const isDefined: (node: DSNode) => boolean = (node: DSNode): boolean => {
             if (node.type === "Type") {
@@ -329,7 +329,7 @@ export class PropertyTable {
         }
         // CSS Sizing 4 §3.2 names fit-content() and calc-size() in <box-size> without arguments; CSS Values 5 §10 gives
         // <intrinsic-size-keyword> and the size keyword of the calculation in prose only.
-        Object.assign(types, SIZING_TYPES, PropertyTable.CSSMEDIA_TYPES);
+        Object.assign(types, SIZING_TYPES, PropertyTable.CSSPAGER_TYPES);
         // CSS Color 4 Appendix A: <deprecated-color> is in no grammar line, and user agents "must map them" to system colors.
         types[DEPRECATED_COLOR] = ColorKeywords.deprecatedNames().join(" | ");
         types["color"] = types["color"] + " | <" + DEPRECATED_COLOR + ">";

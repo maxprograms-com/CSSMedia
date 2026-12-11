@@ -103,7 +103,7 @@ m|mtd.eqnum::before {
             <step id="set-the-script-level">
                 <cmd>Set the script level</cmd>
                 <info>
-                    <p>A script, a limit or an index is smaller than the text it belongs to. The <term>script level</term> of an element says how many such steps it is down from the text: the text has level 0, a superscript has level 1, and a script of a script has level 2. Each level is smaller than the one before. The font gives the sizes of the first two levels in its MATH table, and a level after them is 71% of the level before it. CSSMedia does not make the text smaller than <codeph>8pt</codeph>.</p>
+                    <p>A script, a limit or an index is smaller than the text it belongs to. The <term>script level</term> of an element says how many such steps it is down from the text: the text has level 0, a superscript has level 1, and a script of a script has level 2. Each level is smaller than the one before. The font gives the sizes of the first two levels in its MATH table, and a level after them is 71% of the level before it. CSSPager does not make the text smaller than <codeph>8pt</codeph>.</p>
                     <p>Set the level of an element with <codeph>scriptlevel</codeph>, and give the size of its text with <codeph>mathsize</codeph>:</p>
                 </info>
                 <stepxmp>
@@ -147,7 +147,7 @@ m|mtd.eqnum::before {
 </pre>
                 </stepxmp>
                 <info>
-                    <p>Three more values of CSS properties exist for math. The values <codeph>block math</codeph> and <codeph>inline math</codeph> of <codeph>display</codeph> make an element a formula that is block or inline, and the value <codeph>math</codeph> of <codeph>font-size</codeph> gives the size that the script level calls for. The value <codeph>math-auto</codeph> of <codeph>text-transform</codeph> turns one letter into its italic form. CSSMedia sets all three in the rules it has for MathML elements, so you seldom write them.</p>
+                    <p>Three more values of CSS properties exist for math. The values <codeph>block math</codeph> and <codeph>inline math</codeph> of <codeph>display</codeph> make an element a formula that is block or inline, and the value <codeph>math</codeph> of <codeph>font-size</codeph> gives the size that the script level calls for. The value <codeph>math-auto</codeph> of <codeph>text-transform</codeph> turns one letter into its italic form. CSSPager sets all three in the rules it has for MathML elements, so you seldom write them.</p>
                 </info>
             </step>
             <step id="write-right-to-left">

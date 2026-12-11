@@ -2,7 +2,7 @@
 <!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
 <reference id="font-reference">
     <title>Text and fonts</title>
-    <shortdesc>This reference lists the properties, at-rules and descriptors that CSSMedia uses to select, load and shape fonts.</shortdesc>
+    <shortdesc>This reference lists the properties, at-rules and descriptors that CSSPager uses to select, load and shape fonts.</shortdesc>
     <refbody>
         <section id="font-selection">
             <title>Font selection and sizing</title>
@@ -68,7 +68,7 @@
                         </row>
                         <row>
                             <entry><codeph>font-synthesis</codeph></entry>
-                            <entry>Allows or forbids the faces that CSSMedia creates when the family has none: bold, slanted, small capitals, subscripts and superscripts.</entry>
+                            <entry>Allows or forbids the faces that CSSPager creates when the family has none: bold, slanted, small capitals, subscripts and superscripts.</entry>
                             <entry><codeph>none</codeph>, or any of <codeph>weight</codeph>, <codeph>style</codeph>, <codeph>small-caps</codeph> and <codeph>position</codeph></entry>
                             <entry><codeph>weight style small-caps position</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-fonts-4/#propdef-font-synthesis" scope="external" format="html">CSS Fonts 4 §2.8.5</xref></entry>
@@ -225,7 +225,7 @@
                         </row>
                         <row>
                             <entry><codeph>word-break</codeph></entry>
-                            <entry>Chooses where a line can break inside words. CSSMedia does not detect phrases, so <codeph>auto-phrase</codeph> breaks as <codeph>normal</codeph> does.</entry>
+                            <entry>Chooses where a line can break inside words. CSSPager does not detect phrases, so <codeph>auto-phrase</codeph> breaks as <codeph>normal</codeph> does.</entry>
                             <entry><codeph>normal</codeph>, <codeph>break-all</codeph>, <codeph>keep-all</codeph>, <codeph>manual</codeph>, <codeph>auto-phrase</codeph> or <codeph>break-word</codeph></entry>
                             <entry><codeph>normal</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-text-4/#propdef-word-break" scope="external" format="html">CSS Text 4 §6.1</xref></entry>
@@ -468,7 +468,7 @@
                         </row>
                         <row>
                             <entry><codeph>src</codeph> descriptor</entry>
-                            <entry>Lists the sources of the face. CSSMedia uses the first one that it can load.</entry>
+                            <entry>Lists the sources of the face. CSSPager uses the first one that it can load.</entry>
                             <entry>A comma-separated list of <codeph>url()</codeph> and <codeph>local()</codeph> sources, each with optional <codeph>format()</codeph> and <codeph>tech()</codeph> hints</entry>
                             <entry>Required</entry>
                             <entry><xref href="https://www.w3.org/TR/css-fonts-4/#descdef-font-face-src" scope="external" format="html">CSS Fonts 4 §4.3</xref></entry>

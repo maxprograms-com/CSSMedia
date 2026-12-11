@@ -82,7 +82,7 @@
 
 /* The math font of the TeX images */
 :root {
-    -cssmedia-default-tex-font: "Noto Sans Math";
+    -csspager-default-tex-font: "Noto Sans Math";
 }
 
 /* ------------------------------------------------------------------ */
@@ -393,7 +393,7 @@ ditac|tocEntry {
     display: block;
     break-inside: avoid;
     --dest: attr(targetLink);
-    -cssmedia-link: var(--dest);
+    -csspager-link: var(--dest);
 }
 
 ditac|tocEntry > ditac|tocEntry {
@@ -401,12 +401,12 @@ ditac|tocEntry > ditac|tocEntry {
 }
 
 ditac|tocEntry::before {
-    content: attr(title) leader(dotted) -cssmedia-link-counter(page);
+    content: attr(title) leader(dotted) -csspager-link-counter(page);
 }
 
 ditac|frontmatterTOC ditac|tocEntry::before,
 ditac|backmatterTOC ditac|tocEntry::before {
-    content: attr(title) leader(dotted) -cssmedia-link-counter(page, lower-roman);
+    content: attr(title) leader(dotted) -csspager-link-counter(page, lower-roman);
 }
 
 ditac|tocEntry[role="appendix"] {
@@ -414,7 +414,7 @@ ditac|tocEntry[role="appendix"] {
 }
 
 ditac|tocEntry[role="appendix"]::before {
-    content: "Appendix " counter(toc-appendix, upper-alpha) ": " attr(title) leader(dotted) -cssmedia-link-counter(page);
+    content: "Appendix " counter(toc-appendix, upper-alpha) ": " attr(title) leader(dotted) -csspager-link-counter(page);
 }
 
 ditac|tocEntry:not([targetLink]) {
@@ -502,7 +502,7 @@ ditac|table {
     break-inside: avoid;
     margin: 0.2em 0 0.2em 4em;
     --dest: attr(targetLink);
-    -cssmedia-link: var(--dest);
+    -csspager-link: var(--dest);
 }
 
 ditac|figure::before,
@@ -541,7 +541,7 @@ ditac|indexSeeAlso::before {
 ditac|indexAnchor {
     display: inline;
     --dest: attr(targetLink);
-    -cssmedia-link: var(--dest);
+    -csspager-link: var(--dest);
 }
 
 ditac|indexAnchor::before {
@@ -1008,7 +1008,7 @@ ditac|indexAnchor::before {
 }
 
 *[class~="topic/xref"][type="fn"] {
-    content: -cssmedia-link-counter(footnote);
+    content: -csspager-link-counter(footnote);
 }
 
 /* equations and inline SVG figures: no attempt to render the math or
@@ -1068,7 +1068,7 @@ ditac|indexAnchor::before {
 
 *[class~="topic/xref"] {
     color: #004885;
-    -cssmedia-link: attr(href);
+    -csspager-link: attr(href);
 }
 
 *[class~="topic/xref"][scope="external"]:empty::after {
@@ -1250,7 +1250,7 @@ ditac|titlePage *[class~="topic/image"] {
     display: inline;
     vertical-align: baseline;
     color: inherit;
-    -cssmedia-link: none;
+    -csspager-link: none;
 }
 
 *[class~="topic/fig"] > *[class~="mathml-d/mathml"] {

@@ -2,7 +2,7 @@
 <!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
 <reference id="page-setup-chapter-reference">
     <title>Page setup reference</title>
-    <shortdesc>This reference lists the rules, descriptors and properties that CSSMedia uses to define pages.</shortdesc>
+    <shortdesc>This reference lists the rules, descriptors and properties that CSSPager uses to define pages.</shortdesc>
     <refbody>
         <section id="page-setup-pages">
             <title>Page rule, size and page type</title>

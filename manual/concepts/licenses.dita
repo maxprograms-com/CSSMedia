@@ -3,12 +3,12 @@
 <concept id="licenses">
     <title>Licenses</title>
     <conbody>
-        <p><b>CSSMedia</b></p>
+        <p><b>CSSPager</b></p>
         <ul>
-            <li>Available from <xref href="https://github.com/maxprograms-com/CSSMedia"
+            <li>Available from <xref href="https://github.com/maxprograms-com/CSSPager"
                     scope="external" format="html"/></li>
             <li>Published under <xref
-                    href="https://github.com/maxprograms-com/CSSMedia/blob/main/LICENSE"
+                    href="https://github.com/maxprograms-com/CSSPager/blob/main/LICENSE"
                     format="html" scope="external">Business Source License 1.1</xref></li>
         </ul>
         <p><b>Adobe Core 14 AFM files</b></p>

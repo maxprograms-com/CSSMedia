@@ -7,7 +7,7 @@
         <p>Write a pseudo-class after a selector. The rule applies only to elements that pass the test:</p>
         <pre outputclass="language-css21">chapter:first-child { color: navy; }
 </pre>
-        <p>The <xref href="../references/selector-chapter-reference.dita#selector-chapter-reference">selector reference</xref> lists every pseudo-class that CSSMedia accepts.</p>
+        <p>The <xref href="../references/selector-chapter-reference.dita#selector-chapter-reference">selector reference</xref> lists every pseudo-class that CSSPager accepts.</p>
         <section id="child-and-sibling-position">
             <title>Child and sibling position</title>
             <p>Structural pseudo-classes select elements by their position among the elements that share a parent. Text, comments and processing instructions are not counted.</p>
@@ -49,16 +49,16 @@ title:has(+ paragraph) { color: gray; }
         </section>
         <section id="language-and-direction">
             <title>Language and direction</title>
-            <p><codeph>:lang()</codeph> selects elements by language. The language of an element is its nearest <codeph>xml:lang</codeph> value, or the value that the <codeph>-cssmedia-lang</codeph> property gives. See <xref href="../tasks/document-language.dita#document-language">Document language</xref>.</p>
+            <p><codeph>:lang()</codeph> selects elements by language. The language of an element is its nearest <codeph>xml:lang</codeph> value, or the value that the <codeph>-csspager-lang</codeph> property gives. See <xref href="../tasks/document-language.dita#document-language">Document language</xref>.</p>
             <pre outputclass="language-css21">:lang(fr) { font-family: serif; }
 </pre>
-            <p><codeph>:dir(ltr)</codeph> and <codeph>:dir(rtl)</codeph> select elements by text direction. CSSMedia takes the direction from the first strong character in the element's text, as the Unicode Bidirectional Algorithm does. Without one, it uses the direction in which the element's language is written, and left-to-right when there is no language. The <codeph>direction</codeph> property does not change the result.</p>
+            <p><codeph>:dir(ltr)</codeph> and <codeph>:dir(rtl)</codeph> select elements by text direction. CSSPager takes the direction from the first strong character in the element's text, as the Unicode Bidirectional Algorithm does. Without one, it uses the direction in which the element's language is written, and left-to-right when there is no language. The <codeph>direction</codeph> property does not change the result.</p>
         </section>
         <section id="links-and-document-location">
             <title>Links and document location</title>
-            <p>An <xref href="../glossaries/XML.dita">XML</xref> element is a link only when you make it one with <codeph>-cssmedia-link</codeph>, a CSSMedia extension that sets the destination of an element. The destination can be a place in the same document or an external address. See <xref href="../tasks/links.dita#links">Links</xref>.</p>
+            <p>An <xref href="../glossaries/XML.dita">XML</xref> element is a link only when you make it one with <codeph>-csspager-link</codeph>, a CSSPager extension that sets the destination of an element. The destination can be a place in the same document or an external address. See <xref href="../tasks/links.dita#links">Links</xref>.</p>
             <p><codeph>:link</codeph> and <codeph>:any-link</codeph> select the elements that have a destination. <codeph>:local-link</codeph> selects the links that point into the same document. An optional integer limits the number of path segments that are compared.</p>
-            <pre outputclass="language-css21">xref { -cssmedia-link: attr(target); }
+            <pre outputclass="language-css21">xref { -csspager-link: attr(target); }
 :any-link { color: blue; }
 :local-link { color: navy; }
 </pre>

@@ -8,7 +8,7 @@
             <step id="where-a-table-breaks">
                 <cmd>Know where a table breaks</cmd>
                 <info>
-                    <p>A table breaks between its rows. When a row does not fit in the space that is left on the page, CSSMedia decides by its height:</p>
+                    <p>A table breaks between its rows. When a row does not fit in the space that is left on the page, CSSPager decides by its height:</p>
                     <ul>
                         <li>A row that is less than half as high as the page goes whole to the next page.</li>
                         <li>A taller row breaks inside. Each cell of the row continues on the next page where it stopped, and the cells that have ended stay empty.</li>
@@ -53,7 +53,7 @@ footer {
             <step id="force-breaks">
                 <cmd>Force or avoid breaks</cmd>
                 <info>
-                    <p>The properties <codeph>break-before</codeph> and <codeph>break-after</codeph> work on rows and on row groups. With the value <codeph>page</codeph> the table continues on a new page, and with <codeph>avoid</codeph> CSSMedia tries not to break there:</p>
+                    <p>The properties <codeph>break-before</codeph> and <codeph>break-after</codeph> work on rows and on row groups. With the value <codeph>page</codeph> the table continues on a new page, and with <codeph>avoid</codeph> CSSPager tries not to break there:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">body[name="appendix"] {

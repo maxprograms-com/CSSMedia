@@ -81,7 +81,7 @@
                 <info>
                     <p>A box can break across two pages. The <codeph>margin-break</codeph> property decides what happens to the margins that touch the break:</p>
                     <ul>
-                        <li><codeph>auto</codeph> is the initial value. At a break that CSSMedia chooses, a margin before the break is cut to the space that is left on the page and a margin after it is zero. At a break that you force, the margin before the break is cut and the margin after it stays.</li>
+                        <li><codeph>auto</codeph> is the initial value. At a break that CSSPager chooses, a margin before the break is cut to the space that is left on the page and a margin after it is zero. At a break that you force, the margin before the break is cut and the margin after it stays.</li>
                         <li><codeph>keep</codeph> keeps the margins.</li>
                         <li><codeph>discard</codeph> removes the margins at the break, also at the top of the first page and at the bottom of the last one.</li>
                     </ul>

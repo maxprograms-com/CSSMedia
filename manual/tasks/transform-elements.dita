@@ -60,13 +60,13 @@
                         </image>
                     </fig>
                     <p>A transform does not change the place of the other elements of the drawing, and it does not change the size that the drawing takes in the text. The elements that follow are drawn as if the transformed element had not moved.</p>
-                    <p>When the transform makes it impossible to go back from the transformed element to the original one, such as <codeph>scale(0)</codeph>, CSSMedia does not draw the element or its content.</p>
+                    <p>When the transform makes it impossible to go back from the transformed element to the original one, such as <codeph>scale(0)</codeph>, CSSPager does not draw the element or its content.</p>
                 </info>
             </step>
             <step id="set-the-origin">
                 <cmd>Choose the transform origin</cmd>
                 <info>
-                    <p>Rotations and scalings happen around a point, the transform origin. In a drawing the origin is the top left corner of the reference box, which is the initial value <codeph>0 0</codeph>. <codeph>transform-origin</codeph> moves it. It takes one or two values, and a third length for the third dimension. Each of the first two is a length, a percentage of the reference box, or a keyword: <codeph>left</codeph>, <codeph>center</codeph> and <codeph>right</codeph> for the horizontal position, and <codeph>top</codeph>, <codeph>center</codeph> and <codeph>bottom</codeph> for the vertical one. With one value, the vertical position is the center. When you write a vertical keyword first, as in <codeph>bottom left</codeph>, CSSMedia reads it as <codeph>left bottom</codeph>.</p>
+                    <p>Rotations and scalings happen around a point, the transform origin. In a drawing the origin is the top left corner of the reference box, which is the initial value <codeph>0 0</codeph>. <codeph>transform-origin</codeph> moves it. It takes one or two values, and a third length for the third dimension. Each of the first two is a length, a percentage of the reference box, or a keyword: <codeph>left</codeph>, <codeph>center</codeph> and <codeph>right</codeph> for the horizontal position, and <codeph>top</codeph>, <codeph>center</codeph> and <codeph>bottom</codeph> for the vertical one. With one value, the vertical position is the center. When you write a vertical keyword first, as in <codeph>bottom left</codeph>, CSSPager reads it as <codeph>left bottom</codeph>.</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">.hand {
@@ -108,7 +108,7 @@
                         <li><codeph>rotate</codeph> takes an angle, which turns the element in the drawing. It can also take an axis, <codeph>x</codeph>, <codeph>y</codeph> or <codeph>z</codeph> or three numbers, and an angle: <codeph>rotate: x 40deg</codeph>.</li>
                         <li><codeph>scale</codeph> takes one to three numbers or percentages. One number scales both directions.</li>
                     </ul>
-                    <p>CSSMedia applies them around the same transform origin as <codeph>transform</codeph>, in the order <codeph>translate</codeph>, <codeph>rotate</codeph>, <codeph>scale</codeph> and then the list of <codeph>transform</codeph>. The result is the same as writing the functions of the three properties first in one <codeph>transform</codeph>.</p>
+                    <p>CSSPager applies them around the same transform origin as <codeph>transform</codeph>, in the order <codeph>translate</codeph>, <codeph>rotate</codeph>, <codeph>scale</codeph> and then the list of <codeph>transform</codeph>. The result is the same as writing the functions of the three properties first in one <codeph>transform</codeph>.</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">.mark {

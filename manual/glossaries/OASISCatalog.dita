@@ -7,6 +7,6 @@
             format="html" scope="external">OASIS XML Catalogs</xref> standard, that maps the identifiers used in documents to the locations where the
         files are stored. A catalog lets a parser find a <xref href="DTD.dita">DTD</xref>, an <xref
             href="XMLSchema.dita">XML Schema</xref> or a <xref href="RelaxNG.dita">RelaxNG</xref>
-        schema without downloading it. Pass a catalog to CSSMedia with the <codeph>-g</codeph>
+        schema without downloading it. Pass a catalog to CSSPager with the <codeph>-g</codeph>
         option.</glossdef>
 </glossentry>

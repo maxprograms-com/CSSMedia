@@ -14,7 +14,7 @@
         </section>
         <section id="ids-and-classes">
             <title>IDs and classes</title>
-            <p>An ID identifies an element. Write <codeph>#</codeph> followed by the ID value to select it. CSSMedia checks the <codeph>id</codeph> and <codeph>xml:id</codeph> attributes.</p>
+            <p>An ID identifies an element. Write <codeph>#</codeph> followed by the ID value to select it. CSSPager checks the <codeph>id</codeph> and <codeph>xml:id</codeph> attributes.</p>
             <pre outputclass="language-css21">#overview { color: navy; }
 </pre>
             <p>A class selector starts with a period, as in <codeph>.warning</codeph>. <xref href="https://www.w3.org/TR/selectors-4/#class-html" scope="external" format="html">Selectors Level 4</xref> leaves the meaning of class membership to the document language, and <xref href="../glossaries/XML.dita">XML</xref> has no universal class attribute. For that reason, class selectors only match inside <xref href="../glossaries/SVG.dita">SVG</xref> and <xref href="../glossaries/MathML.dita">MathML</xref> content, which define a <codeph>class</codeph> attribute.</p>
@@ -49,7 +49,7 @@ svg|rect { color: navy; }
 </pre>
             <p>
                 <codeph>svg|rect</codeph> selects <codeph>rect</codeph> elements in the declared <xref href="../glossaries/SVG.dita">SVG</xref> namespace. <codeph>*|rect</codeph> selects <codeph>rect</codeph> elements in any namespace. <codeph>|rect</codeph> selects <codeph>rect</codeph> elements with no namespace. The CSS prefix is an alias for the URI. It does not need to match the prefix used in the XML.</p>
-            <p>A bare attribute selector such as <codeph>[id]</codeph> always selects an attribute with no namespace. An undeclared prefix makes that selector invalid. CSSMedia ignores a style rule if any selector in its selector list is invalid.</p>
+            <p>A bare attribute selector such as <codeph>[id]</codeph> always selects an attribute with no namespace. An undeclared prefix makes that selector invalid. CSSPager ignores a style rule if any selector in its selector list is invalid.</p>
         </section>
     </conbody>
 </concept>

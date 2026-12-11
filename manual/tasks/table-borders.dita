@@ -33,7 +33,7 @@ cell {
                             <alt>Two tables of four cells. With separate borders each cell has its own border and there is a gap between the cells. With collapsed borders the neighbors share one border and there is no gap.</alt>
                         </image>
                     </fig>
-                    <p>When two borders meet at a line, CSSMedia draws only one of them. It is chosen in this order:</p>
+                    <p>When two borders meet at a line, CSSPager draws only one of them. It is chosen in this order:</p>
                     <ol>
                         <li>A border with the style <codeph>hidden</codeph> always wins, and nothing is drawn on that line.</li>
                         <li>Otherwise the wider border wins, and a border with the style <codeph>none</codeph> counts as having no width.</li>

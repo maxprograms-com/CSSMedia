@@ -2,7 +2,7 @@
 <!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
 <reference id="image-reference">
     <title>Images</title>
-    <shortdesc>This reference lists the properties that CSSMedia uses to size, fit and draw images.</shortdesc>
+    <shortdesc>This reference lists the properties that CSSPager uses to size, fit and draw images.</shortdesc>
     <refbody>
         <section id="image-properties">
             <title>Image properties</title>

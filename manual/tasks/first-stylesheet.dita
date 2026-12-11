@@ -2,7 +2,7 @@
 <!DOCTYPE task PUBLIC "-//OASIS//DTD DITA Task//EN" "task.dtd">
 <task id="first-stylesheet">
     <title>Your first stylesheet</title>
-    <shortdesc>CSSMedia takes two files: an <xref href="../glossaries/XML.dita">XML</xref> document and a <xref href="../glossaries/CSS.dita">CSS</xref> stylesheet. XML contains the document’s elements and text. CSS contains rules that describe how selected elements should be styled.</shortdesc>
+    <shortdesc>CSSPager takes two files: an <xref href="../glossaries/XML.dita">XML</xref> document and a <xref href="../glossaries/CSS.dita">CSS</xref> stylesheet. XML contains the document’s elements and text. CSS contains rules that describe how selected elements should be styled.</shortdesc>
     <taskbody>
         <steps>
             <step id="look-at-the-xml">
@@ -45,7 +45,7 @@
 </pre>
                 </stepxmp>
                 <info>
-                    <p>Each declaration has a property name, a colon, a value, and a semicolon. CSSMedia checks property values against the CSS syntax it supports. A selector only matches when it describes elements in your XML.</p>
+                    <p>Each declaration has a property name, a colon, a value, and a semicolon. CSSPager checks property values against the CSS syntax it supports. A selector only matches when it describes elements in your XML.</p>
                 </info>
             </step>
             <step id="use-names-from-your-own-xml">
@@ -60,7 +60,7 @@
 </pre>
                 </stepxmp>
                 <info>
-                    <p>CSSMedia does not infer that <codeph>heading</codeph> is a title or that
+                    <p>CSSPager does not infer that <codeph>heading</codeph> is a title or that
                             <codeph>p</codeph> is a paragraph. You decide which XML names to select
                         and which CSS properties to set.</p>
                 </info>
@@ -69,10 +69,10 @@
                 <cmd>Generate the <xref href="../glossaries/PDF.dita">PDF</xref></cmd>
                 <info>
                     <p>Save the XML as <filepath>document.xml</filepath> and the stylesheet as
-                            <filepath>document.css</filepath>, then run CSSMedia:</p>
+                            <filepath>document.css</filepath>, then run CSSPager:</p>
                 </info>
                 <stepxmp>
-                    <pre>cssmedia -x document.xml -c document.css -p document.pdf</pre>
+                    <pre>csspager -x document.xml -c document.css -p document.pdf</pre>
                 </stepxmp>
                 <info>
                     <p>Open <filepath>document.pdf</filepath>. The <codeph>title</codeph> element is

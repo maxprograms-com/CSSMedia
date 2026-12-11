@@ -2,7 +2,7 @@
 <!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
 <reference id="vertical-reference">
     <title>Vertical text, ruby, emphasis and shadows</title>
-    <shortdesc>This reference lists the properties and the display values that CSSMedia uses to write text in vertical lines, to annotate it with ruby, and to mark and shade it.</shortdesc>
+    <shortdesc>This reference lists the properties and the display values that CSSPager uses to write text in vertical lines, to annotate it with ruby, and to mark and shade it.</shortdesc>
     <refbody>
         <section id="vertical-properties">
             <title>Writing mode properties</title>
@@ -26,7 +26,7 @@
                         </row>
                         <row id="row-glyph-orientation-vertical">
                             <entry><codeph>glyph-orientation-vertical</codeph></entry>
-                            <entry>An older property that makes the same choice as <codeph>text-orientation</codeph>, and that CSSMedia reads as that property. <codeph>auto</codeph> is <codeph>mixed</codeph>, <codeph>0deg</codeph> and <codeph>0</codeph> are <codeph>upright</codeph>, and <codeph>90deg</codeph> and <codeph>90</codeph> are <codeph>sideways</codeph>.</entry>
+                            <entry>An older property that makes the same choice as <codeph>text-orientation</codeph>, and that CSSPager reads as that property. <codeph>auto</codeph> is <codeph>mixed</codeph>, <codeph>0deg</codeph> and <codeph>0</codeph> are <codeph>upright</codeph>, and <codeph>90deg</codeph> and <codeph>90</codeph> are <codeph>sideways</codeph>.</entry>
                             <entry><codeph>auto</codeph>, <codeph>0deg</codeph>, <codeph>0</codeph>, <codeph>90deg</codeph> or <codeph>90</codeph></entry>
                             <entry><codeph>auto</codeph></entry>
                             <entry><xref href="https://www.w3.org/TR/css-writing-modes-4/#propdef-glyph-orientation-vertical" scope="external" format="html">CSS Writing Modes 4 §5.1.3</xref></entry>

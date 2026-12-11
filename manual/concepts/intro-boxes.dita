@@ -4,7 +4,7 @@
     <title>Boxes, backgrounds and borders</title>
     <shortdesc>Every element of your document makes a box on the page. This chapter explains how to space and size boxes, draw their borders and fill them with colors and images. The <xref href="../references/box-chapter-reference.dita#box-chapter-reference">boxes reference</xref> at the end lists every property.</shortdesc>
     <conbody>
-        <p>A <xref href="../glossaries/Box.dita">box</xref> is the rectangle that CSSMedia reserves on the page for an element and its content. It has four areas, from the inside to the outside:</p>
+        <p>A <xref href="../glossaries/Box.dita">box</xref> is the rectangle that CSSPager reserves on the page for an element and its content. It has four areas, from the inside to the outside:</p>
         <ul>
             <li>The content is the text, the images and the child boxes.</li>
             <li>The padding is the space around the content, inside the border.</li>

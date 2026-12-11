@@ -2,7 +2,7 @@
 <!DOCTYPE task PUBLIC "-//OASIS//DTD DITA Task//EN" "task.dtd">
 <task id="tex-formulas">
     <title>Show a formula written in TeX</title>
-    <shortdesc>A file with a formula written in TeX or LaTeX is an image. CSSMedia converts the formula to MathML and draws it as it draws any other formula.</shortdesc>
+    <shortdesc>A file with a formula written in TeX or LaTeX is an image. CSSPager converts the formula to MathML and draws it as it draws any other formula.</shortdesc>
     <taskbody>
         <steps>
             <step id="write-the-file">
@@ -19,7 +19,7 @@
                     </fig>
                 </stepxmp>
                 <info>
-                    <p>CSSMedia knows a TeX file from its content: a text that does not start as markup and has a command such as <codeph>\frac</codeph> or a formula between dollar signs. A name that ends in <filepath>.tex</filepath>, <filepath>.latex</filepath> or <filepath>.ltx</filepath> is enough for other text.</p>
+                    <p>CSSPager knows a TeX file from its content: a text that does not start as markup and has a command such as <codeph>\frac</codeph> or a formula between dollar signs. A name that ends in <filepath>.tex</filepath>, <filepath>.latex</filepath> or <filepath>.ltx</filepath> is enough for other text.</p>
                 </info>
             </step>
             <step id="show-the-file">
@@ -42,7 +42,7 @@
             <step id="choose-the-tex-font">
                 <cmd>Choose the font</cmd>
                 <info>
-                    <p>Declare a font with a MATH table with <codeph>@font-face</codeph>, and name it in <codeph>-cssmedia-default-tex-font</codeph> on the root element:</p>
+                    <p>Declare a font with a MATH table with <codeph>@font-face</codeph>, and name it in <codeph>-csspager-default-tex-font</codeph> on the root element:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">@font-face {
@@ -51,12 +51,12 @@
 }
 
 :root {
-    -cssmedia-default-tex-font: "My Math Font";
+    -csspager-default-tex-font: "My Math Font";
 }
 </pre>
                 </stepxmp>
                 <info>
-                    <p>Every TeX file uses that font. A file can ask for its own font with <codeph>\setmathfont</codeph> of the <codeph>unicode-math</codeph> package. CSSMedia uses it when an <codeph>@font-face</codeph> rule of your style sheet gives it, by its family name or by its file name. With neither font, CSSMedia uses the standard Times fonts of <xref href="../glossaries/PDF.dita">PDF</xref>.</p>
+                    <p>Every TeX file uses that font. A file can ask for its own font with <codeph>\setmathfont</codeph> of the <codeph>unicode-math</codeph> package. CSSPager uses it when an <codeph>@font-face</codeph> rule of your style sheet gives it, by its family name or by its file name. With neither font, CSSPager uses the standard Times fonts of <xref href="../glossaries/PDF.dita">PDF</xref>.</p>
                 </info>
             </step>
             <step id="number-equations">
@@ -110,7 +110,7 @@ $\textcolor{blue}{\vect{F}} = m\vect{a}$
             <step id="read-the-warnings">
                 <cmd>Read the warnings</cmd>
                 <info>
-                    <p>CSSMedia reports each TeX error of a file and goes on. For example, an unknown command is reported as <codeph>Undefined control sequence</codeph>, and its name appears in a box in the formula. A file that cannot be read to its end, such as one with a definition that is not closed, is reported and not drawn.</p>
+                    <p>CSSPager reports each TeX error of a file and goes on. For example, an unknown command is reported as <codeph>Undefined control sequence</codeph>, and its name appears in a box in the formula. A file that cannot be read to its end, such as one with a definition that is not closed, is reported and not drawn.</p>
                 </info>
             </step>
         </steps>

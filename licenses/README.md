@@ -1,6 +1,6 @@
 # Third Party Licenses
 
-CSSMedia uses components and data from these projects:
+CSSPager uses components and data from these projects:
 
 ## Adobe Core 14 AFM files
 

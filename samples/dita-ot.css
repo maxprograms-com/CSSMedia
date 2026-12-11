@@ -75,7 +75,7 @@
 
 /* The math font of the TeX images */
 :root {
-    -cssmedia-default-tex-font: "Noto Sans Math";
+    -csspager-default-tex-font: "Noto Sans Math";
 }
 
 /* ------------------------------------------------------------------ */
@@ -206,12 +206,12 @@ opentopic|map {
 
 *[class~="map/topicref"]:not([href])[id] {
     --dest: "#" attr(id);
-    -cssmedia-link: var(--dest);
+    -csspager-link: var(--dest);
 }
 
 *[class~="map/topicref"][href] {
     --dest: attr(href);
-    -cssmedia-link: attr(href);
+    -csspager-link: attr(href);
 }
 
 *[class~="map/topicref"],
@@ -311,7 +311,7 @@ opentopic|map > *[class~="bookmap/chapter"],
 *[class~="bookmap/glossarylist"] {
     display: block;
     --dest: "#" attr(id);
-    -cssmedia-link: var(--dest);
+    -csspager-link: var(--dest);
 }
 
 *[class~="bookmap/glossarylist"]::before {
@@ -716,7 +716,7 @@ ot-placeholder|glossarylist::before {
 }
 
 *[class~="topic/xref"][type="fn"] {
-    content: -cssmedia-link-counter(footnote);
+    content: -csspager-link-counter(footnote);
 }
 
 /* equations and inline SVG figures: no attempt to render the math or
@@ -774,7 +774,7 @@ ot-placeholder|toc {
 
 *[class~="topic/xref"] {
     color: #004885;
-    -cssmedia-link: attr(href);
+    -csspager-link: attr(href);
 }
 
 *[class~="topic/xref"][scope="external"]:empty::after {
@@ -922,7 +922,7 @@ ot-placeholder|toc {
     display: inline;
     vertical-align: baseline;
     color: inherit;
-    -cssmedia-link: none;
+    -csspager-link: none;
 }
 
 *[class~="topic/fig"] > *[class~="mathml-d/mathml"] {

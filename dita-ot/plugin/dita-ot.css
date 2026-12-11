@@ -1,9 +1,9 @@
 /* CSS Paged Media stylesheet for the DITA-OT-merged file, used by the
-   com.maxprograms.cssmedia plugin <https://www.dita-ot.org/plugins/>.
+   com.maxprograms.csspager plugin <https://www.dita-ot.org/plugins/>.
    Same design as the samples stylesheet (samples/ditac.css), applied to
    the unified file produced by DITA-OT: the map comes first (cover title
    and table of contents) and the topics follow it. The table of contents
-   is generated from the headings with -cssmedia-toc(). */
+   is generated from the headings with -csspager-toc(). */
 
 @namespace opentopic url(http://www.idiominc.com/opentopic);
 @namespace ot-placeholder url(http://suite-sol.com/namespaces/ot-placeholder);
@@ -89,7 +89,7 @@
 
 /* The math font of the TeX images */
 :root {
-    -cssmedia-default-tex-font: "Noto Sans Math";
+    -csspager-default-tex-font: "Noto Sans Math";
 }
 
 /* ------------------------------------------------------------------ */
@@ -207,7 +207,7 @@ bookmap {
 /* Map part: cover title and table of contents                         */
 /*                                                                     */
 /* The cover title is shown; the table of contents is generated from   */
-/* the headings with -cssmedia-toc() (entries linked to the headings), */
+/* the headings with -csspager-toc() (entries linked to the headings), */
 /* not from the map's navigation titles. The chapters of the map are   */
 /* hidden and never render.                                            */
 /* ------------------------------------------------------------------ */
@@ -278,13 +278,13 @@ opentopic|map > *[class~="bookmap/booktitle"] *[class~="bookmap/booktitlealt"] {
 }
 
 *[class~="bookmap/toc"]::before {
-    content: -cssmedia-toc();
-    -cssmedia-toc-title: "Table of Contents";
-    -cssmedia-toc-depth: 4;
+    content: -csspager-toc();
+    -csspager-toc-title: "Table of Contents";
+    -csspager-toc-depth: 4;
     display: block;
 }
 
-@-cssmedia-toc-title {
+@-csspager-toc-title {
     bookmark-level: 1;
     bookmark-state: closed;
     font-family: "Noto Sans", sans-serif;
@@ -294,24 +294,24 @@ opentopic|map > *[class~="bookmap/booktitle"] *[class~="bookmap/booktitlealt"] {
     margin-bottom: 0.8em;
 }
 
-@-cssmedia-toc-entry {
+@-csspager-toc-entry {
     font-family: "Noto Sans", sans-serif;
 }
 
-@-cssmedia-toc-entry 1 {
+@-csspager-toc-entry 1 {
     font-weight: bold;
     margin-top: 0.5em;
 }
 
-@-cssmedia-toc-entry 2 {
+@-csspager-toc-entry 2 {
     margin-left: 1.5em;
 }
 
-@-cssmedia-toc-entry 3 {
+@-csspager-toc-entry 3 {
     margin-left: 3em;
 }
 
-@-cssmedia-toc-entry 4 {
+@-csspager-toc-entry 4 {
     margin-left: 4.5em;
 }
 
@@ -320,7 +320,7 @@ opentopic|map > *[class~="bookmap/booktitle"] *[class~="bookmap/booktitlealt"] {
 *[class~="bookmap/glossarylist"] {
     display: block;
     --dest: "#" attr(id);
-    -cssmedia-link: var(--dest);
+    -csspager-link: var(--dest);
 }
 
 *[class~="bookmap/glossarylist"]::before {
@@ -737,7 +737,7 @@ ot-placeholder|glossarylist::before {
 }
 
 *[class~="topic/xref"][type="fn"] {
-    content: -cssmedia-link-counter(footnote);
+    content: -csspager-link-counter(footnote);
 }
 
 /* equations and inline SVG figures: no attempt to render the math or
@@ -795,7 +795,7 @@ ot-placeholder|toc {
 
 *[class~="topic/xref"] {
     color: #004885;
-    -cssmedia-link: attr(href);
+    -csspager-link: attr(href);
 }
 
 *[class~="topic/xref"][scope="external"]:empty::after {
@@ -943,7 +943,7 @@ ot-placeholder|toc {
     display: inline;
     vertical-align: baseline;
     color: inherit;
-    -cssmedia-link: none;
+    -csspager-link: none;
 }
 
 *[class~="topic/fig"] > *[class~="mathml-d/mathml"] {

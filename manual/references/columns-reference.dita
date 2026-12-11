@@ -2,7 +2,7 @@
 <!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
 <reference id="columns-reference">
     <title>Multi-column layout</title>
-    <shortdesc>This reference lists the properties that CSSMedia uses to flow the content of an element into columns.</shortdesc>
+    <shortdesc>This reference lists the properties that CSSPager uses to flow the content of an element into columns.</shortdesc>
     <refbody>
         <section id="columns-properties">
             <title>Column properties</title>

@@ -1,14 +1,14 @@
-# CSSMedia DITA-OT plugin
+# CSSPager DITA-OT plugin
 
-`com.maxprograms.cssmedia` is a DITA Open Toolkit plug-in that generates PDF
-output with [CSSMedia](https://www.npmjs.com/package/cssmedia). The DITA-OT
+`com.maxprograms.csspager` is a DITA Open Toolkit plug-in that generates PDF
+output with [CSSPager](https://www.npmjs.com/package/csspager). The DITA-OT
 build pipeline does what it always does - validation, conrefs, keyrefs, topic
-pulls and the map merge - and then hands the merged XML file to CSSMedia
+pulls and the map merge - and then hands the merged XML file to CSSPager
 instead of the XSL-FO/FOP pipeline. The merged file keeps coming from
 DITA-OT, so filtering, filtering maps, the map topicrefs, conrefs and similar
 toolkit features work exactly as they do for the default PDF output.
 
-This plug-in pairs the DITA-OT's map merge with CSSMedia's XML-plus-CSS PDF
+This plug-in pairs the DITA-OT's map merge with CSSPager's XML-plus-CSS PDF
 engine, using a stylesheet (and fonts) bundled inside the plug-in.
 
 ## What it does
@@ -16,7 +16,7 @@ engine, using a stylesheet (and fonts) bundled inside the plug-in.
 Given a DITA map, the plug-in runs:
 
 ```sh
-dita -i <map>.ditamap -f cssmedia [-o <path/to/outdir>]
+dita -i <map>.ditamap -f csspager [-o <path/to/outdir>]
 ```
 
 This performs:
@@ -28,8 +28,8 @@ This performs:
 3. a small post-processor (`rewrite-images.js`) that rewrites the hashed
    image references of the merged file to the absolute source paths recorded
    in the job file - the same paths the FO pipeline resolves them to
-4. CSSMedia: `cssmedia -x <mapname>_MERGED.cssmedia.xml -c dita-ot.css -p <mapname>.pdf`
-   (with `-l` added when `args.cssmedia.linearize` is `yes`)
+4. CSSPager: `csspager -x <mapname>_MERGED.csspager.xml -c dita-ot.css -p <mapname>.pdf`
+   (with `-l` added when `args.csspager.linearize` is `yes`)
 
 ## Output
 
@@ -38,8 +38,8 @@ The `-o` parameter is optional; by default the output goes to an `out` folder
 directory.
 
 ```sh
-dita -i <map>.ditamap -f cssmedia            # writes to ./out
-dita -i <map>.ditamap -f cssmedia -o build   # writes to ./build
+dita -i <map>.ditamap -f csspager            # writes to ./out
+dita -i <map>.ditamap -f csspager -o build   # writes to ./build
 ```
 
 The output directory contains only:
@@ -57,12 +57,12 @@ To keep the merged XML and the intermediate files for re-styling or
 inspection, pass `--clean.temp=no`:
 
 ```sh
-dita -i <map>.ditamap -f cssmedia --clean.temp=no
+dita -i <map>.ditamap -f csspager --clean.temp=no
 ```
 
 The temporary files stay in DITA-OT's temporary directory (the same location
 the default PDF pipeline uses), where `<mapname>_MERGED.xml` and the
-rewritten `<mapname>_MERGED.cssmedia.xml` can be found.
+rewritten `<mapname>_MERGED.csspager.xml` can be found.
 
 ## Prerequisites
 
@@ -70,13 +70,13 @@ rewritten `<mapname>_MERGED.cssmedia.xml` can be found.
   (the plug-in requires the `org.dita.pdf2` plug-in, which ships with the
   DITA Open Toolkit)
 - Node.js 24 or newer
-- CSSMedia installed globally:
+- CSSPager installed globally:
 
   ```sh
-  npm i -g cssmedia
+  npm i -g csspager
   ```
 
-  Verify the command is available: `cssmedia --help`
+  Verify the command is available: `csspager --help`
 
 ## Installation
 
@@ -86,25 +86,25 @@ From this folder, pack the plug-in:
 ./pack.sh
 ```
 
-This creates `com.maxprograms.cssmedia.zip` in this folder. The installer
+This creates `com.maxprograms.csspager.zip` in this folder. The installer
 reads `plugin.xml` from the root of the ZIP, which is what `pack.sh` arranges.
 
 Install it:
 
 ```sh
-dita install com.maxprograms.cssmedia.zip
+dita install com.maxprograms.csspager.zip
 ```
 
-You can now use the new `cssmedia` transformation type:
+You can now use the new `csspager` transformation type:
 
 ```sh
-dita -i path/to/bookmap.ditamap -f cssmedia [-o <path/to/outdir>]
+dita -i path/to/bookmap.ditamap -f csspager [-o <path/to/outdir>]
 ```
 
 To stop using it:
 
 ```sh
-dita uninstall com.maxprograms.cssmedia
+dita uninstall com.maxprograms.csspager
 ```
 
 ## The default stylesheet and fonts
@@ -121,7 +121,7 @@ The plug-in bundles:
 To use your own stylesheet instead of the bundled one, pass an override:
 
 ```sh
-dita -i path/to/bookmap.ditamap -f cssmedia --args.cssmedia.css path/to/custom.css [-o <path/to/outdir>]
+dita -i path/to/bookmap.ditamap -f csspager --args.csspager.css path/to/custom.css [-o <path/to/outdir>]
 ```
 
 Any stylesheet that works with the merged file can be used this way. The
@@ -135,22 +135,22 @@ directory and re-pack.
 
 A linearized PDF lets a viewer show the first page before the whole file has
 downloaded. By default the plug-in writes a PDF that is not linearized. To
-linearize it, pass `args.cssmedia.linearize`:
+linearize it, pass `args.csspager.linearize`:
 
 ```sh
-dita -i path/to/bookmap.ditamap -f cssmedia --args.cssmedia.linearize=yes [-o <path/to/outdir>]
+dita -i path/to/bookmap.ditamap -f csspager --args.csspager.linearize=yes [-o <path/to/outdir>]
 ```
 
-The plug-in then calls `cssmedia` with `-l`.
+The plug-in then calls `csspager` with `-l`.
 
 ## Project layout
 
 ```text
 dita-ot/
-  pack.sh            # packs plugin/ into com.maxprograms.cssmedia.zip
+  pack.sh            # packs plugin/ into com.maxprograms.csspager.zip
   plugin/            # the plug-in itself
-    plugin.xml       # plug-in descriptor (id com.maxprograms.cssmedia)
-    build.xml        # the dita2cssmedia target (merge + CSSMedia)
+    plugin.xml       # plug-in descriptor (id com.maxprograms.csspager)
+    build.xml        # the dita2csspager target (merge + CSSPager)
     rewrite-images.js # rewrites the merged file's hashed image references
     dita-ot.css
     fonts/           # fonts + OFL.txt
@@ -161,10 +161,10 @@ dita-ot/
 
 - The plug-in reuses DITA-OT's preprocess and its map merge, so the merged
   file is produced by the same pipeline as the default PDF output. The
-  transformation type `cssmedia` is a new print type, available with the
+  transformation type `csspager` is a new print type, available with the
   standard `-f`/`-o` command-line arguments.
 - Output naming matches DITA-OT's own convention: the PDF is written to the
   output directory and is named after the map (or after `--args.output.base`
   if you pass it).
-- The plug-in shells out to the global `cssmedia` command; it does not vendor
-  CSSMedia or Node code.
+- The plug-in shells out to the global `csspager` command; it does not vendor
+  CSSPager or Node code.

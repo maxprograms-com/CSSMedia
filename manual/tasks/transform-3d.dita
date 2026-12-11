@@ -86,7 +86,7 @@
             <step id="share-a-space">
                 <cmd>Put several elements in the same space</cmd>
                 <info>
-                    <p>Each element with a three-dimensional transform is a plane. By default the children of a group are flattened into the plane of the group, so two planes that cross each other are drawn one after the other, in the order of the document. With <codeph>transform-style: preserve-3d</codeph> on the group, its children keep their own planes in one shared space. CSSMedia cuts the planes where they cross and draws the parts from the farthest to the nearest.</p>
+                    <p>Each element with a three-dimensional transform is a plane. By default the children of a group are flattened into the plane of the group, so two planes that cross each other are drawn one after the other, in the order of the document. With <codeph>transform-style: preserve-3d</codeph> on the group, its children keep their own planes in one shared space. CSSPager cuts the planes where they cross and draws the parts from the farthest to the nearest.</p>
                     <p>Some properties make the group flat even if you ask for <codeph>preserve-3d</codeph>: an <codeph>overflow</codeph> that is not <codeph>visible</codeph> or <codeph>clip</codeph>, an <codeph>opacity</codeph> below 1, a <codeph>clip-path</codeph>, a <codeph>mask</codeph>, an <codeph>isolation</codeph> of <codeph>isolate</codeph> and a <codeph>mix-blend-mode</codeph> other than <codeph>normal</codeph>.</p>
                 </info>
                 <stepxmp>
@@ -102,8 +102,8 @@
             <step id="hide-the-back">
                 <cmd>Hide the back of an element</cmd>
                 <info>
-                    <p>When you turn an element so far that you see its back, CSSMedia draws it, as a mirror image. With <codeph>backface-visibility: hidden</codeph> it draws nothing while the back faces the reader. The initial value is <codeph>visible</codeph>.</p>
-                    <p>A <codeph>clipPath</codeph>, a gradient and a pattern are always flat. CSSMedia ignores the three-dimensional functions of their transforms and applies the flat ones.</p>
+                    <p>When you turn an element so far that you see its back, CSSPager draws it, as a mirror image. With <codeph>backface-visibility: hidden</codeph> it draws nothing while the back faces the reader. The initial value is <codeph>visible</codeph>.</p>
+                    <p>A <codeph>clipPath</codeph>, a gradient and a pattern are always flat. CSSPager ignores the three-dimensional functions of their transforms and applies the flat ones.</p>
                 </info>
             </step>
         </steps>

@@ -2,12 +2,12 @@
 <!DOCTYPE task PUBLIC "-//OASIS//DTD DITA Task//EN" "task.dtd">
 <task id="try-the-samples">
     <title>Try the samples</title>
-    <shortdesc>The CSSMedia repository includes sample documents, stylesheets, fonts and the PDFs they
+    <shortdesc>The CSSPager repository includes sample documents, stylesheets, fonts and the PDFs they
         produce. Follow these steps to generate a <xref href="../glossaries/PDF.dita">PDF</xref> from a sample and change its
         stylesheet.</shortdesc>
     <taskbody>
         <context>
-            <p>The <xref href="https://github.com/maxprograms-com/CSSMedia/tree/main/samples"
+            <p>The <xref href="https://github.com/maxprograms-com/CSSPager/tree/main/samples"
                     format="html" scope="external"><filepath>samples</filepath></xref> folder of the
                 repository has these samples:</p>
             <simpletable>
@@ -33,7 +33,7 @@
                             <codeph>@font-face</codeph> rules.</stentry>
                 </strow>
             </simpletable>
-            <p>Each sample comes with the PDF that CSSMedia generated from it.</p>
+            <p>Each sample comes with the PDF that CSSPager generated from it.</p>
         </context>
         <steps>
             <step>
@@ -42,10 +42,10 @@
             <step>
                 <cmd>Generate the PDF of the English article:</cmd>
                 <stepxmp>
-                    <pre>cssmedia -x xml_gap/xml_gap.xml -c docbook.css -p xml_gap/xml_gap.pdf</pre>
+                    <pre>csspager -x xml_gap/xml_gap.xml -c docbook.css -p xml_gap/xml_gap.pdf</pre>
                 </stepxmp>
                 <info>
-                    <p>The XML files declare a DocBook <xref href="../glossaries/DTD.dita">DTD</xref>. Without a catalog, CSSMedia prints the
+                    <p>The XML files declare a DocBook <xref href="../glossaries/DTD.dita">DTD</xref>. Without a catalog, CSSPager prints the
                         warning <codeph>External subset not found: docbook/docbookx.dtd</codeph> and
                         still generates the PDF. To avoid the warning, pass a catalog that resolves
                         the DTD with <codeph>-g</codeph>, such as the one in <xref
@@ -67,7 +67,7 @@
             <step importance="optional">
                 <cmd>Generate the Swordfish User Guide:</cmd>
                 <stepxmp>
-                    <pre>cssmedia -x Swordfish/typesditac/swordfish.xml -c ditac.css -p Swordfish/typesditac/swordfish.pdf</pre>
+                    <pre>csspager -x Swordfish/typesditac/swordfish.xml -c ditac.css -p Swordfish/typesditac/swordfish.pdf</pre>
                 </stepxmp>
             </step>
         </steps>
@@ -110,7 +110,7 @@
                 </strow>
                 <strow>
                     <stentry>Links from an XML attribute</stentry>
-                    <stentry><codeph>-cssmedia-link: attr(url)</codeph> on
+                    <stentry><codeph>-csspager-link: attr(url)</codeph> on
                         <codeph>ulink</codeph></stentry>
                 </strow>
                 <strow>

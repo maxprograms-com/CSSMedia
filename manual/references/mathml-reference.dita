@@ -2,7 +2,7 @@
 <!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
 <reference id="mathml-reference">
     <title>MathML</title>
-    <shortdesc>This reference lists the properties, the elements and the attributes that CSSMedia uses to lay out and draw MathML formulas.</shortdesc>
+    <shortdesc>This reference lists the properties, the elements and the attributes that CSSPager uses to lay out and draw MathML formulas.</shortdesc>
     <refbody>
         <section id="math-properties">
             <title>Math properties and values</title>
@@ -11,11 +11,11 @@
                     <thead conkeyref="ref-headers/head-properties"><row><entry/><entry/><entry/><entry/><entry/></row></thead>
                     <tbody>
                         <row id="row-default-tex-font">
-                            <entry><codeph>-cssmedia-default-tex-font</codeph></entry>
-                            <entry>Names the font of the TeX formulas that do not set an available font of their own. The font is declared with <codeph>@font-face</codeph>. It applies to the root element. CSSMedia extension.</entry>
+                            <entry><codeph>-csspager-default-tex-font</codeph></entry>
+                            <entry>Names the font of the TeX formulas that do not set an available font of their own. The font is declared with <codeph>@font-face</codeph>. It applies to the root element. CSSPager extension.</entry>
                             <entry><codeph>none</codeph> or a font family name</entry>
                             <entry><codeph>none</codeph></entry>
-                            <entry>CSSMedia extension</entry>
+                            <entry>CSSPager extension</entry>
                         </row>
                         <row id="row-math-depth">
                             <entry><codeph>math-depth</codeph></entry>

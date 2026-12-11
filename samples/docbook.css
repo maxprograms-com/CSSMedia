@@ -99,14 +99,14 @@
 /* ------------------------------------------------------------------ */
 
 /* DocBook 4 gives the language in lang, and DocBook 5 in xml:lang,
-   which CSSMedia reads by itself */
+   which CSSPager reads by itself */
 * {
-    -cssmedia-lang: attr(lang);
+    -csspager-lang: attr(lang);
 }
 
 /* The math font of the TeX images */
 :root {
-    -cssmedia-default-tex-font: "Noto Sans Math";
+    -csspager-default-tex-font: "Noto Sans Math";
 }
 
 article,
@@ -902,8 +902,8 @@ footnote > simpara:first-child {
 }
 
 footnoteref {
-    content: -cssmedia-link-counter(footnote);
-    -cssmedia-link: "#" attr(linkend);
+    content: -csspager-link-counter(footnote);
+    -csspager-link: "#" attr(linkend);
 }
 
 footnoteref[label] {
@@ -915,7 +915,7 @@ footnoteref[label] {
 /* ------------------------------------------------------------------ */
 
 ulink {
-    -cssmedia-link: attr(url);
+    -csspager-link: attr(url);
     color: #3367e1;
     text-decoration: none;
     font-weight: bold;
@@ -923,24 +923,24 @@ ulink {
 
 link[linkend],
 olink[targetptr] {
-    -cssmedia-link: "#" attr(linkend);
+    -csspager-link: "#" attr(linkend);
     color: #3367e1;
 }
 
 link[xlink|href],
 link[href] {
-    -cssmedia-link: attr(xlink|href);
+    -csspager-link: attr(xlink|href);
     color: #3367e1;
     text-decoration: none;
     font-weight: bold;
 }
 
 link[href] {
-    -cssmedia-link: attr(href);
+    -csspager-link: attr(href);
 }
 
 xref {
-    -cssmedia-link: "#" attr(linkend);
+    -csspager-link: "#" attr(linkend);
     color: #3367e1;
 }
 
@@ -951,11 +951,11 @@ xref::after {
 }
 
 xref[xrefstyle="equation"]::after {
-    content: "(" -cssmedia-link-counter(eqnum) ")";
+    content: "(" -csspager-link-counter(eqnum) ")";
 }
 
 xref[xrefstyle="section"]::after {
-    content: "Section " -cssmedia-link-counter(section);
+    content: "Section " -csspager-link-counter(section);
 }
 
 /* ------------------------------------------------------------------ */

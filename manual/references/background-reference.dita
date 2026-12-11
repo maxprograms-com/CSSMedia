@@ -2,7 +2,7 @@
 <!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
 <reference id="background-reference">
     <title>Backgrounds</title>
-    <shortdesc>This reference lists the properties that CSSMedia uses to paint the background of a box.</shortdesc>
+    <shortdesc>This reference lists the properties that CSSPager uses to paint the background of a box.</shortdesc>
     <refbody>
         <section id="background-layers">
             <title>Color, images and shorthands</title>

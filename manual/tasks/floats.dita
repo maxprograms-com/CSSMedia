@@ -88,7 +88,7 @@ article figure {
             <step id="defer-floats">
                 <cmd>Send a figure to a later page or column</cmd>
                 <info>
-                    <p><codeph>float-defer</codeph> moves a page or column float on by a number of pages or columns. A negative number counts back from the last page or column, and <codeph>last</codeph> is the last one. CSSMedia lays the document out again until the page each figure goes to stays the same.</p>
+                    <p><codeph>float-defer</codeph> moves a page or column float on by a number of pages or columns. A negative number counts back from the last page or column, and <codeph>last</codeph> is the last one. CSSPager lays the document out again until the page each figure goes to stays the same.</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">figure.wide {

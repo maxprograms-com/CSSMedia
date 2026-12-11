@@ -2,9 +2,9 @@
 <!DOCTYPE concept PUBLIC "-//OASIS//DTD DITA Concept//EN" "concept.dtd">
 <concept id="cascade-order">
     <title>Decide which rule wins</title>
-    <shortdesc>When two declarations set the same property on the same element, CSSMedia compares them one criterion at a time. The first criterion that tells them apart decides which one wins.</shortdesc>
+    <shortdesc>When two declarations set the same property on the same element, CSSPager compares them one criterion at a time. The first criterion that tells them apart decides which one wins.</shortdesc>
     <conbody>
-        <p>These are the criteria, in the order CSSMedia checks them:</p>
+        <p>These are the criteria, in the order CSSPager checks them:</p>
         <ol>
             <li>Whether the declaration is <codeph>!important</codeph>.</li>
             <li>The cascade layer of the rule.</li>
@@ -19,7 +19,7 @@
             </image>
         </fig>
         <p>A criterion matters only when the declarations are equal in all the criteria before it. A rule that comes later in the stylesheet does not win against a more specific rule, and a more specific rule does not win against an important one.</p>
-        <p>CSSMedia has a few rules of its own for the markers of lists, the footnote calls and the attribute <codeph>xml:space</codeph>. Any rule you write wins over them, so you never need <codeph>!important</codeph> to override them.</p>
+        <p>CSSPager has a few rules of its own for the markers of lists, the footnote calls and the attribute <codeph>xml:space</codeph>. Any rule you write wins over them, so you never need <codeph>!important</codeph> to override them.</p>
         <section id="important-declarations">
             <title>Important declarations</title>
             <p>Write <codeph>!important</codeph> after the value to make a declaration win against the normal declarations of other rules, whatever their layer, specificity or position:</p>
@@ -67,7 +67,7 @@ title {
         </section>
         <section id="specificity-in-the-cascade">
             <title>Specificity</title>
-            <p>When the importance and the layer are the same, the more specific selector wins. A selector with an ID counts more than a selector with a class or an attribute, and that counts more than a selector with only element names. <xref href="specificity.dita#specificity">Specificity</xref> explains how CSSMedia counts.</p>
+            <p>When the importance and the layer are the same, the more specific selector wins. A selector with an ID counts more than a selector with a class or an attribute, and that counts more than a selector with only element names. <xref href="specificity.dita#specificity">Specificity</xref> explains how CSSPager counts.</p>
             <pre outputclass="language-css21">title {
     color: red;
 }

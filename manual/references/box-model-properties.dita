@@ -2,7 +2,7 @@
 <!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
 <reference id="box-model-properties">
     <title>Margins, padding and borders</title>
-    <shortdesc>This reference lists the properties that CSSMedia uses for the margins, padding, borders and rounded corners of a box.</shortdesc>
+    <shortdesc>This reference lists the properties that CSSPager uses for the margins, padding, borders and rounded corners of a box.</shortdesc>
     <refbody>
         <section id="box-margins">
             <title>Margins</title>
@@ -761,7 +761,7 @@
                             <entry>See the individual properties</entry>
                             <entry><xref href="https://www.w3.org/TR/css-borders-4/#propdef-corner-inline-end" scope="external" format="html">CSS Borders 4 §3.9</xref></entry>
                         </row>
-                        <!-- TODO: the corner shape properties (corner-shape and the corner-*-shape properties) are read and ignored; add their rows to the table of corner shapes when CSSMedia paints them -->
+                        <!-- TODO: the corner shape properties (corner-shape and the corner-*-shape properties) are read and ignored; add their rows to the table of corner shapes when CSSPager paints them -->
                     </tbody>
                 </tgroup>
             </table>
@@ -811,6 +811,6 @@
                 </tgroup>
             </table>
         </section>
-        <!-- TODO: border-image and its longhands, border-clip and its variants, border-limit and border-shape have no rows until CSSMedia paints them -->
+        <!-- TODO: border-image and its longhands, border-clip and its variants, border-limit and border-shape have no rows until CSSPager paints them -->
     </refbody>
 </reference>

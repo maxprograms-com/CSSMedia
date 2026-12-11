@@ -184,7 +184,7 @@ export class EmbeddedPdfFont extends PdfFont {
             program = "/FontFile3 " + this.syntax.reference(this.file.addStream("/Subtype /CIDFontType0C", cff, true));
             subtype = "CIDFontType0";
         }
-        const cmap: string = "CSSMedia-" + this.tag + (this.vertical ? "-V" : "-H");
+        const cmap: string = "CSSPager-" + this.tag + (this.vertical ? "-V" : "-H");
         const descriptor: number = this.file.add(this.descriptor(name, program));
         const descendant: number = this.file.add("<< /Type /Font /Subtype /" + subtype + " /BaseFont " + this.syntax.name(name)
             + " /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor " + this.syntax.reference(descriptor)

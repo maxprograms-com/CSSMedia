@@ -188,14 +188,14 @@ const ARROWS: ReadonlyMap<string, readonly [number, number, number, number, bool
 
 export class MathLayout {
 
-    static readonly LEADERS: string = "cssmedia-tex-xleaders";
-    static readonly HALF_KERN: string = "cssmedia-tex-halfkern";
-    static readonly AXIS: string = "cssmedia-tex-axis";
-    static readonly STRUT: string = "cssmedia-tex-xstrut";
-    static readonly DEPTH: string = "cssmedia-tex-depth";
-    static readonly VBOX: string = "cssmedia-tex-vbox";
-    static readonly VGLUE: string = "cssmedia-tex-vglue";
-    static readonly MEASURED: string = "cssmedia-tex-measured";
+    static readonly LEADERS: string = "csspager-tex-xleaders";
+    static readonly HALF_KERN: string = "csspager-tex-halfkern";
+    static readonly AXIS: string = "csspager-tex-axis";
+    static readonly STRUT: string = "csspager-tex-xstrut";
+    static readonly DEPTH: string = "csspager-tex-depth";
+    static readonly VBOX: string = "csspager-tex-vbox";
+    static readonly VGLUE: string = "csspager-tex-vglue";
+    static readonly MEASURED: string = "csspager-tex-measured";
 
     private readonly host: BlockLayout;
     private readonly sizes: BoxSizes;

@@ -151,7 +151,7 @@ export class Cascade {
 
     linkDeclarations(element: SourceElement): Map<string, DeclaredValue> {
         // Whether an element is a link comes from its link property cascaded without the link pseudo-classes, so that a rule
-        // such as a:link { -cssmedia-link: none } cannot decide it; var() in it takes the custom properties of the same cascade.
+        // such as a:link { -csspager-link: none } cannot decide it; var() in it takes the custom properties of the same cascade.
         const blind: boolean = this.matcher.linksBlind;
         const columnsBlind: boolean = this.matcher.columnsBlind;
         this.matcher.linksBlind = true;

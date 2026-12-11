@@ -33,7 +33,7 @@ title {
                 <li><codeph>inherit</codeph> takes the value of the parent, even for a property that is not inherited. On the root element, which has no parent, it gives the initial value.</li>
                 <li><codeph>initial</codeph> takes the initial value of the property, even for a property that is inherited.</li>
                 <li><codeph>unset</codeph> is <codeph>inherit</codeph> for an inherited property, and <codeph>initial</codeph> for the others. It is the natural state of a property that no rule sets.</li>
-                <li><codeph>revert</codeph> removes your declarations for the property from this element, and lets the property have the value it would have without your stylesheet. CSSMedia has almost no rules of its own, so this is usually the same as <codeph>unset</codeph>.</li>
+                <li><codeph>revert</codeph> removes your declarations for the property from this element, and lets the property have the value it would have without your stylesheet. CSSPager has almost no rules of its own, so this is usually the same as <codeph>unset</codeph>.</li>
                 <li><codeph>revert-layer</codeph> removes the declarations of the layer of the rule, and lets the layers below it decide.</li>
             </ul>
             <pre outputclass="language-css21">title {
@@ -70,7 +70,7 @@ note {
         </section>
         <section id="invalid-after-the-cascade">
             <title>A value that is invalid when it is computed</title>
-            <p>A declaration with a value that CSSMedia cannot read is ignored before the cascade starts, so another declaration for the property can win. A declaration whose value uses <codeph>var()</codeph> is different, because CSSMedia can check it only after the cascade has chosen it. If the substituted value is not valid for the property, for example because the custom property does not exist, the declaration acts as <codeph>unset</codeph>. CSSMedia does not go back to a declaration that lost:</p>
+            <p>A declaration with a value that CSSPager cannot read is ignored before the cascade starts, so another declaration for the property can win. A declaration whose value uses <codeph>var()</codeph> is different, because CSSPager can check it only after the cascade has chosen it. If the substituted value is not valid for the property, for example because the custom property does not exist, the declaration acts as <codeph>unset</codeph>. CSSPager does not go back to a declaration that lost:</p>
             <pre outputclass="language-css21">title {
     color: red;
     color: var(--missing);

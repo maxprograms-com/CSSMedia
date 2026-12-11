@@ -44,7 +44,7 @@ interface OutlineItem {
     children: Array<OutlineItem>;
 }
 
-const PRODUCER: string = "CSSMedia";
+const PRODUCER: string = "CSSPager";
 const PACKET_ID: string = "W5M0MpCehiHzreSzNTczkc9d";
 const BYTE_ORDER_MARK: string = "\uFEFF";
 const KAPPA: number = 0.5522847498;

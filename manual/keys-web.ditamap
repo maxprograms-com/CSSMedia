@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE map PUBLIC "-//OASIS//DTD DITA Map//EN" "map.dtd">
 <map processing-role="resource-only">
-    <title translate="no">CSSMedia web help keys</title>
+    <title translate="no">CSSPager web help keys</title>
     <keydef keys="ch-basic-selectors"/>
     <keydef keys="ch-combinators"/>
     <keydef keys="ch-pseudo-classes"/>

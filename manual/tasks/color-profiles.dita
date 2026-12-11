@@ -32,7 +32,7 @@
 </pre>
                 </stepxmp>
                 <info>
-                    <p>If the file cannot be read, or it is not a profile that CSSMedia can use, you get a warning and the colors of that profile are black. A color with a name that no rule declares is black too.</p>
+                    <p>If the file cannot be read, or it is not a profile that CSSPager can use, you get a warning and the colors of that profile are black. A color with a name that no rule declares is black too.</p>
                 </info>
             </step>
             <step id="mix-in-profile">

@@ -128,25 +128,25 @@
                         </row>
                         <row id="row-link-counter" valign="middle">
                             <entry>
-                                <codeph>-cssmedia-link-counter()</codeph>
+                                <codeph>-csspager-link-counter()</codeph>
                             </entry>
-                            <entry>Gives the value of a counter at the destination of the link of the element, such as the number of a footnote that the link points to. CSSMedia extension.</entry>
+                            <entry>Gives the value of a counter at the destination of the link of the element, such as the number of a footnote that the link points to. CSSPager extension.</entry>
                             <entry>The name of a counter, and an optional counter style.</entry>
                             <entry />
-                            <entry>CSSMedia extension</entry>
+                            <entry>CSSPager extension</entry>
                         </row>
-                        <row id="row-cssmedia-url" valign="middle">
+                        <row id="row-csspager-url" valign="middle">
                             <entry>
-                                <codeph>-cssmedia-url()</codeph>
+                                <codeph>-csspager-url()</codeph>
                             </entry>
-                            <entry>Gives the value of an attribute of the element as a URL, as <codeph>attr()</codeph> with the type <codeph>url</codeph> of CSS Values 3 does, for stylesheets that follow CSS Values 5. Use it wherever a URL is allowed. CSSMedia extension.</entry>
+                            <entry>Gives the value of an attribute of the element as a URL, as <codeph>attr()</codeph> with the type <codeph>url</codeph> of CSS Values 3 does, for stylesheets that follow CSS Values 5. Use it wherever a URL is allowed. CSSPager extension.</entry>
                             <entry>The name of an attribute, and an optional fallback after a comma.</entry>
                             <entry />
-                            <entry>CSSMedia extension</entry>
+                            <entry>CSSPager extension</entry>
                         </row>
-                        <row id="row-cssmedia-link" valign="middle">
+                        <row id="row-csspager-link" valign="middle">
                             <entry>
-                                <codeph>-cssmedia-link</codeph>
+                                <codeph>-csspager-link</codeph>
                             </entry>
                             <entry>Makes an <xref href="../glossaries/XML.dita">XML</xref> element a link to another part of the document or to an external address. The values are joined in order to make the destination.</entry>
                             <entry>
@@ -154,7 +154,7 @@
                             <entry>
                                 <codeph>none</codeph>
                             </entry>
-                            <entry>CSSMedia extension</entry>
+                            <entry>CSSPager extension</entry>
                         </row>
                         <row valign="middle">
                             <entry>
@@ -186,7 +186,7 @@
                             </entry>
                             <entry>Gives the value of a counter at the destination of a link, such as the page number of a heading. Use it in <codeph>content</codeph>.</entry>
                             <entry>
-                                A link, as <codeph>attr()</codeph>, <codeph>-cssmedia-url()</codeph>, a string or <codeph>url()</codeph>; a counter name; and an optional counter style</entry>
+                                A link, as <codeph>attr()</codeph>, <codeph>-csspager-url()</codeph>, a string or <codeph>url()</codeph>; a counter name; and an optional counter style</entry>
                             <entry />
                             <entry>
                                 <xref href="https://www.w3.org/TR/css-content-3/#target-counter" scope="external" format="html">CSS Content 3 §2.6.1</xref>
@@ -194,99 +194,99 @@
                         </row>
                         <row id="row-toc-function" valign="middle">
                             <entry>
-                                <codeph>-cssmedia-toc()</codeph>
+                                <codeph>-csspager-toc()</codeph>
                             </entry>
-                            <entry>Generates a table of contents with an entry for each element that has a <codeph>bookmark-level</codeph>. Use it as the value of <codeph>content</codeph>. CSSMedia extension.</entry>
+                            <entry>Generates a table of contents with an entry for each element that has a <codeph>bookmark-level</codeph>. Use it as the value of <codeph>content</codeph>. CSSPager extension.</entry>
                             <entry>No arguments.</entry>
                             <entry />
-                            <entry>CSSMedia extension</entry>
+                            <entry>CSSPager extension</entry>
                         </row>
                         <row id="row-toc-title" valign="middle">
                             <entry>
-                                <codeph>-cssmedia-toc-title</codeph>
+                                <codeph>-csspager-toc-title</codeph>
                             </entry>
-                            <entry>Sets the title of the table of contents. Set it where <codeph>content</codeph> is <codeph>-cssmedia-toc()</codeph>. The title is also a bookmark if <codeph>@-cssmedia-toc-title</codeph> sets a <codeph>bookmark-level</codeph>. CSSMedia extension.</entry>
+                            <entry>Sets the title of the table of contents. Set it where <codeph>content</codeph> is <codeph>-csspager-toc()</codeph>. The title is also a bookmark if <codeph>@-csspager-toc-title</codeph> sets a <codeph>bookmark-level</codeph>. CSSPager extension.</entry>
                             <entry>
                                 <codeph>none</codeph> or a list of generated content items</entry>
                             <entry>
                                 <codeph>none</codeph>
                             </entry>
-                            <entry>CSSMedia extension</entry>
+                            <entry>CSSPager extension</entry>
                         </row>
                         <row id="row-toc-depth" valign="middle">
                             <entry>
-                                <codeph>-cssmedia-toc-depth</codeph>
+                                <codeph>-csspager-toc-depth</codeph>
                             </entry>
-                            <entry>Sets the deepest level of <codeph>bookmark-level</codeph> that gets an entry in the table of contents. Set it where <codeph>content</codeph> is <codeph>-cssmedia-toc()</codeph>. CSSMedia extension.</entry>
+                            <entry>Sets the deepest level of <codeph>bookmark-level</codeph> that gets an entry in the table of contents. Set it where <codeph>content</codeph> is <codeph>-csspager-toc()</codeph>. CSSPager extension.</entry>
                             <entry>
                                 <codeph>all</codeph> or an integer of 1 or greater</entry>
                             <entry>
                                 <codeph>all</codeph>
                             </entry>
-                            <entry>CSSMedia extension</entry>
+                            <entry>CSSPager extension</entry>
                         </row>
                         <row id="row-toc-label" valign="middle">
                             <entry>
-                                <codeph>-cssmedia-toc-label</codeph>
+                                <codeph>-csspager-toc-label</codeph>
                             </entry>
-                            <entry>Sets the text of the entry of an element in the table of contents. Set it on the element that has the <codeph>bookmark-level</codeph>. CSSMedia extension.</entry>
+                            <entry>Sets the text of the entry of an element in the table of contents. Set it on the element that has the <codeph>bookmark-level</codeph>. CSSPager extension.</entry>
                             <entry>
                                 <codeph>auto</codeph> or a list of generated content items</entry>
                             <entry>
                                 <codeph>auto</codeph>, which uses the value of <codeph>bookmark-label</codeph>
                             </entry>
-                            <entry>CSSMedia extension</entry>
+                            <entry>CSSPager extension</entry>
                         </row>
                         <row id="row-toc-divider" valign="middle">
                             <entry>
-                                <codeph>-cssmedia-toc-divider</codeph>
+                                <codeph>-csspager-toc-divider</codeph>
                             </entry>
-                            <entry>Adds a line of text before the entry of an element in the table of contents, to group entries. Set it on the element that has the <codeph>bookmark-level</codeph>. CSSMedia extension.</entry>
+                            <entry>Adds a line of text before the entry of an element in the table of contents, to group entries. Set it on the element that has the <codeph>bookmark-level</codeph>. CSSPager extension.</entry>
                             <entry>
                                 <codeph>none</codeph> or a list of generated content items</entry>
                             <entry>
                                 <codeph>none</codeph>
                             </entry>
-                            <entry>CSSMedia extension</entry>
+                            <entry>CSSPager extension</entry>
                         </row>
                         <row id="row-toc-leader" valign="middle">
                             <entry>
-                                <codeph>-cssmedia-toc-leader</codeph>
+                                <codeph>-csspager-toc-leader</codeph>
                             </entry>
-                            <entry>Sets the leader between the text of an entry and its page number. Set it in <codeph>@-cssmedia-toc-entry</codeph>. CSSMedia extension.</entry>
+                            <entry>Sets the leader between the text of an entry and its page number. Set it in <codeph>@-csspager-toc-entry</codeph>. CSSPager extension.</entry>
                             <entry>
                                 <codeph>dotted</codeph>, <codeph>solid</codeph>, <codeph>space</codeph> or a string</entry>
                             <entry>
                                 <codeph>dotted</codeph>
                             </entry>
-                            <entry>CSSMedia extension</entry>
+                            <entry>CSSPager extension</entry>
                         </row>
                         <row id="row-toc-title-rule" valign="middle">
                             <entry>
-                                <codeph>@-cssmedia-toc-title</codeph>
+                                <codeph>@-csspager-toc-title</codeph>
                             </entry>
-                            <entry>Styles the title of the table of contents. CSSMedia extension.</entry>
+                            <entry>Styles the title of the table of contents. CSSPager extension.</entry>
                             <entry>A block of declarations.</entry>
                             <entry />
-                            <entry>CSSMedia extension</entry>
+                            <entry>CSSPager extension</entry>
                         </row>
                         <row id="row-toc-entry-rule" valign="middle">
                             <entry>
-                                <codeph>@-cssmedia-toc-entry</codeph>
+                                <codeph>@-csspager-toc-entry</codeph>
                             </entry>
-                            <entry>Styles the entries of the table of contents. Write a level after the name to style only the entries of that level. CSSMedia extension.</entry>
+                            <entry>Styles the entries of the table of contents. Write a level after the name to style only the entries of that level. CSSPager extension.</entry>
                             <entry>An optional integer of 1 or greater, and a block of declarations.</entry>
                             <entry />
-                            <entry>CSSMedia extension</entry>
+                            <entry>CSSPager extension</entry>
                         </row>
                         <row id="row-toc-divider-rule" valign="middle">
                             <entry>
-                                <codeph>@-cssmedia-toc-divider</codeph>
+                                <codeph>@-csspager-toc-divider</codeph>
                             </entry>
-                            <entry>Styles the dividers of the table of contents. Write a level after the name to style only the dividers of the entries of that level. CSSMedia extension.</entry>
+                            <entry>Styles the dividers of the table of contents. Write a level after the name to style only the dividers of the entries of that level. CSSPager extension.</entry>
                             <entry>An optional integer of 1 or greater, and a block of declarations.</entry>
                             <entry />
-                            <entry>CSSMedia extension</entry>
+                            <entry>CSSPager extension</entry>
                         </row>
                     </tbody>
                 </tgroup>
@@ -600,7 +600,7 @@ item {
     }
 }
 </pre>
-            <p>CSSMedia applies counter operations and prepares text marker content while building the box tree.</p>
+            <p>CSSPager applies counter operations and prepares text marker content while building the box tree.</p>
         </section>
     </refbody>
 </reference>

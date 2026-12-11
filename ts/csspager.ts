@@ -42,13 +42,13 @@ interface ParsedOptions {
     linearize?: boolean;
 }
 
-class CssMediaCli {
+class CssPagerCli {
 
     run(argumentsList: ReadonlyArray<string>): number {
         const parsed: CliArguments | string = this.parse(argumentsList);
         if (typeof parsed === "string") {
             if (parsed.length > 0) {
-                console.error("cssmedia: " + parsed);
+                console.error("csspager: " + parsed);
             }
             console.error(this.usage());
             return 2;
@@ -69,11 +69,11 @@ class CssMediaCli {
             generator.generate(parsed.xml, parsed.css, parsed.pdf);
             return 0;
         } catch (error) {
-            console.error("cssmedia: " + (error instanceof Error ? error.message : String(error)));
+            console.error("csspager: " + (error instanceof Error ? error.message : String(error)));
             return 1;
         } finally {
             for (const warning of generator.warnings) {
-                console.error("cssmedia: warning: " + warning);
+                console.error("csspager: warning: " + warning);
             }
         }
     }
@@ -120,7 +120,7 @@ class CssMediaCli {
     private usage(): string {
         return [
             "",
-            "Usage: cssmedia -x <file> -c <file> -p <file> [-f <fontsFolder>] [-g <catalog>] [-l]",
+            "Usage: csspager -x <file> -c <file> -p <file> [-f <fontsFolder>] [-g <catalog>] [-l]",
             "",
             "  -x, --xml <file>       XML file to format",
             "  -c, --css <file>       CSS stylesheet to apply",
@@ -133,4 +133,4 @@ class CssMediaCli {
     }
 }
 
-process.exitCode = new CssMediaCli().run(process.argv.slice(2));
+process.exitCode = new CssPagerCli().run(process.argv.slice(2));

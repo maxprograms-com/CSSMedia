@@ -2,7 +2,7 @@
 <!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
 <reference id="box-chapter-reference">
     <title>Boxes, backgrounds and borders reference</title>
-    <shortdesc>This reference lists the properties that CSSMedia uses for the margins, padding, size, borders and backgrounds of a box.</shortdesc>
+    <shortdesc>This reference lists the properties that CSSPager uses for the margins, padding, size, borders and backgrounds of a box.</shortdesc>
     <refbody>
         <section conkeyref="ref-box-model/box-margins"/>
         <section conkeyref="ref-box-model/box-padding"/>

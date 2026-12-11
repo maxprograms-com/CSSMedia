@@ -1,8 +1,8 @@
 # Manual documentation progress
 
-Each selector that [SelectorCompiler.ts](../ts/css/SelectorCompiler.ts) accepts, and each property, at-rule, and descriptor in [CssDefinitions.ts](../ts/css/generated/CssDefinitions.ts) and each CSSMedia property in [PropertyTable.ts](../ts/css/PropertyTable.ts) has its own line. Descriptors are written as `@rule / name`. Headings group lines for reading only; a status belongs to one line and is never inherited.
+Each selector that [SelectorCompiler.ts](../ts/css/SelectorCompiler.ts) accepts, and each property, at-rule, and descriptor in [CssDefinitions.ts](../ts/css/generated/CssDefinitions.ts) and each CSSPager property in [PropertyTable.ts](../ts/css/PropertyTable.ts) has its own line. Descriptors are written as `@rule / name`. Headings group lines for reading only; a status belongs to one line and is never inherited.
 
-An item is documented when a table row in a DITA topic of the manual ([CSSMedia.ditamap](CSSMedia.ditamap)) names it and defines it in another column or links to its specification. A name that only appears in an example or in passing is not documented.
+An item is documented when a table row in a DITA topic of the manual ([CSSPager.ditamap](CSSPager.ditamap)) names it and defines it in another column or links to its specification. A name that only appears in an example or in passing is not documented.
 
 - `[x]` This item is documented. Its grammar acceptance, computed-value path, downstream consumers, and PDF applicability have each been checked for this item alone, and the code does what the topic says.
 - `[~]` This item is documented, but at least one of those checks has not been done for this item alone, or it found that the code does not do what the topic says.
@@ -14,7 +14,7 @@ The inventory has 113 selectors, 649 properties, 37 at-rules, and 94 descriptors
 
 The inventory follows the code. When a selector, property, at-rule, or descriptor is added to or removed from the code, its line is added to or removed from this file.
 
-> This file tracks documentation status only. Features may already be implemented in the code but not yet documented in the [User Guide](CSSMedia.pdf).
+> This file tracks documentation status only. Features may already be implemented in the code but not yet documented in the [User Guide](CSSPager.pdf).
 
 ## At-rules
 
@@ -1140,19 +1140,19 @@ Each selector, combinator, pseudo-class, and pseudo-element that [SelectorCompil
 - [x] outline-style
 - [x] outline-width
 
-### CSSMedia extensions
+### CSSPager extensions
 
-- [x] -cssmedia-default-tex-font
-- [x] -cssmedia-lang
-- [x] -cssmedia-link
-- [x] -cssmedia-toc-depth
-- [x] -cssmedia-toc-divider
-- [x] -cssmedia-toc-label
-- [x] -cssmedia-toc-leader
-- [~] -cssmedia-toc-title
-- [x] -cssmedia-toc()
-- [x] -cssmedia-link-counter()
-- [x] -cssmedia-url()
-- [x] @-cssmedia-toc-title
-- [x] @-cssmedia-toc-entry
-- [x] @-cssmedia-toc-divider
+- [x] -csspager-default-tex-font
+- [x] -csspager-lang
+- [x] -csspager-link
+- [x] -csspager-toc-depth
+- [x] -csspager-toc-divider
+- [x] -csspager-toc-label
+- [x] -csspager-toc-leader
+- [~] -csspager-toc-title
+- [x] -csspager-toc()
+- [x] -csspager-link-counter()
+- [x] -csspager-url()
+- [x] @-csspager-toc-title
+- [x] @-csspager-toc-entry
+- [x] @-csspager-toc-divider

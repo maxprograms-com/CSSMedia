@@ -2,7 +2,7 @@
 <!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
 <reference id="image-chapter-reference">
     <title>Images reference</title>
-    <shortdesc>This reference lists the properties that CSSMedia uses to show images and to size and fit them. Backgrounds and the box sizes are in the <xref href="box-chapter-reference.dita#box-chapter-reference">boxes reference</xref>.</shortdesc>
+    <shortdesc>This reference lists the properties that CSSPager uses to show images and to size and fit them. Backgrounds and the box sizes are in the <xref href="box-chapter-reference.dita#box-chapter-reference">boxes reference</xref>.</shortdesc>
     <refbody>
         <section id="image-content">
             <title>Making an element an image</title>

@@ -8,7 +8,7 @@
             <step id="media-conditions-with-media">
                 <cmd>Test the medium with @media</cmd>
                 <info>
-                    <p>An <codeph>@media</codeph> rule holds rules for a medium. CSSMedia makes a PDF, a paged medium, so the type <codeph>print</codeph> and the type <codeph>all</codeph> are true and the type <codeph>screen</codeph> is false. After the type you can test features of the medium in parentheses, joined with <codeph>and</codeph>. A comma separates alternatives, <codeph>not</codeph> reverses a whole query, and a query with no type has the type <codeph>all</codeph>:</p>
+                    <p>An <codeph>@media</codeph> rule holds rules for a medium. CSSPager makes a PDF, a paged medium, so the type <codeph>print</codeph> and the type <codeph>all</codeph> are true and the type <codeph>screen</codeph> is false. After the type you can test features of the medium in parentheses, joined with <codeph>and</codeph>. A comma separates alternatives, <codeph>not</codeph> reverses a whole query, and a query with no type has the type <codeph>all</codeph>:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">@media print and (width &gt;= 6in) {
@@ -21,13 +21,13 @@
 </pre>
                 </stepxmp>
                 <info>
-                    <p>A feature can compare with <codeph>&gt;</codeph>, <codeph>&lt;</codeph>, <codeph>&gt;=</codeph> and <codeph>&lt;=</codeph>, and you can write a range such as <codeph>(100pt &lt;= width &lt;= 700pt)</codeph>. The features of the width and the height use the size of an A4 page, whatever size your <codeph>@page</codeph> rule sets. The <xref href="../references/cascade-chapter-reference.dita#cascade-chapter-reference">cascade reference</xref> lists every media feature with the value that CSSMedia gives it.</p>
+                    <p>A feature can compare with <codeph>&gt;</codeph>, <codeph>&lt;</codeph>, <codeph>&gt;=</codeph> and <codeph>&lt;=</codeph>, and you can write a range such as <codeph>(100pt &lt;= width &lt;= 700pt)</codeph>. The features of the width and the height use the size of an A4 page, whatever size your <codeph>@page</codeph> rule sets. The <xref href="../references/cascade-chapter-reference.dita#cascade-chapter-reference">cascade reference</xref> lists every media feature with the value that CSSPager gives it.</p>
                 </info>
             </step>
             <step id="feature-tests-with-supports">
-                <cmd>Test what CSSMedia understands with @supports</cmd>
+                <cmd>Test what CSSPager understands with @supports</cmd>
                 <info>
-                    <p>An <codeph>@supports</codeph> rule applies when CSSMedia accepts the declaration or selector in its condition. A stylesheet can use a new property and keep a fallback for the readers that do not know it. Write a declaration in parentheses, or a selector in <codeph>selector()</codeph>, and combine tests with <codeph>and</codeph>, <codeph>or</codeph> and <codeph>not</codeph>. The function <codeph>at-rule()</codeph> tests an at-rule:</p>
+                    <p>An <codeph>@supports</codeph> rule applies when CSSPager accepts the declaration or selector in its condition. A stylesheet can use a new property and keep a fallback for the readers that do not know it. Write a declaration in parentheses, or a selector in <codeph>selector()</codeph>, and combine tests with <codeph>and</codeph>, <codeph>or</codeph> and <codeph>not</codeph>. The function <codeph>at-rule()</codeph> tests an at-rule:</p>
                 </info>
                 <stepxmp>
                     <pre outputclass="language-css21">@supports (color: navy) and selector(chapter &gt; title) {

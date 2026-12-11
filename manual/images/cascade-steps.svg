@@ -34,7 +34,7 @@
         <text x="436" y="52" font-weight="bold">5</text>
         <text x="436" y="68">Position</text>
         <text x="436" y="82" font-size="10">the last wins</text>
-        <text x="240" y="16" font-weight="bold">The criteria, in the order CSSMedia checks them</text>
+        <text x="240" y="16" font-weight="bold">The criteria, in the order CSSPager checks them</text>
         <text x="240" y="122" font-size="10">The first criterion in which two declarations differ decides.</text>
         <text x="240" y="136" font-size="10">The criteria after it are not used.</text>
     </g>

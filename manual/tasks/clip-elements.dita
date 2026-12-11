@@ -55,7 +55,7 @@
                                 </row>
                                 <row>
                                     <entry><codeph>inset(top right bottom left round radii)</codeph></entry>
-                                    <entry>A rectangle that is smaller than the box by the given distances. One to four distances work like the margin of a box. After <codeph>round</codeph> you write one to four corner radii, and after a slash the vertical radii for elliptical corners. When the distances of two opposite sides are together longer than the box, CSSMedia reduces them in proportion until they fit.</entry>
+                                    <entry>A rectangle that is smaller than the box by the given distances. One to four distances work like the margin of a box. After <codeph>round</codeph> you write one to four corner radii, and after a slash the vertical radii for elliptical corners. When the distances of two opposite sides are together longer than the box, CSSPager reduces them in proportion until they fit.</entry>
                                 </row>
                                 <row>
                                     <entry><codeph>xywh(x y width height round radii)</codeph></entry>
@@ -106,7 +106,7 @@
                     <p>A word before or after the shape chooses the box that the shape is measured in:</p>
                     <ul>
                         <li><codeph>fill-box</codeph> is the box of the shape without its outline. <codeph>content-box</codeph> and <codeph>padding-box</codeph> are the same box.</li>
-                        <li><codeph>stroke-box</codeph> is the box that also holds the outline. It is the box that CSSMedia uses when you name none. <codeph>border-box</codeph> and <codeph>margin-box</codeph> are the same box.</li>
+                        <li><codeph>stroke-box</codeph> is the box that also holds the outline. It is the box that CSSPager uses when you name none. <codeph>border-box</codeph> and <codeph>margin-box</codeph> are the same box.</li>
                         <li><codeph>view-box</codeph> is the whole drawing, from its top left corner.</li>
                     </ul>
                     <p>A box without a shape clips to the edges of that box: <codeph>clip-path: fill-box</codeph> cuts away the outline of a shape. The value <codeph>none</codeph>, the initial one, does not clip.</p>

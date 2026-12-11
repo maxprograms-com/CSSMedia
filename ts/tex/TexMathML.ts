@@ -801,7 +801,7 @@ export class TexMathML {
     }
 
     private standardFace(variant: string, font: TexCharacterFont): Attributes {
-        // CSSMedia's last font for TeX is the standard Times of PDF, which has no mathematical alphanumeric symbols: a letter is
+        // CSSPager's last font for TeX is the standard Times of PDF, which has no mathematical alphanumeric symbols: a letter is
         // the plain one in the standard face of its style, and the styles that no standard face has are upright.
         const styles: Array<string> = [];
         if (variant.includes("bold")) {

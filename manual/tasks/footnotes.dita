@@ -2,7 +2,7 @@
 <!DOCTYPE task PUBLIC "-//OASIS//DTD DITA Task//EN" "task.dtd">
 <task id="footnotes">
     <title>Footnotes</title>
-    <shortdesc>A footnote is an element that CSSMedia moves to the bottom of the page where the text refers to it. In the text, a number takes its place. The <xref href="../references/footnote-chapter-reference.dita#footnote-chapter-reference">footnote reference</xref> lists the properties, rules and pseudo-elements used here.</shortdesc>
+    <shortdesc>A footnote is an element that CSSPager moves to the bottom of the page where the text refers to it. In the text, a number takes its place. The <xref href="../references/footnote-chapter-reference.dita#footnote-chapter-reference">footnote reference</xref> lists the properties, rules and pseudo-elements used here.</shortdesc>
     <taskbody>
         <context>
             <p>These terms are used in this chapter:</p>
@@ -38,14 +38,14 @@
 </pre>
                 </stepxmp>
                 <info>
-                    <p>CSSMedia removes <codeph>fn</codeph> from the text, puts a number in its place, and shows the content of <codeph>fn</codeph> in the footnote area of the same page, in document order. If the footnote does not fit on the page, the rest continues on the next pages.</p>
+                    <p>CSSPager removes <codeph>fn</codeph> from the text, puts a number in its place, and shows the content of <codeph>fn</codeph> in the footnote area of the same page, in document order. If the footnote does not fit on the page, the rest continues on the next pages.</p>
                     <p>The rule of the footnote element styles the footnote body, so set the font size and the line height there.</p>
                 </info>
             </step>
             <step id="number-the-footnotes">
                 <cmd>Number the footnotes</cmd>
                 <info>
-                    <p>Footnotes are numbered with the <codeph>footnote</codeph> counter. A counter is a number that CSS keeps for you and that you can show in the content of a document. The <codeph>footnote</codeph> counter already exists: CSSMedia creates it at the start of the document with the value 0 and adds 1 each time it finds a footnote. The first footnote is 1, the second is 2, and so on through the whole document.</p>
+                    <p>Footnotes are numbered with the <codeph>footnote</codeph> counter. A counter is a number that CSS keeps for you and that you can show in the content of a document. The <codeph>footnote</codeph> counter already exists: CSSPager creates it at the start of the document with the value 0 and adds 1 each time it finds a footnote. The first footnote is 1, the second is 2, and so on through the whole document.</p>
                     <p>The call and the marker of a footnote show the same value, because both use <codeph>counter(footnote)</codeph>.</p>
                     <p>You change the numbering with the properties <codeph>counter-reset</codeph>, <codeph>counter-set</codeph> and <codeph>counter-increment</codeph>:</p>
                     <ul>
@@ -194,7 +194,7 @@ fn[callout]::footnote-marker {
             <step id="choose-where-a-footnote-breaks">
                 <cmd>Choose what happens when a footnote does not fit</cmd>
                 <info>
-                    <p>The <codeph>footnote-policy</codeph> property sets what CSSMedia does when the body of a footnote does not fit on the page of its call:</p>
+                    <p>The <codeph>footnote-policy</codeph> property sets what CSSPager does when the body of a footnote does not fit on the page of its call:</p>
                     <ul>
                         <li><codeph>auto</codeph> starts the footnote on the page of its call and continues it on the next pages. This is the initial value.</li>
                         <li><codeph>line</codeph> moves the line that has the call to the next page, together with the footnote. Widows and orphans are respected, so more than one line can move.</li>
