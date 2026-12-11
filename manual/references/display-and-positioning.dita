@@ -37,6 +37,18 @@
                         </row>
                         <row valign="middle">
                             <entry>
+                                <codeph>display-visibility</codeph>
+                            </entry>
+                            <entry>Switches box generation off without changing <codeph>display</codeph>. With <codeph>none</codeph> the element and its descendants generate no boxes, whatever <codeph>display</codeph> says and whatever rule comes later in the cascade. The property is not inherited.</entry>
+                            <entry namest="c3" nameend="c4">
+                                <codeph>normal</codeph> (the default) or <codeph>none</codeph>
+                            </entry>
+                            <entry>
+                                <xref href="https://www.w3.org/TR/css-display-4/#display-visibility" scope="external" format="html">CSS Display 4 §3</xref>
+                            </entry>
+                        </row>
+                        <row valign="middle">
+                            <entry>
                                 <codeph>visibility</codeph>
                             </entry>
                             <entry>Controls whether a box is visible while preserving its place in layout.</entry>

@@ -910,7 +910,8 @@ export class StyleComputer {
                 properties.add(axis);
             }
         }
-        if (properties.has("float") || properties.has("position") || properties.has("writing-mode") || this.isRoot(input) || this.blockifiesChildren(input)) {
+        if (properties.has("float") || properties.has("position") || properties.has("writing-mode") || properties.has("display-visibility") || this.isRoot(input)
+            || this.blockifiesChildren(input)) {
             properties.add("display");
         }
         if (properties.has("display") && this.isInterCharacter(input.parent)) {
@@ -1425,6 +1426,11 @@ export class StyleComputer {
     }
 
     private computeDisplay(value: CssValue, resolution: Resolution): CssValue {
+        // CSS Display 4 §3: display-visibility: none forces display to compute to none, whatever its specified value, so no box is generated.
+        const toggle: CssValue | undefined = this.standard("display-visibility", resolution);
+        if (toggle !== undefined && toggle.kind === "ident" && toggle.lower === "none") {
+            return { kind: "ident", name: "none", lower: "none" };
+        }
         // A document language can define display types for its elements, which other elements compute otherwise.
         let computed: CssValue = this.languageValue("display", value, resolution, this.elementUnits(resolution, "other")) ?? value;
         let display: DisplayType = this.displays.parse(computed);

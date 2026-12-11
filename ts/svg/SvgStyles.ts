@@ -1215,6 +1215,11 @@ export class SvgStyles {
         for (const property of properties) {
             this.standard(property, resolution);
         }
+        const toggle: CssValue | undefined = values["display-visibility"];
+        if (toggle !== undefined && toggle.kind === "ident" && toggle.lower === "none") {
+            // CSS Display 4 §3: display-visibility: none forces display to compute to none.
+            values["display"] = { kind: "ident", name: "none", lower: "none" };
+        }
         const display: CssValue | undefined = values["display"];
         if (display !== undefined && display.kind === "ident" && display.lower === "contents" && (node.element === this.root || !HOISTED.has(this.localName(node.element)))) {
             // CSS Display 3 Appendix B: where the content cannot take the element's place, contents computes to none.
