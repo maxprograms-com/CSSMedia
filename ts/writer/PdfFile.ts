@@ -23,6 +23,7 @@ import { createHash } from "node:crypto";
 import { closeSync, ftruncateSync, mkdirSync, openSync, renameSync, unlinkSync, writeSync } from "node:fs";
 import { dirname } from "node:path";
 import { deflateSync } from "node:zlib";
+import { PdfLinearizer } from "./PdfLinearizer.js";
 import { PdfSyntax } from "./PdfSyntax.js";
 
 const HEADER: Buffer = Buffer.concat([Buffer.from("%PDF-2.0\n", "latin1"), Buffer.from([0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A])]);
@@ -32,6 +33,7 @@ export class PdfFile {
 
     private readonly path: string;
     private readonly unfinished: string;
+    private readonly linearize: boolean;
     private readonly descriptor: number;
     private readonly offsets: Array<number> = [0];
     private readonly syntax: PdfSyntax = new PdfSyntax();
@@ -40,11 +42,12 @@ export class PdfFile {
     private open: boolean = true;
     private hashing: boolean = true;
 
-    constructor(path: string) {
+    constructor(path: string, linearize: boolean) {
         // Each object goes to the file as soon as it is complete, so that a large document is never held in memory whole.
         // ISO 32000-2 §7.5.2: the header names version 2.0, and a comment of four binary bytes follows it.
         mkdirSync(dirname(path), { recursive: true });
         this.path = path;
+        this.linearize = linearize;
         // A PDF from an earlier run may be at the path, and a run that stops has nothing to replace it with.
         this.unfinished = path + "." + process.pid + ".tmp";
         this.descriptor = openSync(this.unfinished, "w");
@@ -114,7 +117,13 @@ export class PdfFile {
             + start + "\n%%EOF\n";
         this.write(Buffer.from(table, "latin1"));
         this.close();
-        renameSync(this.unfinished, this.path);
+        if (this.linearize) {
+            // A failure leaves the unfinished file in place for discard(), so the target is only written once the linearized bytes exist.
+            new PdfLinearizer().linearize(this.unfinished, this.path);
+            unlinkSync(this.unfinished);
+        } else {
+            renameSync(this.unfinished, this.path);
+        }
     }
 
     discard(): void {

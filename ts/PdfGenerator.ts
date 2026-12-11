@@ -149,8 +149,10 @@ export class PdfGenerator {
     readonly warnings: Array<string> = [];
     private readonly fontFolder?: string;
     private readonly catalog?: string;
+    private readonly linearize: boolean;
 
-    constructor(fontFolder?: string, catalog?: string) {
+    constructor(fontFolder?: string, catalog?: string, linearize: boolean = false) {
+        this.linearize = linearize;
         if (fontFolder !== undefined) {
             this.fontFolder = fontFolder;
         }
@@ -163,7 +165,7 @@ export class PdfGenerator {
         // One generator can make several documents, and the warnings it shows are those of the last one.
         this.warnings.length = 0;
         const input: Input = this.read(xmlPath, cssPath);
-        const document: PdfDocument = new PdfDocument(pdfPath);
+        const document: PdfDocument = new PdfDocument(pdfPath, this.linearize);
         const colors: ColorOutput = new ColorOutput(document, input.profiles);
         const images: ImageFormats = new ImageFormats(document);
         images.register(PngImage.accepts, (): ImageFormat => new PngImage(images));

@@ -10,16 +10,19 @@
         <p>If you built CSSMedia from source and did not install it globally, run
                 <codeph>node dist/cssmedia.js</codeph> instead of <codeph>cssmedia</codeph>.</p>
         <p>Running CSSMedia without parameters displays this help:</p>
-        <pre>Usage: cssmedia -x &lt;file> -c &lt;file> -p &lt;file> [-f &lt;fontsFolder>] [-g &lt;catalog>]
+        <pre>Usage: cssmedia -x &lt;file> -c &lt;file> -p &lt;file> [-f &lt;fontsFolder>] [-g &lt;catalog>] [-l]
 
   -x, --xml &lt;file>       XML file to format
   -c, --css &lt;file>       CSS stylesheet to apply
   -p, --pdf &lt;file>       PDF file to write
   -f, --fonts &lt;folder>   (optional) alternative fonts folder
   -g, --catalog &lt;file>   (optional) OASIS catalog to use when parsing XML
+  -l, --linearize        (optional) linearize the PDF for Fast Web View
 </pre>
         <p>Use <codeph>-f</codeph> to pass a fonts folder that you reuse from any project. Use
                 <codeph>-g</codeph> to pass an <xref href="../glossaries/OASISCatalog.dita">OASIS Catalog</xref> when your XML refers to grammars.</p>
+        <p>Use <codeph>-l</codeph> to write a linearized PDF. A viewer can show the first
+            page of a linearized PDF before the whole file has downloaded.</p>
         <p>When something in the XML or the stylesheet cannot be used, for example an image that
             cannot be read, CSSMedia still writes the PDF and prints a warning for each problem after
             the run. If a file is missing or an error stops the run, CSSMedia prints the error and

@@ -30,6 +30,7 @@ interface CliArguments {
     pdf: string;
     fonts?: string;
     catalog?: string;
+    linearize: boolean;
 }
 
 interface ParsedOptions {
@@ -38,6 +39,7 @@ interface ParsedOptions {
     pdf?: string;
     fonts?: string;
     catalog?: string;
+    linearize?: boolean;
 }
 
 class CssMediaCli {
@@ -51,7 +53,7 @@ class CssMediaCli {
             console.error(this.usage());
             return 2;
         }
-        const generator: PdfGenerator = new PdfGenerator(parsed.fonts, parsed.catalog);
+        const generator: PdfGenerator = new PdfGenerator(parsed.fonts, parsed.catalog, parsed.linearize);
         try {
             for (const path of [parsed.xml, parsed.css]) {
                 if (!existsSync(path)) {
@@ -89,7 +91,8 @@ class CssMediaCli {
                     css: { type: "string", short: "c" },
                     pdf: { type: "string", short: "p" },
                     fonts: { type: "string", short: "f" },
-                    catalog: { type: "string", short: "g" }
+                    catalog: { type: "string", short: "g" },
+                    linearize: { type: "boolean", short: "l" }
                 }
             }).values as ParsedOptions;
         } catch (error) {
@@ -104,7 +107,7 @@ class CssMediaCli {
         if (values.pdf === undefined) {
             return "Missing PDF file (-p, --pdf)";
         }
-        const parsed: CliArguments = { xml: resolvePath(values.xml), css: resolvePath(values.css), pdf: resolvePath(values.pdf) };
+        const parsed: CliArguments = { xml: resolvePath(values.xml), css: resolvePath(values.css), pdf: resolvePath(values.pdf), linearize: values.linearize === true };
         if (values.fonts !== undefined) {
             parsed.fonts = resolvePath(values.fonts);
         }
@@ -117,13 +120,14 @@ class CssMediaCli {
     private usage(): string {
         return [
             "",
-            "Usage: cssmedia -x <file> -c <file> -p <file> [-f <fontsFolder>] [-g <catalog>]",
+            "Usage: cssmedia -x <file> -c <file> -p <file> [-f <fontsFolder>] [-g <catalog>] [-l]",
             "",
             "  -x, --xml <file>       XML file to format",
             "  -c, --css <file>       CSS stylesheet to apply",
             "  -p, --pdf <file>       PDF file to write",
             "  -f, --fonts <folder>   (optional) alternative fonts folder",
             "  -g, --catalog <file>   (optional) OASIS catalog to use when parsing XML",
+            "  -l, --linearize        (optional) linearize the PDF for Fast Web View",
             ""
         ].join("\n");
     }

@@ -66,8 +66,8 @@ export class PdfDocument {
     private language?: string;
     private rightToLeft: boolean = false;
 
-    constructor(path: string) {
-        this.file = new PdfFile(path);
+    constructor(path: string, linearize: boolean) {
+        this.file = new PdfFile(path, linearize);
         this.fonts = new PdfFonts(this.file);
         this.colors = new PdfColorSpaces(this.file);
         this.shadings = new PdfShadings(this.file);

@@ -181,13 +181,14 @@ A DITA Open Toolkit plugin is available in the [dita-ot/](dita-ot/) folder. It r
 Run `cssmedia` and the program prints this help text:
 
 ```text
-Usage: cssmedia -x <file> -c <file> -p <file> [-f <fontsFolder>] [-g <catalog>]
+Usage: cssmedia -x <file> -c <file> -p <file> [-f <fontsFolder>] [-g <catalog>] [-l]
 
   -x, --xml <file>       XML file to format
   -c, --css <file>       CSS stylesheet to apply
   -p, --pdf <file>       PDF file to write
   -f, --fonts <folder>   (optional) alternative fonts folder
   -g, --catalog <file>   (optional) OASIS catalog to use when parsing XML
+  -l, --linearize        (optional) linearize the PDF for Fast Web View
 ```
 
 Example:
