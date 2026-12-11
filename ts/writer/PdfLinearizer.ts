@@ -20,7 +20,7 @@
 
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { inflateSync } from "node:zlib";
+import { deflateSync, inflateSync } from "node:zlib";
 
 interface PdfToken {
     kind: "delimiter" | "name" | "number" | "word";
@@ -45,8 +45,17 @@ interface SourcePdf {
     pageTrees: ReadonlySet<number>;
     identifier: string;
     openingPage: number;
+    compressed: ReadonlySet<number>;
     info?: number;
 }
+
+interface Packed {
+    source: SourcePdf;
+    ordering: Ordering;
+    containers: ReadonlyMap<number, ReadonlyArray<number>>;
+}
+
+type XrefRow = readonly [number, number, number];
 
 interface XrefEntry {
     type: 0 | 1 | 2;
@@ -114,6 +123,7 @@ const LINE_FEED: number = 0x0A;
 const FORM_FEED: number = 0x0C;
 const CARRIAGE_RETURN: number = 0x0D;
 const MAX_OFFSET: number = 4_294_967_295;
+const OBJECT_STREAM_LIMIT: number = 100;
 const PAGE_ATTRIBUTES: ReadonlyArray<string> = ["Resources", "MediaBox", "CropBox", "Rotate"];
 
 class BitWriter {
@@ -161,34 +171,50 @@ class BitWriter {
 export class PdfLinearizer {
 
     linearize(inputPath: string, outputPath: string): void {
-        const source: SourcePdf = this.read(readFileSync(inputPath));
-        const ordering: Ordering = this.order(source);
+        const packed: Packed = this.pack(this.read(readFileSync(inputPath)));
+        const source: SourcePdf = packed.source;
+        const ordering: Ordering = packed.ordering;
+        const containers: ReadonlyMap<number, ReadonlyArray<number>> = packed.containers;
+        const streams: boolean = containers.size > 0;
         const rendered: Map<number, Buffer> = new Map<number, Buffer>();
-        const objectCount: number = source.objects.size;
-        const groupTwoCount: number = ordering.pageGroups.slice(1).reduce((sum: number, group: ReadonlyArray<number>): number => sum + group.length, 0)
-            + ordering.shared.length + ordering.other.length;
-        const linearNumber: number = groupTwoCount + 1;
+        const groupTwo: Array<number> = [];
+        for (const group of ordering.pageGroups.slice(1)) {
+            groupTwo.push(...group);
+        }
+        groupTwo.push(...ordering.shared, ...ordering.other);
+        const groupOne: Array<number> = [...ordering.part4, ...ordering.firstPage];
         const mapping: Map<number, number> = new Map<number, number>();
         const reverse: Map<number, number> = new Map<number, number>();
         let next: number = 1;
-        for (const group of ordering.pageGroups.slice(1)) {
-            for (const old of group) {
-                mapping.set(old, next);
+        for (const old of groupTwo) {
+            mapping.set(old, next);
+            next++;
+        }
+        // Objects stored in object streams take the highest numbers of the main section (ISO 32000-2, F.3.1).
+        const mainStreamNumber: number = streams ? next : 0;
+        if (streams) {
+            next++;
+        }
+        const members: Map<number, readonly [number, number]> = new Map<number, readonly [number, number]>();
+        const memberOf: Set<number> = new Set<number>();
+        for (const old of groupTwo) {
+            const list: ReadonlyArray<number> | undefined = containers.get(old);
+            if (list === undefined) {
+                continue;
+            }
+            for (let index: number = 0; index < list.length; index++) {
+                mapping.set(list[index], next);
+                members.set(next, [mapping.get(old) as number, index]);
+                memberOf.add(list[index]);
                 next++;
             }
         }
-        for (const old of ordering.shared) {
-            mapping.set(old, next);
-            next++;
-        }
-        for (const old of ordering.other) {
-            mapping.set(old, next);
-            next++;
-        }
-        if (next !== linearNumber) {
-            throw new Error("The linearized object groups are not contiguous");
-        }
+        const linearNumber: number = next;
         next++;
+        const firstStreamNumber: number = streams ? next : 0;
+        if (streams) {
+            next++;
+        }
         for (const old of ordering.part4) {
             mapping.set(old, next);
             next++;
@@ -197,30 +223,78 @@ export class PdfLinearizer {
             mapping.set(old, next);
             next++;
         }
-        const hintNumber: number = objectCount + 2;
-        if (next !== hintNumber) {
-            throw new Error("The first-page object numbers are not contiguous");
+        const hintNumber: number = next;
+        next++;
+        // The hint stream may be numbered out of sequence (F.3.1), which keeps the objects of the first-page streams last in their section.
+        const firstMembers: Map<number, readonly [number, number]> = new Map<number, readonly [number, number]>();
+        for (const old of ordering.firstPage) {
+            const list: ReadonlyArray<number> | undefined = containers.get(old);
+            if (list === undefined) {
+                continue;
+            }
+            for (let index: number = 0; index < list.length; index++) {
+                mapping.set(list[index], next);
+                firstMembers.set(next, [mapping.get(old) as number, index]);
+                memberOf.add(list[index]);
+                next++;
+            }
         }
-        const maximum: number = hintNumber;
+        const maximum: number = next - 1;
+        const bodies: Map<number, Buffer> = new Map<number, Buffer>();
         for (const [old, object] of source.objects) {
             const number: number | undefined = mapping.get(old);
             if (number === undefined) {
                 throw new Error("PDF object " + old + " has no linearized number");
             }
-            rendered.set(old, this.renderObject(number, object.body, mapping));
             reverse.set(number, old);
+            if (containers.has(old)) {
+                continue;
+            }
+            if (memberOf.has(old)) {
+                bodies.set(old, this.renumber(object.body, mapping));
+            } else {
+                rendered.set(old, this.renderObject(number, object.body, mapping));
+            }
         }
-        const groupTwo: Array<number> = [];
-        for (const group of ordering.pageGroups.slice(1)) {
-            groupTwo.push(...group);
+        for (const [container, list] of containers) {
+            rendered.set(container, this.objectStream(mapping.get(container) as number, list, bodies, mapping));
         }
-        groupTwo.push(...ordering.shared, ...ordering.other);
-        const groupOne: Array<number> = [...ordering.part4, ...ordering.firstPage];
         const identifier: string = source.identifier;
-        const preliminaryFirstXref: Buffer = this.firstXref(
-            linearNumber, maximum, this.emptyMap([...groupOne, linearNumber, hintNumber]),
-            0, mapping.get(source.root) as number, identifier,
-            source.info === undefined ? undefined : mapping.get(source.info)
+        const rootNumber: number = mapping.get(source.root) as number;
+        const infoNumber: number | undefined = source.info === undefined ? undefined : mapping.get(source.info);
+        const firstTable: (offsets: ReadonlyMap<number, number>, mainOffset: number) => Buffer =
+            (offsets: ReadonlyMap<number, number>, mainOffset: number): Buffer => {
+                if (!streams) {
+                    return this.firstXref(linearNumber, maximum, offsets, mainOffset, rootNumber, identifier, infoNumber);
+                }
+                const rows: Array<XrefRow> = [];
+                for (let number: number = linearNumber; number <= maximum; number++) {
+                    const location: readonly [number, number] | undefined = firstMembers.get(number);
+                    rows.push(location === undefined ? [1, offsets.get(number) ?? 0, 0] : [2, location[0], location[1]]);
+                }
+                return this.xrefObject(firstStreamNumber, linearNumber, rows, maximum + 1,
+                    " /Prev " + this.fixed(mainOffset) + " /Root " + this.fixed(rootNumber) + " 0 R /ID [" + identifier + "]"
+                    + (infoNumber === undefined ? "" : " /Info " + this.fixed(infoNumber) + " 0 R"), "");
+            };
+        const mainTable: (offsets: ReadonlyMap<number, number>, mainOffset: number, firstOffset: number) => Buffer =
+            (offsets: ReadonlyMap<number, number>, mainOffset: number, firstOffset: number): Buffer => {
+                if (!streams) {
+                    return this.mainXref(groupTwo, offsets, firstOffset);
+                }
+                const rows: Array<XrefRow> = new Array<XrefRow>(linearNumber);
+                rows[0] = [0, 0, 65535];
+                for (const old of groupTwo) {
+                    rows[mapping.get(old) as number] = [1, offsets.get(old) ?? 0, 0];
+                }
+                rows[mainStreamNumber] = [1, mainOffset, 0];
+                for (const [number, location] of members) {
+                    rows[number] = [2, location[0], location[1]];
+                }
+                return this.xrefObject(mainStreamNumber, 0, rows, linearNumber, "",
+                    "startxref\n" + this.fixed(firstOffset) + "\n%%EOF\n");
+            };
+        const preliminaryFirstXref: Buffer = firstTable(
+            this.emptyMap([...groupOne.map((old: number): number => mapping.get(old) as number), linearNumber, firstStreamNumber, hintNumber]), 0
         );
         const preliminaryPart3Length: number = preliminaryFirstXref.length;
         const linearLength: number = this.linearObject(
@@ -253,9 +327,10 @@ export class PdfLinearizer {
         const hintLength: number = hintObject.length;
         const part6End: number = part6EndLogical + hintLength;
         const mainXrefOffset: number = logical + hintLength;
-        const mainXrefHeader: string = "xref\n0 " + (groupTwoCount + 1) + "\n";
-        const type: number = mainXrefOffset + Buffer.byteLength(mainXrefHeader, "latin1") - 1;
-        const preliminaryMainXref: Buffer = this.mainXref(groupTwo, this.emptyMap(groupTwo));
+        // With a cross-reference stream /T is the offset of that stream object (Table F.1).
+        const type: number = streams ? mainXrefOffset
+            : mainXrefOffset + Buffer.byteLength("xref\n0 " + linearNumber + "\n", "latin1") - 1;
+        const preliminaryMainXref: Buffer = mainTable(this.emptyMap(groupTwo), mainXrefOffset, 0);
         const fileLength: number = mainXrefOffset + preliminaryMainXref.length;
         if (fileLength > MAX_OFFSET) {
             throw new Error("The linearized PDF is too large for PDF linearization offsets");
@@ -268,34 +343,32 @@ export class PdfLinearizer {
             throw new Error("The linearization parameter dictionary changed size");
         }
         const actualOffsets: Map<number, number> = new Map<number, number>();
-        actualOffsets.set(linearNumber, linearOffset);
         for (const old of ordering.part4) {
             actualOffsets.set(old, preliminaryOffsets.get(old) as number);
         }
-        actualOffsets.set(hintNumber, hintOffset);
         for (const old of ordering.firstPage) {
             actualOffsets.set(old, (logicalOffsets.get(old) as number) + hintLength);
         }
         for (const old of groupTwo) {
             actualOffsets.set(old, (logicalOffsets.get(old) as number) + hintLength);
         }
-        const mainXref: Buffer = this.mainXref(groupTwo, this.numericOffsets(actualOffsets, groupTwo), firstXrefOffset);
+        const mainXref: Buffer = mainTable(this.numericOffsets(actualOffsets, groupTwo), mainXrefOffset, firstXrefOffset);
         if (mainXref.length !== preliminaryMainXref.length) {
             throw new Error("The main cross-reference table changed size");
         }
         const firstXrefNumbers: Array<number> = [linearNumber, ...groupOne.map((old: number): number => mapping.get(old) as number), hintNumber];
+        if (streams) {
+            firstXrefNumbers.push(firstStreamNumber);
+        }
         const firstXrefOffsets: Map<number, number> = new Map<number, number>();
         for (const number of firstXrefNumbers) {
             const offset: number = number === linearNumber ? linearOffset
                 : number === hintNumber ? hintOffset
-                    : actualOffsets.get(reverse.get(number) as number) as number;
+                    : number === firstStreamNumber ? firstXrefOffset
+                        : actualOffsets.get(reverse.get(number) as number) as number;
             firstXrefOffsets.set(number, offset);
         }
-        const firstXref: Buffer = this.firstXref(
-            linearNumber, maximum, firstXrefOffsets, mainXrefOffset,
-            mapping.get(source.root) as number, identifier,
-            source.info === undefined ? undefined : mapping.get(source.info)
-        );
+        const firstXref: Buffer = firstTable(firstXrefOffsets, mainXrefOffset);
         if (firstXref.length !== preliminaryPart3Length) {
             throw new Error("The first-page cross-reference table changed size");
         }
@@ -314,7 +387,8 @@ export class PdfLinearizer {
         const output: Buffer = Buffer.concat(pieces);
         this.verify(
             output, linearNumber, hintNumber, fileLength, hintOffset, hintLength,
-            firstXrefOffset, mainXrefOffset, part6End, type, actualOffsets, mapping
+            firstXrefOffset, mainXrefOffset, part6End, type, actualOffsets, mapping,
+            streams ? firstStreamNumber + " 0 obj\n" : "xref\n", streams ? mainStreamNumber + " 0 obj\n" : "xref\n"
         );
         mkdirSync(dirname(outputPath), { recursive: true });
         // A write that stops halfway must not leave a broken file where an earlier PDF was.
@@ -326,6 +400,140 @@ export class PdfLinearizer {
             rmSync(partial, { force: true });
             throw error;
         }
+    }
+
+    private pack(source: SourcePdf): Packed {
+        const ordering: Ordering = this.order(source);
+        // F.3.1: the catalog and the page objects stay out of object streams; part 4 stays plain with them.
+        const fixedObjects: Set<number> = new Set<number>([source.root, ...source.pages, ...source.pageTrees, ...ordering.part4]);
+        const spans: Array<{ start: number; length: number; list: ReadonlyArray<number> }> = [];
+        for (const group of ordering.hintGroups) {
+            const lists: ReadonlyArray<ReadonlyArray<number>> = group.kind === "thumbnail"
+                ? [...(group.pageGroups as ReadonlyArray<ReadonlyArray<number>>), group.shared as ReadonlyArray<number>]
+                : [group.objects];
+            for (const list of lists) {
+                if (list.length === 0) {
+                    continue;
+                }
+                const start: number = ordering.other.indexOf(list[0]);
+                if (start >= 0 && list.every((number: number, index: number): boolean => ordering.other[start + index] === number)) {
+                    spans.push({ start, length: list.length, list });
+                } else {
+                    for (const number of list) {
+                        fixedObjects.add(number);
+                    }
+                }
+            }
+        }
+        spans.sort((first: { start: number }, second: { start: number }): number => first.start - second.start);
+        const eligible: (number: number) => boolean = (number: number): boolean => source.compressed.has(number) && !fixedObjects.has(number);
+        const rest: ReadonlyArray<number> = [...ordering.firstPage, ...ordering.pageGroups.slice(1).flat(), ...ordering.shared, ...ordering.other];
+        if (!rest.some(eligible)) {
+            return { source, ordering, containers: new Map<number, ReadonlyArray<number>>() };
+        }
+        const containers: Map<number, ReadonlyArray<number>> = new Map<number, ReadonlyArray<number>>();
+        const containerOf: Map<number, number> = new Map<number, number>();
+        let identifier: number = 0;
+        for (const number of source.objects.keys()) {
+            identifier = Math.max(identifier, number);
+        }
+        const compact: (list: ReadonlyArray<number>) => Array<number> = (list: ReadonlyArray<number>): Array<number> => {
+            const result: Array<number> = [];
+            let chunk: Array<number> = [];
+            let slot: number = -1;
+            const close: () => void = (): void => {
+                if (chunk.length === 0) {
+                    return;
+                }
+                identifier++;
+                containers.set(identifier, chunk);
+                for (const member of chunk) {
+                    containerOf.set(member, identifier);
+                }
+                result[slot] = identifier;
+                chunk = [];
+            };
+            for (const number of list) {
+                if (!eligible(number)) {
+                    result.push(number);
+                    continue;
+                }
+                if (chunk.length === 0) {
+                    slot = result.length;
+                    result.push(0);
+                }
+                chunk.push(number);
+                if (chunk.length === OBJECT_STREAM_LIMIT) {
+                    close();
+                }
+            }
+            close();
+            return result;
+        };
+        const replaced: Map<ReadonlyArray<number>, ReadonlyArray<number>> = new Map<ReadonlyArray<number>, ReadonlyArray<number>>();
+        const other: Array<number> = [];
+        let cursor: number = 0;
+        for (const span of spans) {
+            if (span.start < cursor) {
+                throw new Error("Two hint groups overlap in the object order");
+            }
+            other.push(...compact(ordering.other.slice(cursor, span.start)));
+            const list: Array<number> = compact(span.list);
+            replaced.set(span.list, list);
+            other.push(...list);
+            cursor = span.start + span.length;
+        }
+        other.push(...compact(ordering.other.slice(cursor)));
+        const firstPage: Array<number> = compact(ordering.firstPage);
+        const pageGroups: Array<ReadonlyArray<number>> = [firstPage, ...ordering.pageGroups.slice(1).map(compact)];
+        const shared: Array<number> = compact(ordering.shared);
+        const hintGroups: Array<HintGroup> = ordering.hintGroups.map((group: HintGroup): HintGroup => {
+            if (group.kind === "thumbnail") {
+                const thumbnails: Array<ReadonlyArray<number>> = (group.pageGroups as ReadonlyArray<ReadonlyArray<number>>)
+                    .map((list: ReadonlyArray<number>): ReadonlyArray<number> => replaced.get(list) ?? list);
+                const thumbnailShared: ReadonlyArray<number> = replaced.get(group.shared as ReadonlyArray<number>) ?? group.shared as ReadonlyArray<number>;
+                return { ...group, objects: [...thumbnails.flat(), ...thumbnailShared], pageGroups: thumbnails, shared: thumbnailShared };
+            }
+            return { ...group, objects: replaced.get(group.objects) ?? group.objects };
+        });
+        const firstLength: number = firstPage.length;
+        const oldFirstLength: number = ordering.firstPage.length;
+        const sharedIds: Map<number, number> = new Map<number, number>();
+        for (let index: number = 0; index < firstLength; index++) {
+            sharedIds.set(firstPage[index], index);
+        }
+        for (let index: number = 0; index < shared.length; index++) {
+            sharedIds.set(shared[index], firstLength + index);
+        }
+        for (const [member, container] of containerOf) {
+            const id: number | undefined = sharedIds.get(container);
+            if (id !== undefined) {
+                sharedIds.set(member, id);
+            }
+        }
+        const pageShared: Map<number, ReadonlyArray<number>> = new Map<number, ReadonlyArray<number>>();
+        for (const [page, ids] of ordering.pageShared) {
+            const mapped: Set<number> = new Set<number>();
+            for (const id of ids) {
+                mapped.add(sharedIds.get(id < oldFirstLength ? ordering.firstPage[id] : ordering.shared[id - oldFirstLength]) as number);
+            }
+            pageShared.set(page, [...mapped].sort((first: number, second: number): number => first - second));
+        }
+        const objects: Map<number, PdfObject> = new Map<number, PdfObject>(source.objects);
+        for (const [container, members] of containers) {
+            const references: Set<number> = new Set<number>();
+            for (const member of members) {
+                for (const reference of (source.objects.get(member) as PdfObject).references) {
+                    references.add(reference);
+                }
+            }
+            objects.set(container, { number: container, offset: 0, body: Buffer.alloc(0), references: [...references], tokens: [] });
+        }
+        return {
+            source: { ...source, objects },
+            ordering: { ...ordering, firstPage, pageGroups, shared, other, sharedIds, pageShared, hintGroups },
+            containers
+        };
     }
 
     private read(bytes: Buffer): SourcePdf {
@@ -367,10 +575,12 @@ export class PdfLinearizer {
             }
         }
         const compressed: Map<number, ReadonlyArray<Buffer>> = new Map<number, ReadonlyArray<Buffer>>();
+        const compressedNumbers: Set<number> = new Set<number>();
         for (const [number, entry] of xref.entries) {
             if (entry.type !== 2) {
                 continue;
             }
+            compressedNumbers.add(number);
             const container: PdfObject | undefined = physicalObjects.get(entry.container);
             if (container === undefined) {
                 throw new Error("Compressed object " + number + " has no object stream");
@@ -444,14 +654,6 @@ export class PdfLinearizer {
         if (pages.length === 0) {
             throw new Error("The PDF has no pages");
         }
-        for (const object of objects.values()) {
-            if (this.referenceAfterNameOptional(object, "Pages") !== undefined && object.number === catalog) {
-                continue;
-            }
-            if (object.tokens.some((token: PdfToken): boolean => token.kind === "name" && token.value === "Linearized")) {
-                throw new Error("Input is already linearized");
-            }
-        }
         const openingPage: number = this.openingPage(catalogObject(catalog), objects, pages);
         const result: SourcePdf = {
             objects,
@@ -460,7 +662,8 @@ export class PdfLinearizer {
             pages,
             pageTrees,
             identifier: xref.trailer.identifier,
-            openingPage
+            openingPage,
+            compressed: compressedNumbers
         };
         if (xref.trailer.info !== undefined) {
             result.info = xref.trailer.info;
@@ -1576,6 +1779,53 @@ export class PdfLinearizer {
     }
 
     private renderObject(number: number, body: Buffer, mapping: ReadonlyMap<number, number>): Buffer {
+        return Buffer.concat([
+            Buffer.from(number + " 0 obj\n", "latin1"),
+            this.renumber(body, mapping),
+            Buffer.from("\nendobj\n", "latin1")
+        ]);
+    }
+
+    private objectStream(number: number, list: ReadonlyArray<number>, bodies: ReadonlyMap<number, Buffer>,
+        mapping: ReadonlyMap<number, number>): Buffer {
+        // §7.5.7: pairs of object number and offset from /First, then the objects themselves.
+        const pieces: Array<Buffer> = [];
+        let index: string = "";
+        let offset: number = 0;
+        for (const member of list) {
+            const body: Buffer = bodies.get(member) as Buffer;
+            index += (mapping.get(member) as number) + " " + offset + "\n";
+            pieces.push(body, Buffer.from("\n", "latin1"));
+            offset += body.length + 1;
+        }
+        const header: Buffer = Buffer.from(index, "latin1");
+        const payload: Buffer = deflateSync(Buffer.concat([header, ...pieces]));
+        return Buffer.concat([
+            Buffer.from(number + " 0 obj\n<< /Type /ObjStm /N " + list.length + " /First " + header.length
+                + " /Filter /FlateDecode /Length " + payload.length + " >>\nstream\n", "latin1"),
+            payload,
+            Buffer.from("\nendstream\nendobj\n", "latin1")
+        ]);
+    }
+
+    private xrefObject(number: number, first: number, rows: ReadonlyArray<XrefRow>, size: number, extra: string, tail: string): Buffer {
+        // Without a filter the length of the stream is known before the offsets are, as the layout needs.
+        const data: Buffer = Buffer.alloc(rows.length * 7);
+        for (let index: number = 0; index < rows.length; index++) {
+            const row: XrefRow = rows[index];
+            data.writeUInt8(row[0], index * 7);
+            data.writeUInt32BE(row[1], index * 7 + 1);
+            data.writeUInt16BE(row[2], index * 7 + 5);
+        }
+        return Buffer.concat([
+            Buffer.from(number + " 0 obj\n<< /Type /XRef /Size " + this.fixed(size) + " /W [1 4 2] /Index [" + this.fixed(first) + " "
+                + this.fixed(rows.length) + "] /Length " + this.fixed(data.length) + extra + " >>\nstream\n", "latin1"),
+            data,
+            Buffer.from("\nendstream\nendobj\n" + tail, "latin1")
+        ]);
+    }
+
+    private renumber(body: Buffer, mapping: ReadonlyMap<number, number>): Buffer {
         const tokens: ReadonlyArray<PdfToken> = this.tokens(body);
         const replacements: Array<readonly [number, number, Buffer]> = [];
         for (let index: number = 0; index + 2 < tokens.length; index++) {
@@ -1592,27 +1842,27 @@ export class PdfLinearizer {
                 index += 2;
             }
         }
-        const pieces: Array<Buffer> = [Buffer.from(number + " 0 obj\n", "latin1")];
+        const pieces: Array<Buffer> = [];
         let position: number = 0;
         for (const replacement of replacements) {
             pieces.push(body.subarray(position, replacement[0]), replacement[2]);
             position = replacement[1];
         }
-        pieces.push(body.subarray(position), Buffer.from("\nendobj\n", "latin1"));
+        pieces.push(body.subarray(position));
         return Buffer.concat(pieces);
     }
 
     private verify(output: Buffer, linearNumber: number, hintNumber: number, fileLength: number,
         hintOffset: number, hintLength: number, firstXrefOffset: number, mainXrefOffset: number,
         endFirstPage: number, mainEntry: number, offsets: ReadonlyMap<number, number>,
-        mapping: ReadonlyMap<number, number>): void {
+        mapping: ReadonlyMap<number, number>, firstMarker: string, mainMarker: string): void {
         if (output.length !== fileLength) {
             throw new Error("The linearized PDF length does not match /L");
         }
         const markerAt: (number: number, text: string) => boolean = (number: number, text: string): boolean =>
             output.subarray(number, number + Buffer.byteLength(text, "latin1")).toString("latin1") === text;
-        if (!markerAt(firstXrefOffset, "xref\n") || !markerAt(mainXrefOffset, "xref\n")) {
-            throw new Error("A linearized cross-reference table is at the wrong offset");
+        if (!markerAt(firstXrefOffset, firstMarker) || !markerAt(mainXrefOffset, mainMarker)) {
+            throw new Error("A linearized cross-reference section is at the wrong offset");
         }
         if (!markerAt(hintOffset, hintNumber + " 0 obj\n")) {
             throw new Error("The primary hint stream is at the wrong offset");

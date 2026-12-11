@@ -59,6 +59,10 @@
       <not><isset property="args.cssmedia.css"/></not>
     </condition>
 
+    <condition property="cssmedia.linearize.flag" value="-l" else="">
+      <equals arg1="${args.cssmedia.linearize}" arg2="yes" casesensitive="false"/>
+    </condition>
+
     <!-- Rewrite the hashed image references of the merged file to the absolute
          source paths recorded in the job file (the same paths the FO pipeline
          resolves them to), and render from the result - the merged file itself
@@ -77,6 +81,7 @@
       <arg value="${cssmedia.css}"/>
       <arg value="-p"/>
       <arg value="${dita.output.dir}/${outputFile.base}.pdf"/>
+      <arg line="${cssmedia.linearize.flag}"/>
     </exec>
   </target>
 

@@ -29,6 +29,7 @@ This performs:
    image references of the merged file to the absolute source paths recorded
    in the job file - the same paths the FO pipeline resolves them to
 4. CSSMedia: `cssmedia -x <mapname>_MERGED.cssmedia.xml -c dita-ot.css -p <mapname>.pdf`
+   (with `-l` added when `args.cssmedia.linearize` is `yes`)
 
 ## Output
 
@@ -72,7 +73,7 @@ rewritten `<mapname>_MERGED.cssmedia.xml` can be found.
 - CSSMedia installed globally:
 
   ```sh
-  npm i -g cssmedia-x.y.z.tgz   # the CSSMedia tarball, from the CSSMedia releases
+  npm i -g cssmedia
   ```
 
   Verify the command is available: `cssmedia --help`
@@ -129,6 +130,18 @@ ship your own fonts next to your own stylesheet if you want them.
 
 To replace the bundled fonts, edit the `fonts/` folder inside the plug-in
 directory and re-pack.
+
+## Linearization
+
+A linearized PDF lets a viewer show the first page before the whole file has
+downloaded. By default the plug-in writes a PDF that is not linearized. To
+linearize it, pass `args.cssmedia.linearize`:
+
+```sh
+dita -i path/to/bookmap.ditamap -f cssmedia --args.cssmedia.linearize=yes [-o <path/to/outdir>]
+```
+
+The plug-in then calls `cssmedia` with `-l`.
 
 ## Project layout
 

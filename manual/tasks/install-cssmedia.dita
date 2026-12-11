@@ -28,11 +28,11 @@ npm run build</pre>
                 <cmd>To use the <codeph>cssmedia</codeph> command from any folder, install the package
                     globally:</cmd>
                 <stepxmp>
-                    <pre>npm i -g file:cssmedia-x.x.x.tgz</pre>
+                    <pre>npm i -g cssmedia</pre>
                 </stepxmp>
                 <info>
-                    <p>Download or build the package first, and replace <codeph>x.x.x</codeph> with
-                        its version.</p>
+                    <p>This installs the published package from npm, without cloning or building the
+                        project.</p>
                 </info>
             </step>
         </steps>

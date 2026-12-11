@@ -6,6 +6,10 @@
 
   <transtype name="cssmedia" extends="pdf" desc="PDF via CSSMedia (XML + CSS)">
     <param name="args.cssmedia.css" type="file" desc="Specifies a CSS stylesheet to apply. Defaults to the stylesheet bundled with the plug-in."/>
+    <param name="args.cssmedia.linearize" type="enum" desc="Specifies whether the PDF is linearized for Fast Web View.">
+      <val default="true">no</val>
+      <val>yes</val>
+    </param>
   </transtype>
 
   <feature extension="dita.transtype.print" value="cssmedia"/>

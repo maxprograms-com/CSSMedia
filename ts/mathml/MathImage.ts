@@ -323,11 +323,12 @@ export class MathImage implements ImageFormat {
     private formula(href: string, available: number | undefined, read: ImageReader): Formula | undefined {
         // The boxes of the formula take their styles from its cascade, their text is prepared as all text is, and math layout
         // places them; only the last layout is kept, the one that its drawing usually follows.
-        const key: string = href + "@" + (available ?? "");
+        const setup: PageSetup = this.setup();
+        // The viewport is part of the key because a formula sized while the boxes were built had the page area that media queries assume.
+        const key: string = href + "@" + (available ?? "") + "@" + setup.viewport.width + "x" + setup.viewport.height;
         if (this.last?.key === key) {
             return this.last;
         }
-        const setup: PageSetup = this.setup();
         const source: ElementSource | undefined = this.images.source(href);
         let language: Language;
         let element: SourceElement;

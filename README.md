@@ -76,6 +76,7 @@ CSSMedia replaces that pipeline with a single CSS stylesheet applied directly to
 - **Images**: readers for PNG, JPEG, JPEG 2000 and WebP, written in CSSMedia's own code.
 - **SVG and MathML**: SVG and MathML found in a document are handled as images.
 - **TeX and LaTeX formulas**: files with formulas written in TeX or LaTeX are converted to MathML and handled as images.
+- **DITA-OT plugin**: a plugin for the DITA Open Toolkit adds a `cssmedia` transformation type, so a DITA map is published as a PDF by CSSMedia. See the [DITA-OT plugin](#dita-ot-plugin) section.
 - **Documentation**: the [User Manual](manual/CSSMedia.pdf) explains how to use CSSMedia, and the [CSS Reference](manual/CSSReference.pdf) is a separate PDF that lists everything the stylesheets can use, with a link to the specification of each entry.
 - **Dependencies**: XML is parsed with [TypesXML](https://www.npmjs.com/package/typesxml), language tags are handled with [TypesBCP47](https://www.npmjs.com/package/typesbcp47), CSS syntax is parsed with `css-tree`, and `pdfnative` provides font data and the shaping of Indic and other complex scripts.
 
@@ -223,18 +224,18 @@ generator.warnings.forEach((warning: string): void => console.error(warning));
 
 ## Installation
 
-### From the tarball
+### From npm
 
-The package is the tarball `cssmedia-x.x.x.tgz` in the root of this repository.
+You need Node.js 24 or newer and npm.
 
 ```bash
-npm install -g file:cssmedia-x.x.x.tgz
+npm install -g cssmedia
 ```
 
 The `-g` option installs the package globally and adds the `cssmedia` command, which you can run from any folder. To install it locally in a project instead:
 
 ```bash
-npm install file:cssmedia-x.x.x.tgz
+npm install cssmedia
 ```
 
 ### From source

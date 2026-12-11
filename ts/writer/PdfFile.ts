@@ -28,6 +28,14 @@ import { PdfSyntax } from "./PdfSyntax.js";
 
 const HEADER: Buffer = Buffer.concat([Buffer.from("%PDF-2.0\n", "latin1"), Buffer.from([0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A])]);
 const UNWRITTEN: number = -1;
+const PENDING: number = -2;
+const OBJECT_STREAM_LIMIT: number = 100;
+const LINE_FEED: Buffer = Buffer.from("\n", "latin1");
+
+interface PendingObject {
+    object: number;
+    body: Buffer;
+}
 
 export class PdfFile {
 
@@ -36,6 +44,8 @@ export class PdfFile {
     private readonly linearize: boolean;
     private readonly descriptor: number;
     private readonly offsets: Array<number> = [0];
+    private readonly pending: Array<PendingObject> = [];
+    private readonly members: Map<number, readonly [number, number]> = new Map<number, readonly [number, number]>();
     private readonly syntax: PdfSyntax = new PdfSyntax();
     private hash: Hash = createHash("md5");
     private position: number = 0;
@@ -57,6 +67,8 @@ export class PdfFile {
     restart(): void {
         ftruncateSync(this.descriptor, 0);
         this.offsets.length = 1;
+        this.pending.length = 0;
+        this.members.clear();
         this.position = 0;
         this.hash = createHash("md5");
         this.hashing = true;
@@ -69,14 +81,15 @@ export class PdfFile {
     }
 
     set(object: number, body: string | Uint8Array): void {
-        // §7.3.10: "obj" and "endobj" around the object; §7.5.4: the cross-reference entry gives where "obj" starts.
+        // §7.5.7: objects that are not streams are stored in object streams, which Flate compresses together.
         if (this.offsets[object] !== UNWRITTEN) {
             throw new Error("PDF object " + object + " is written twice");
         }
-        this.offsets[object] = this.position;
-        this.write(Buffer.from(object + " 0 obj\n", "latin1"));
-        this.write(typeof body === "string" ? Buffer.from(body, "latin1") : body);
-        this.write(Buffer.from("\nendobj\n", "latin1"));
+        this.offsets[object] = PENDING;
+        this.pending.push({ object, body: typeof body === "string" ? Buffer.from(body, "latin1") : Buffer.from(body) });
+        if (this.pending.length === OBJECT_STREAM_LIMIT) {
+            this.flush();
+        }
     }
 
     add(body: string | Uint8Array): number {
@@ -90,7 +103,7 @@ export class PdfFile {
         // line before endstream is not part of them.
         const payload: Uint8Array = compress ? deflateSync(data) : data;
         const dictionary: string = "<<" + (entries.length > 0 ? " " + entries : "") + " /Length " + payload.length + (compress ? " /Filter /FlateDecode" : "") + " >>\nstream\n";
-        this.set(object, Buffer.concat([Buffer.from(dictionary, "latin1"), payload, Buffer.from("\nendstream", "latin1")]));
+        this.put(object, Buffer.concat([Buffer.from(dictionary, "latin1"), payload, Buffer.from("\nendstream", "latin1")]));
     }
 
     addStream(entries: string, data: Uint8Array, compress: boolean): number {
@@ -100,22 +113,43 @@ export class PdfFile {
     }
 
     finish(catalog: number): void {
-        // §7.5.4: one subsection from object 0, entries of exactly 20 bytes ending in SPACE LINE FEED; §7.5.5: the trailer,
-        // with the ID that PDF 2.0 requires, startxref and %%EOF; §14.4: the identifier comes from the contents.
+        // §7.5.8: a cross-reference stream, whose trailer entries are in its dictionary, replaces the table and the trailer;
+        // PdfFile needs the ID that PDF 2.0 requires, and §14.4 takes the identifier from the contents.
+        this.flush();
         const missing: number = this.offsets.indexOf(UNWRITTEN);
         if (missing >= 0) {
             throw new Error("PDF object " + missing + " was reserved but never written");
         }
         const identifier: string = this.syntax.hex(this.hash.digest());
         this.hashing = false;
+        const stream: number = this.reserve();
         const start: number = this.position;
-        let table: string = "xref\n0 " + this.offsets.length + "\n0000000000 65535 f \n";
-        for (let object: number = 1; object < this.offsets.length; object++) {
-            table += String(this.offsets[object]).padStart(10, "0") + " 00000 n \n";
+        this.offsets[stream] = start;
+        const count: number = this.offsets.length;
+        const width: number = Math.max(1, Math.ceil(Math.log2(Math.max(start, count) + 1) / 8));
+        const rowLength: number = 1 + width + 2;
+        const rows: Buffer = Buffer.alloc(count * rowLength);
+        for (let object: number = 0; object < count; object++) {
+            const row: number = object * rowLength;
+            const member: readonly [number, number] | undefined = this.members.get(object);
+            if (object === 0) {
+                rows.writeUInt16BE(65535, row + 1 + width);
+            } else if (member !== undefined) {
+                rows.writeUInt8(2, row);
+                rows.writeUIntBE(member[0], row + 1, width);
+                rows.writeUInt16BE(member[1], row + 1 + width);
+            } else {
+                rows.writeUInt8(1, row);
+                rows.writeUIntBE(this.offsets[object], row + 1, width);
+            }
         }
-        table += "trailer\n<< /Size " + this.offsets.length + " /Root " + this.syntax.reference(catalog) + " /ID [" + identifier + " " + identifier + "] >>\nstartxref\n"
-            + start + "\n%%EOF\n";
-        this.write(Buffer.from(table, "latin1"));
+        const payload: Buffer = deflateSync(rows);
+        this.write(Buffer.concat([
+            Buffer.from(stream + " 0 obj\n<< /Type /XRef /Size " + count + " /W [1 " + width + " 2] /Root " + this.syntax.reference(catalog)
+                + " /ID [" + identifier + " " + identifier + "] /Length " + payload.length + " /Filter /FlateDecode >>\nstream\n", "latin1"),
+            payload,
+            Buffer.from("\nendstream\nendobj\nstartxref\n" + start + "\n%%EOF\n", "latin1")
+        ]));
         this.close();
         if (this.linearize) {
             // A failure leaves the unfinished file in place for discard(), so the target is only written once the linearized bytes exist.
@@ -129,6 +163,39 @@ export class PdfFile {
     discard(): void {
         this.close();
         unlinkSync(this.unfinished);
+    }
+
+    private put(object: number, body: Uint8Array): void {
+        // §7.3.10: "obj" and "endobj" around the object; §7.5.4: the cross-reference entry gives where "obj" starts.
+        if (this.offsets[object] !== UNWRITTEN) {
+            throw new Error("PDF object " + object + " is written twice");
+        }
+        this.offsets[object] = this.position;
+        this.write(Buffer.from(object + " 0 obj\n", "latin1"));
+        this.write(body);
+        this.write(Buffer.from("\nendobj\n", "latin1"));
+    }
+
+    private flush(): void {
+        if (this.pending.length === 0) {
+            return;
+        }
+        // §7.5.7: pairs of object number and offset from /First, then the objects; the offset of the first object is 0.
+        const container: number = this.reserve();
+        const pieces: Array<Buffer> = [];
+        let index: string = "";
+        let offset: number = 0;
+        for (let position: number = 0; position < this.pending.length; position++) {
+            const item: PendingObject = this.pending[position];
+            index += item.object + " " + offset + "\n";
+            pieces.push(item.body, LINE_FEED);
+            offset += item.body.length + 1;
+            this.members.set(item.object, [container, position]);
+        }
+        const header: Buffer = Buffer.from(index, "latin1");
+        const count: number = this.pending.length;
+        this.pending.length = 0;
+        this.setStream(container, "/Type /ObjStm /N " + count + " /First " + header.length, Buffer.concat([header, ...pieces]), true);
     }
 
     private close(): void {

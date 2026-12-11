@@ -12,13 +12,11 @@ You need to have `typesditac` and `cssmedia` installed and available in your sys
 npm i -g typesditac
 ```
 
-To install `cssmedia`, run the following commands:
+To install `cssmedia`, run the following command:
 
 ``` bash
-npm i -g file:cssmedia-x.x.x.tgz
+npm i -g cssmedia
 ```
-
-Where `x.x.x` is the version of CSSMedia that you downloaded or built.
 
 ## Build the PDF
 

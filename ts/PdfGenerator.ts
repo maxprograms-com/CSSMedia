@@ -178,12 +178,17 @@ export class PdfGenerator {
         images.register(WebpImage.accepts, (): ImageFormat => new WebpImage(images));
         const references: CrossReferences = new CrossReferences(input.documentUri, input.marginTargets, input.cascade);
         let setup: PageSetup | undefined;
-        images.register(SvgImage.accepts, (): ImageFormat => new SvgImage(document, images, colors, input, (): PageSetup => setup as PageSetup), SvgImage.NAMESPACES);
-        images.register(MathImage.accepts, (): ImageFormat => new MathImage(document, images, input, (): PageSetup => setup as PageSetup), [MathImage.NAMESPACE]);
-        images.register(TexImage.accepts, (): ImageFormat => new TexImage(document, images, input, (): PageSetup => setup as PageSetup));
+        let building: PageSetup | undefined;
+        // An image can be sized while the boxes are still being built, to judge that it is usable, so the images use what the setup has by then.
+        const current: () => PageSetup = (): PageSetup => (setup ?? building) as PageSetup;
+        images.register(SvgImage.accepts, (): ImageFormat => new SvgImage(document, images, colors, input, current), SvgImage.NAMESPACES);
+        images.register(MathImage.accepts, (): ImageFormat => new MathImage(document, images, input, current), [MathImage.NAMESPACE]);
+        images.register(TexImage.accepts, (): ImageFormat => new TexImage(document, images, input, current));
         images.setNamespaces(input.prefixes, input.root.getAttributeValue("xmlns"));
         try {
-            setup = this.pageSetup(input, references, images, colors, document);
+            setup = this.pageSetup(input, references, images, colors, document, (provisional: PageSetup): void => {
+                building = provisional;
+            });
             // CSS Writing Modes 4 §8.2: the page progression is right to left when the first page is a left page.
             document.setProgression(setup.recto === "left");
             this.settleTexts(setup);
@@ -487,13 +492,25 @@ export class PdfGenerator {
         return true;
     }
 
-    private pageSetup(input: Input, references: CrossReferences, images: ImageFormats, colors: ColorOutput, document: PdfDocument): PageSetup {
+    private pageSetup(input: Input, references: CrossReferences, images: ImageFormats, colors: ColorOutput, document: PdfDocument,
+        provisional: (setup: PageSetup) => void): PageSetup {
         const assumed: Size = input.assumed;
         const text: InlineTextBuilder = input.text;
         const whiteSpace: WhiteSpaceProcessor = new WhiteSpaceProcessor();
         let quoteSystems: QuoteSystems = new QuoteSystems();
         let boxBuilder: BoxBuilder = new BoxBuilder(input.cascade, input.computer, images, assumed, input.counterStyles, quoteSystems,
             input.marginBoxes || input.linkCounters, input.targetCounters, references, input.tocRules, input.pageFootnotes);
+        let building: Size = assumed;
+        provisional({
+            get root(): ComputedStyle {
+                return boxBuilder.rootStyle as ComputedStyle;
+            },
+            get viewport(): Size {
+                return building;
+            },
+            references,
+            palettes: []
+        } as unknown as PageSetup);
         let letters: FirstLetterBoxes | undefined;
         const layout: BlockLayout = new BlockLayout(input.metrics, text, images, (box: ElementBox, inlineSize: number, blockSize?: number): boolean =>
             this.containerContents(boxBuilder, whiteSpace, letters as FirstLetterBoxes, text, box, inlineSize, blockSize));
@@ -518,6 +535,7 @@ export class PdfGenerator {
         const assumedSide: "left" | "right" = layout.firstSide(boxes, input.canvases.firstPageSide(assumedRoot));
         const firstArea: Rectangle = input.canvases.build(this.pageContext(boxes.startPage, assumedSide), assumedRoot, assumed).pageArea;
         const viewport: Size = { width: firstArea.width, height: firstArea.height };
+        building = viewport;
         if (usedViewport && (viewport.width !== assumed.width || viewport.height !== assumed.height)) {
             quoteSystems = new QuoteSystems();
             boxBuilder = new BoxBuilder(input.cascade, input.computer, images, viewport, input.counterStyles, quoteSystems, input.marginBoxes || input.linkCounters,
